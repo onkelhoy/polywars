@@ -136,6 +136,24 @@ export async function campDestruction({ gl, renderer, range, props }) {
             const energy = .5 * mass * speed * speed;
             st.hit(piece, energy * PER_JOULE, hit.point, v.map(x => x / Math.max(speed, 1) * mass * speed * .5));
         },
+        /** a vehicle about to run into something at `at` (its nose, a bit ahead): fences / towers there take the hit
+         * (posts bend, rails snap) and their boxes go, so a car or bike goes through a fence instead of crashing */
+        ram(at, velocity, mass) {
+            const speed = Math.hypot(...velocity);
+            if (speed < 3) return;
+            const cs = near(at, 1.5);
+            if (!cs.length) return;
+            const energy = .5 * mass * speed * speed, push = velocity.map(v => v / speed * mass * speed * .05);
+            for (const c of cs) {
+                const st = wake(c);
+                for (const p of [...st.pieces]) {
+                    if (!st.pieces.has(p)) continue;
+                    const d = Math.hypot(p.at[0] - at[0], p.at[2] - at[2]) - Math.max(p.size[0], p.size[2]) / 2;
+                    if (d < 1.2 && p.at[1] - Math.max(...p.size) / 2 < at[1] + 1) st.hit(p, energy * PER_JOULE, at, push);
+                }
+                resolid(c);
+            }
+        },
         /** a blast (kg TNT) */
         blast(at, power) {
             for (const c of near(at, Math.cbrt(Math.max(power, 1e-3)) * 6)) wake(c).blast(at, power);

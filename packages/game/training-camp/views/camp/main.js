@@ -706,6 +706,11 @@ const seat = {
             inputs.set(driving.car, on ? { throttle: k('w') - k('s'), steer: k('d') - k('a'), handbrake: !!input?.key(' '), ridden: true } : { throttle: 0, steer: 0, parked: true, ridden: mount > .5 });
         }
         planes?.control(dt, driving, player.input, inputs);
+        // fences / towers in a moving vehicle's way give (no crash on a fence)
+        if (wreck) for (const c of fleet.list) {
+            const b = c.body, v = b.velocity;
+            wreck.ram([b.position.x + v.x * .25, b.position.y, b.position.z + v.z * .25], [v.x, v.y, v.z], c.spec.mass);
+        }
         fleet.update(dt, inputs);
         planes?.update(dt, driving);
         gun?.update(dt, driving, driving?.spec.kind === 'tank' ? chase.lookDir : undefined);
@@ -751,10 +756,10 @@ const nades = await grenades({ layer, gl, renderer, range, player, playing: () =
     // in the tank the hull takes a blast: the crew gets 15% of the shock
     armour: () => driving?.spec.kind === 'tank' ? .15 : 1 });
 window.nades = nades;
-wreck = await campDestruction({ gl, renderer, range, props });
+wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await campDestruction({ gl, renderer, range, props });
 window.wreck = wreck;
 // every blast (grenades, tank shells, planes, lightning) on the breakable props too (power: kg TNT)
-{ const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); wreck.blast([...b.position], b.power); }; }
+if (wreck) { const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); wreck.blast([...b.position], b.power); }; }
 // ---- tank gun (left click while in the tank): tank.js ----
 gun = tankGun({ gl, renderer, nades, shots, dust: (at, v) => { at[1] = range.ground(at[0], at[2]) + .3; puffOut(at, v, { life: 3.5, size: 2.2, grow: 1.2, drag: 1.4, colour: DUST_GROUND.dirt.colour, opacity: .6 }); } });
 window.gun = gun;

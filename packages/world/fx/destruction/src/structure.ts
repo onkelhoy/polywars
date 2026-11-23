@@ -4,7 +4,8 @@ import type { Chunk, Material, MaterialSpec, Piece, PieceSpec, Quat, StructureHi
 export const MATERIALS: Record<Material, MaterialSpec> = {
     wood: { density: 550, strength: 4e5 },
     concrete: { density: 2300, strength: 1.5e6 },
-    metal: { density: 7800, strength: 8e6 },
+    // thin tube / sheet as most props have it, not solid bar: a fence post bends to a few rounds
+    metal: { density: 7800, strength: 1.5e6 },
 };
 
 /** blast impulse on what comes off, N s: power * this / (d² + .5); speed = impulse / mass (heavy things slump, chips fly) */
