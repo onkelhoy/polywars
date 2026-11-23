@@ -77,6 +77,8 @@ const GROW = { tall: { density: 1, height: 1, dry: 0, flowers: 0 }, short: { den
 const grassLook = await (await fetch('/assets/grass/range.json')).json();
 const grass = new Grass(layer, grassLook);
 // everywhere on the ground (hills, banks too), tall by default; not under solids (buildings, sandbags, floors)
+// earth on a roof (a bunker's turf): a solid just under the ground; `none` zones there mean the room under it, not the roof
+const roofed = (x, z) => { const y = range.ground(x, z); return range.colliders(x, z).some(b => x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2] && b.max[1] <= y + .05 && b.max[1] > y - 1.5 && b.max[1] > .5); };
 const covered = (x, z) => { const y = range.ground(x, z); return range.colliders(x, z).some(b => x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2] && b.max[1] > y - .1 && b.min[1] < y + 1); };
 // the ground: the model's earth parts with the terrain material, grassy all over (edge -1) in the grass look's colours
 const earth = model.parts.filter(p => EARTH(p.name));
@@ -98,7 +100,7 @@ let bake = true;
     grass.plant({
         area: { x: lo[0], z: lo[1], width: hi[0] - lo[0], depth: hi[1] - lo[1] },
         height: (x, z) => range.ground(x, z),
-        grow: (x, z) => GROW[inZone('none', x, z) || covered(x, z) ? 'none' : inZone('short', x, z) ? 'short' : 'tall'],
+        grow: (x, z) => GROW[(inZone('none', x, z) && !roofed(x, z)) || covered(x, z) ? 'none' : inZone('short', x, z) ? 'short' : 'tall'],
         window: 215,
     });
 }

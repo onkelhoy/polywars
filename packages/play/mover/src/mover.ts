@@ -75,7 +75,7 @@ export class Mover {
 
     /** ground height at x / z: the `ground` or a collider top the feet are over (up to `below` under `from`) */
     floor(x: number, z: number, from = this.feet[1] + this.setting.step) {
-        let y = this.setting.ground(x, z);
+        let y = this.setting.ground(x, z, from);
         if (this.setting.colliders) for (const c of this.setting.colliders(x, z))
         {
             const top = c.kind === "box" ? c.max[1] : c.top;
@@ -91,7 +91,7 @@ export class Mover {
 
     /** ground slope (rise per metre, downhill direction) from the `ground` around x / z */
     private gradient(x: number, z: number) {
-        const e = .25, g = this.setting.ground;
+        const e = .25, h = this.feet[1] + this.setting.step, g = (x: number, z: number) => this.setting.ground(x, z, h);
         const a = g(x + e, z), b = g(x - e, z), c = g(x, z + e), d = g(x, z - e);
         const gx = (a - b) / (2 * e), gz = (c - d) / (2 * e);
         return { gx, gz, steep: Math.hypot(gx, gz), top: Math.max(a, b, c, d) };

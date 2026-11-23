@@ -108,8 +108,8 @@ export class TrainingCamp {
     /** ground triangles per cell (the ground is a big mesh) */
     private groundGrid = new Map<number, [Vec3, Vec3, Vec3][]>();
 
-    /** the ground's height at x / z (highest triangle there), 0 off it */
-    ground = (x: number, z: number) => {
+    /** the ground's height at x / z (highest triangle there, at or under `below`: inside a bunker the floor, not its earth roof), 0 off it */
+    ground = (x: number, z: number, below = Infinity) => {
         let best = -Infinity;
         for (const [a, b, c] of this.groundGrid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? [])
         {
@@ -118,7 +118,8 @@ export class TrainingCamp {
             const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d;
             const v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d;
             if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
-            best = Math.max(best, u * a[1] + v * b[1] + (1 - u - v) * c[1]);
+            const y = u * a[1] + v * b[1] + (1 - u - v) * c[1];
+            if (y <= below + 1e-6) best = Math.max(best, y);
         }
         return best === -Infinity ? 0 : best;
     };

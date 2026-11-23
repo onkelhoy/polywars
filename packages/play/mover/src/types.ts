@@ -5,8 +5,9 @@ export type Collider =
     | { kind: "cylinder"; x: number; z: number; radius: number; bottom: number; top: number };
 
 export type MoverSetting = {
-    /** ground height at x / z: terrain, roads, floors (the host puts them together, highest wins) */
-    ground: (x: number, z: number) => number;
+    /** ground height at x / z: terrain, roads, floors (the host puts them together, highest wins); `below`: only ground at or
+     * under that height (under a roof / an earth covered bunker the floor wins, not the roof) */
+    ground: (x: number, z: number, below?: number) => number;
     /** solid things near x / z (default none); called every step, keep it cheap (a grid lookup) */
     colliders?: (x: number, z: number) => Iterable<Collider>;
     /** capsule radius, m (default .3) */
