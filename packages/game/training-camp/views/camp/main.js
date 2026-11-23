@@ -796,7 +796,7 @@ const nades = await grenades({ layer, gl, renderer, range, player, playing: () =
     // in the tank the hull takes a blast: the crew gets 15% of the shock
     armour: () => driving?.spec.kind === 'tank' ? .15 : 1 });
 window.nades = nades;
-var aims = FAST ? aimLines({ gl, renderer, cast: shots }) : null;
+var aims = FAST ? aimLines({ gl, renderer, cast: shots, eye: () => { const c = layer.camera.position; return [c[0] ?? c.x, c[1] ?? c.y, c[2] ?? c.z]; } }) : null;
 if (FAST) nades.explosion.explode = (at, o = {}) => { const b = { position: [at[0], at[1], at[2]], power: Math.max(.01, o.power ?? 5), tag: o.tag }; nades.explosion.onexplode?.(b); return b; };
 wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await campDestruction({ gl, renderer, range, props, model, hide: name => NO_TERRAIN.skip.push(name) });
 window.wreck = wreck;
