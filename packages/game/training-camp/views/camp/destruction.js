@@ -34,6 +34,30 @@ export async function campDestruction({ gl, renderer, range, props }) {
     const copies = [];
     for (const [name, kind] of kinds) range.data.props[name].forEach(([x, y, z, yaw, scale], i) => copies.push({ name, kind, i, at: [x, y, z], yaw, scale, st: null }));
     const whole = new Set();
+    // ---- the rubble mesh: every resting box / shard in world space, one draw ----
+    const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const resting = [];
+    let rubble = null, pending = 0, built = 0;
+    const UNIT = [[[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]], [[-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]], [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]], [[-1, -1, 1], [-1, -1, -1], [1, -1, -1], [1, -1, 1]], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]]].map(f => ({ cut: false, points: f.map(v => v.map(x => x / 2)) }));
+    function rest(p, mx, colour) {
+        resting.push({ p, mx: Float32Array.from(mx), colour });
+        if (resting.length > 4000) resting.shift();
+        pending++;
+    }
+    function rebuild() {
+        const b = new MeshBuilder();
+        const tf = (mx, v) => [mx[0] * v[0] + mx[4] * v[1] + mx[8] * v[2] + mx[12], mx[1] * v[0] + mx[5] * v[1] + mx[9] * v[2] + mx[13], mx[2] * v[0] + mx[6] * v[1] + mx[10] * v[2] + mx[14]];
+        for (const { p, mx, colour } of resting) {
+            const outside = colour ?? COLOURS[p.material] ?? COLOURS.wood, inside = p.material === 'wood' ? COLOURS.fresh : '#b8b4aa';
+            for (const f of p.shape ?? UNIT) {
+                const w = f.points.map(v => tf(mx, v));
+                for (let k = 1; k + 1 < w.length; k++) b.triangle(w[0], w[k], w[k + 1], f.cut ? inside : outside);
+            }
+        }
+        rubble?.destroy();
+        rubble = upload(gl, b.build());
+        pending = 0; built = performance.now();
+    }
     // a Voronoi shard's mesh (made once): the old outside in its material, the fresh break faces light
     const shards = new WeakMap();
     const shard = p => {
@@ -274,17 +298,32 @@ export async function campDestruction({ gl, renderer, range, props }) {
                 return [[{ mesh: box[p.material] ?? box.wood }], Structure.matrix(at, p.size, rotation, out)];
             };
             const draw = (list, mx) => { for (const q of list) renderer.draw(q.mesh, mx, { maps: q.maps }); };
+            // a piece that came to rest goes into the one rubble mesh, drawn once: a model part as its fitted box
+            // (the props are planks / posts: a box is what they are), a shard as itself
+            const bakeable = () => true;
             for (const c of hidden) for (const p of c.st.pieces) { const [l, mx] = piece(p, p.at, p.rotation, m); draw(l, mx); }
-            for (const c of chips) { const [l, mx] = piece(c.piece, c.at, c.q, m); draw(whole.has(c.piece) || c.piece.shape ? l : [{ mesh: box.fresh }], mx); }
+            for (const c of chips) {
+                if (c.baked) continue;
+                const [l, mx] = piece(c.piece, c.at, c.q, m);
+                if (c.still && bakeable(c.piece)) { rest(c.piece, Structure.matrix(c.at, c.piece.size, c.q, m), c.piece.shape || whole.has(c.piece) ? undefined : COLOURS.fresh); c.baked = true; continue; }
+                draw(whole.has(c.piece) || c.piece.shape ? l : [{ mesh: box.fresh }], mx);
+            }
             for (const f of falls) {
+                if (f.baked) continue;
                 // body matrix: turn q at `at`
                 const [X, Y, Z] = [rot(f.q, [1, 0, 0]), rot(f.q, [0, 1, 0]), rot(f.q, [0, 0, 1])];
                 body.set([...X, 0, ...Y, 0, ...Z, 0, ...f.at, 1]);
+                const bake = f.done && f.chunk.parts.every(pt => bakeable(pt.piece));
                 for (const pt of f.chunk.parts) {
+                    if (bake) { rest(pt.piece, mul(body, pt.piece.shape ? Structure.matrix(pt.at, [1, 1, 1], pt.rotation, part) : Structure.matrix(pt.at, pt.piece.size, pt.rotation, part), m)); continue; }
                     const [l, mx] = piece(pt.piece, pt.at, pt.rotation, part);
                     draw(l, mul(body, mx, m));
                 }
+                if (bake) f.baked = true;
             }
+            // rebuild the rubble mesh when enough came to rest (or a second went by)
+            if (pending && (pending >= 20 || performance.now() - built > 1000)) rebuild();
+            if (rubble) renderer.draw(rubble, IDENTITY);
         },
     };
 }
