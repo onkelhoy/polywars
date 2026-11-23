@@ -46,6 +46,8 @@ export class Wall {
     readonly size: Vec3;
     readonly rotation: Quat;
     readonly material: Material;
+    /** blasts that holed it: each one makes the next bite bigger */
+    scars = 0;
     private cw: number;
     private ch: number;
     private ax: [Vec3, Vec3, Vec3];
@@ -103,11 +105,25 @@ export class Wall {
         // how much of the wall's thickness the charge punches through (a shell holes a plank wall fully, 80 cm of
         // concrete only partly: a smaller hole; a grenade only chips concrete)
         const w = Math.cbrt(Math.max(power, 1e-4)), punch = Math.min(1, (PUNCH[this.material] ?? .3) * w / Math.max(this.size[2], .02));
-        const reach = bite * w * punch;
+        // every blast that holed it before cracked it more: the next bites bigger (1x, 1.35x, 1.7x .. 2.5x)
+        const reach = bite * w * punch * Math.min(2.5, 1 + .35 * this.scars);
         if (reach < Math.min(this.cw, this.ch) * .5) return;
         const l = this.local(at);
         if (Math.abs(l[2]) > reach + this.size[2]) return;
         const gone: number[] = [];
+        // a big bite low on a standing wall: a breach down to the ground you can walk through (>= 1.2 x 2.1 m)
+        const bottom = -this.size[1] / 2;
+        if ((this.options.grounded ?? true) && reach >= .45 && l[1] - bottom < reach + 1.2)
+        {
+            const half = Math.max(.6, reach * .7), top = Math.max(bottom + 2.3, l[1] + reach * .5);
+            for (let j = 0; j < this.rows; j++) for (let i = 0; i < this.cols; i++)
+            {
+                const x = -this.size[0] / 2 + (i + .5) * this.cw, y = bottom + (j + .5) * this.ch;
+                // ragged sides and top
+                const e = (hash(i, j, 3) - .5) * .3;
+                if (Math.abs(x - l[0]) < half + e && y < top + e) this.wear(this.index(i, j), this.cellHp * 10, gone);
+            }
+        }
         for (let j = 0; j < this.rows; j++) for (let i = 0; i < this.cols; i++)
         {
             const x = -this.size[0] / 2 + (i + .5) * this.cw, y = -this.size[1] / 2 + (j + .5) * this.ch;
@@ -118,6 +134,9 @@ export class Wall {
             this.wear(this.index(i, j), Math.max(blastDamage(power, d2), this.cellHp * 1.01), gone);
         }
         if (!gone.length) return;
+        this.scars++;
+        // the rest cracks a bit too (a weaker wall wears out faster to rounds)
+        for (let c = 0; c < this.hp.length; c++) if (this.hp[c] > 0) this.hp[c] = Math.max(this.hp[c] * .85, 1);
         // rubble flies away from the blast, out the far side
         const n = l[2] >= 0 ? scale(this.ax[2], -1) : this.ax[2];
         this.after(gone, scale(n, power * 40), at);
@@ -226,33 +245,59 @@ export class Wall {
         this.version++;
         // a bit of rubble: a chip per ~2 cells, a bit smaller than a cell
         for (let k = 0; k < gone.length; k += 2) this.emit([gone[k]], push, true, .6);
-        // live cells joined to the ground row (or, not grounded: the biggest group stays)
-        const seen = new Uint8Array(this.hp.length), groups: number[][] = [];
+        // what stands: a "core" cell has all 4 neighbours (or the wall's edge); bridges thinner than 3 cells (< ~.75 m)
+        // don't count. Core joined to the ground row holds, plus the live cells touching it; the rest comes off.
+        const live = (c: number) => c >= 0 && this.hp[c] > 0;
+        const N = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        const core = new Uint8Array(this.hp.length);
         for (let c = 0; c < this.hp.length; c++)
         {
-            if (seen[c] || this.hp[c] <= 0) continue;
-            const g = [c]; seen[c] = 1;
+            if (!live(c)) continue;
+            const i = c % this.cols, j = Math.floor(c / this.cols);
+            core[c] = N.every(([di, dj]) => { const n = this.index(i + di, j + dj); return n < 0 || live(n); }) ? 1 : 0;
+        }
+        const flood = (from: number[], ok: (c: number) => boolean, seen: Uint8Array) => {
+            const g = [...from];
+            for (const c of g) seen[c] = 1;
             for (let k = 0; k < g.length; k++)
             {
                 const i = g[k] % this.cols, j = Math.floor(g[k] / this.cols);
-                for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
-                {
-                    const n = this.index(i + di, j + dj);
-                    if (n >= 0 && !seen[n] && this.hp[n] > 0) { seen[n] = 1; g.push(n); }
-                }
+                for (const [di, dj] of N) { const n = this.index(i + di, j + dj); if (n >= 0 && !seen[n] && ok(n)) { seen[n] = 1; g.push(n); } }
             }
-            groups.push(g);
-        }
+            return g;
+        };
         const grounded = this.options.grounded ?? true;
-        const held = (g: number[]) => grounded ? g.some(c => c < this.cols) : false;
-        const keep = grounded ? null : groups.reduce((a, b) => (b.length > a.length ? b : a), [] as number[]);
-        for (const g of groups)
+        const kept = new Uint8Array(this.hp.length);
+        if (grounded)
         {
-            if (held(g) || g === keep) continue;
+            const base: number[] = [];
+            for (let c = 0; c < this.cols; c++) if (core[c]) base.push(c);
+            flood(base, c => core[c] === 1, kept);
+            // the bottom row always stands (stubs), and the live rim of what holds
+            for (let c = 0; c < this.hp.length; c++)
+            {
+                if (!live(c) || kept[c]) continue;
+                const i = c % this.cols, j = Math.floor(c / this.cols);
+                if (j === 0 || N.some(([di, dj]) => { const n = this.index(i + di, j + dj); return n >= 0 && core[n] && kept[n]; })) kept[c] = 2;
+            }
+        }
+        else
+        {
+            // not on the ground: the biggest live group stays
+            const seen = new Uint8Array(this.hp.length);
+            let best: number[] = [];
+            for (let c = 0; c < this.hp.length; c++) if (live(c) && !seen[c]) { const g = flood([c], live, seen); if (g.length > best.length) best = g; }
+            for (const c of best) kept[c] = 1;
+        }
+        const seen = new Uint8Array(this.hp.length);
+        for (let c = 0; c < this.hp.length; c++)
+        {
+            if (!live(c) || kept[c] || seen[c]) continue;
+            const g = flood([c], n => live(n) && !kept[n], seen);
             const tip = sub(this.center(g), at);
             tip[1] = 0;
             this.emit(g, scale(tip, 1 / (Math.hypot(...tip) || 1)), false, 1);
-            for (const c of g) this.hp[c] = 0;
+            for (const k of g) this.hp[k] = 0;
         }
     }
 
