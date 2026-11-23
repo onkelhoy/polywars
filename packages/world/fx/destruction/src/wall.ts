@@ -11,6 +11,8 @@ export type WallOptions = {
     material?: Material;
     /** cell edge, m (default .25): hole size, cost */
     cell?: number;
+    /** blast hole radius per cube root kg (default by material: wood 1.3, concrete .9, metal 1.1) */
+    bite?: number;
     /** the bottom row stands on the ground (default true) */
     grounded?: boolean;
     /** cells that came off: rubble ("splinter") or a cut off part ("fall") */
@@ -22,6 +24,10 @@ export type WallOptions = {
 export type WallQuad = { corners: [Vec3, Vec3, Vec3, Vec3]; normal: Vec3; inner: boolean };
 
 const FASTEST = 6;
+/** hole radius per cube root kg by material */
+const BITE: Record<string, number> = { wood: 1.3, concrete: .9, metal: 1.1 };
+/** thickness a charge goes through, m per cube root kg */
+const PUNCH: Record<string, number> = { wood: .6, concrete: .35, metal: .25 };
 
 /**
  * A wall that takes holes: one slab over a hidden grid of cells (no pieces until something breaks). Hits wear cells out,
@@ -87,9 +93,18 @@ export class Wall {
         if (gone.length) this.after(gone, push, at);
     }
 
-    /** a blast: a round bite by distance (kg TNT) */
+    /**
+     * a blast: a round, ragged bite by distance (kg TNT). The hole is capped by the charge (`bite` x its cube root:
+     * a 2.5 kg shell ~1.2 m across a plank wall's hole radius, less in concrete), not by how weak the wall is: a shell
+     * makes a hole, not a missing wall; more shells, more holes.
+     */
     blast(at: Vec3, power: number) {
-        const reach = blastReach(power, this.cellHp * .5);
+        const bite = this.options.bite ?? BITE[this.material] ?? .8;
+        // how much of the wall's thickness the charge punches through (a shell holes a plank wall fully, 80 cm of
+        // concrete only partly: a smaller hole; a grenade only chips concrete)
+        const w = Math.cbrt(Math.max(power, 1e-4)), punch = Math.min(1, (PUNCH[this.material] ?? .3) * w / Math.max(this.size[2], .02));
+        const reach = bite * w * punch;
+        if (reach < Math.min(this.cw, this.ch) * .5) return;
         const l = this.local(at);
         if (Math.abs(l[2]) > reach + this.size[2]) return;
         const gone: number[] = [];
@@ -97,13 +112,33 @@ export class Wall {
         {
             const x = -this.size[0] / 2 + (i + .5) * this.cw, y = -this.size[1] / 2 + (j + .5) * this.ch;
             const d2 = (x - l[0]) ** 2 + (y - l[1]) ** 2 + Math.max(0, Math.abs(l[2]) - this.size[2] / 2) ** 2;
-            if (d2 > reach * reach) continue;
-            this.wear(this.index(i, j), blastDamage(power, d2), gone);
+            // ragged: each cell's own reach a bit more or less
+            const r = reach * (.75 + .5 * hash(i, j, 7));
+            if (d2 > r * r) { if (d2 < (r * 1.4) ** 2) this.wear(this.index(i, j), this.cellHp * .4, gone); continue; }
+            this.wear(this.index(i, j), Math.max(blastDamage(power, d2), this.cellHp * 1.01), gone);
         }
         if (!gone.length) return;
         // rubble flies away from the blast, out the far side
         const n = l[2] >= 0 ? scale(this.ax[2], -1) : this.ax[2];
         this.after(gone, scale(n, power * 40), at);
+    }
+
+    /** share of cells still standing 0..1 */
+    get health() { return this.alive / this.hp.length; }
+
+    /** the whole wall comes down (its support went): what's left falls as `parts` slabs, broken at random columns */
+    drop(parts = 3, push: Vec3 = [0, 0, 0]) {
+        const live: number[] = [];
+        for (let c = 0; c < this.hp.length; c++) if (this.hp[c] > 0) live.push(c);
+        if (!live.length) return;
+        const cuts = [0, ...Array.from({ length: parts - 1 }, () => Math.floor(Math.random() * this.cols)).sort((a, b) => a - b), this.cols];
+        for (let k = 0; k + 1 < cuts.length; k++)
+        {
+            const g = live.filter(c => { const i = c % this.cols; return i >= cuts[k] && i < cuts[k + 1]; });
+            if (g.length) this.emit(g, push, false, 1);
+        }
+        for (const c of live) this.hp[c] = 0;
+        this.version++;
     }
 
     /** the faces of the live cells (front, back, and sides where a neighbour is gone or at the edge), world */

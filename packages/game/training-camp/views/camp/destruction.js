@@ -362,20 +362,29 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             if (C) { for (let i = 0; i < C.length; i += 4) for (let k = 0; k < 3; k++) col[k] += C[i + k] * 4 / C.length; } else col.splice(0, 3, .6, .55, .5);
             const look = { face: hex(col), inner: p.material === 'wood' ? COLOURS.fresh : '#c8c2b4' };
             const cell = p.material === 'wood' ? .35 : .3, t = p.material === 'wood' ? .06 : .2;
+            const lowest = Math.min(...[-.5, .5].flatMap(x => [-.5, .5].flatMap(y => [-.5, .5].map(z => p.at[1] + rot(p.rotation, [x * p.size[0], y * p.size[1], z * p.size[2]])[1]))));
+            const onGround = lowest < range.ground(p.at[0], p.at[2]) + 1;
+            // big walls: coarser cells (a hangar wall 36 m wide)
+            const cellOf = (a, b) => Math.max(cell, Math.min(.6, Math.max(a, b) / 45));
             if (!p.hull && v >= 0) {
                 const [h1, h2] = [0, 1, 2].filter(k => k !== v).sort((a, c) => p.size[c] - p.size[a]);
                 const H = p.size[v], A = p.size[h1], B = p.size[h2];
-                const wall = (at, size, h) => walls.push({ wall: new Wall({ at, size, rotation: yawQ(h), material: p.material, cell, onloose }), look, version: -1, mesh: null });
-                if (H > 1.5 && A > 1.2 && B < .35) { wall(p.at, [A, H, Math.max(B, t)], ax[h1]); continue; }
-                // (on the ground: a roof block up top stays a piece)
-                if (H > 1.5 && A > 1.2 && B > 1.2 && p.at[1] - H / 2 < range.ground(p.at[0], p.at[2]) + 1) {
-                    // a solid block: its four sides as walls, hollow inside
+                const wall = (at, size, h) => walls.push({ wall: new Wall({ at, size, rotation: yawQ(h), material: p.material, cell: cellOf(size[0], size[1]), onloose, grounded: onGround }), look, version: -1, mesh: null, ground: onGround });
+                if (H > 1.5 && A > 1.2 && B < 1) { wall(p.at, [A, H, Math.max(B, t)], ax[h1]); continue; }
+                // a solid block on the ground: its four sides as walls, hollow inside (a roof block up top stays a piece)
+                if (H > 1.5 && A > 1.2 && B > 1.2 && onGround) {
                     for (const sgn of [-1, 1]) {
                         wall(p.at.map((x, k) => x + ax[h2][k] * sgn * (B / 2 - t / 2)), [A, H, t], ax[h1]);
                         wall(p.at.map((x, k) => x + ax[h1][k] * sgn * (A / 2 - t / 2)), [B - 2 * t, H, t], ax[h2]);
                     }
                     continue;
                 }
+            }
+            // any other big thin slab (a roof, a hangar's arched rib, a slanted panel): a wall in its own frame
+            // (long x, middle y, thin z), held by what's under it rather than the ground
+            if (!p.hull && p.size[2] < 1 && p.size[1] > 1.2 && p.size[0] > 1.2) {
+                walls.push({ wall: new Wall({ at: p.at, size: [p.size[0], p.size[1], Math.max(p.size[2], t)], rotation: p.rotation, material: p.material, cell: cellOf(p.size[0], p.size[1]), onloose, grounded: false }), look, version: -1, mesh: null, ground: false });
+                continue;
             }
             rest.push({ at: p.at, size: p.size.map(x => Math.max(x, .02)), rotation: p.rotation, material: p.material, data: { mesh: [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part] }], scale: 1 } });
         }
@@ -387,6 +396,29 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         resolidB(b);
         return b;
     }
+    /**
+     * a simple collapse: a standing wall under 3/4 of its cells lets go of what's on it (roofs over it fall); under
+     * half of all standing walls left, the whole building comes down
+     */
+    function settle(b) {
+        const v = b.walls.map(w => w.wall.version).join();
+        if (v === b.checked) return;
+        b.checked = v;
+        const up = b.walls.filter(w => w.ground), left = up.reduce((a, w) => a + w.wall.alive, 0), all = up.reduce((a, w) => a + w.wall.hp.length, 0);
+        if (all && left < all / 2) {
+            for (const w of b.walls) w.wall.drop(3);
+            b.st.recheck();
+            return;
+        }
+        for (const w of up) {
+            if (w.wall.health >= .75) continue;
+            // what rests on it: roofs (not grounded walls) and pieces over its span
+            const r = w.wall.size[0] / 2 + 1;
+            for (const o of b.walls) if (!o.ground && o.wall.alive && Math.hypot(o.wall.at[0] - w.wall.at[0], o.wall.at[2] - w.wall.at[2]) < r + o.wall.size[0] / 2) o.wall.drop(2);
+        }
+        b.st.recheck();
+    }
+
     /** the walls' live runs and the pieces as range solids */
     function resolidB(b) {
         const v = b.walls.map(w => w.wall.version).join() + '/' + b.st.version;
@@ -531,7 +563,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             chipsUpdate(dt);
             fallsUpdate(dt);
             for (const c of hidden) resolid(c);
-            for (const b of buildings) if (b.st) resolidB(b);
+            for (const b of buildings) if (b.st) { settle(b); resolidB(b); }
             if (replace) {
                 replace = false;
                 // the woken copies out of the instanced props
