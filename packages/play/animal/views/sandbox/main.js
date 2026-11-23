@@ -360,12 +360,15 @@ const draw = camera => {
         const name = meshes && MODELS[a.preset.id]?.(a), model = name && models[name];
         const tint = tiers ? TIER[a.tier] : a === (selected ?? hover) ? [1.6, 1.6, 1.6, 1] : undefined;
         const d = Math.hypot(a.x - cx, a.z - cz);
-        if (model && d < 600) {
+        // far or off screen: not drawn at all (big ones are seen further)
+        if (d > Math.min(500, 120 + a.body.size * 25) && a !== selected) continue;
+        if (d > 15) { const p = demo.project([a.x, a.y, a.z]); if (!p || p[0] < -200 || p[1] < -200 || p[0] > innerWidth + 200 || p[1] > innerHeight + 200) continue; }
+        if (model) {
             const k = a.body.size / (model.size[2] || 1), h = a.heading, c = Math.cos(h), sn = Math.sin(h);
             const root = [c * k, 0, -sn * k, 0, 0, k, 0, 0, sn * k, 0, c * k, 0, a.x, a.y, a.z, 1];
             const skin = model.rig && { bones: model.rig.bones, update: () => model.rig.update() };
             // dead: a ragdoll from the pose it had (falls with its speed + the shot), else the death clip
-            if (!a.alive && skin && !dolls.has(a.id) && d < 250) {
+            if (!a.alive && skin && !dolls.has(a.id) && d < 120) {
                 const st0 = anim.get(a.id);
                 model.pose(st0?.clip, st0?.t ?? 0, true);
                 const doll = QuadrupedRagdoll.from(skin, root, model.skeletonMatrix, ground, a.body.size, { grip: .5 });
@@ -392,7 +395,7 @@ const draw = camera => {
             if (!st || st.kind !== kind) anim.set(a.id, st = { kind, clip: clipOf(model, kind), t: a.rnd() * 2 });
             const rate = kind === 'run' ? v / (a.body.run * .7) : kind === 'walk' || kind === 'slow' ? Math.max(.4, v / a.body.walk) : 1;
             st.t += dt * rate;
-            if (d < 200 || kind === 'dead') model.pose(st.clip, kind === 'dead' ? Math.min(st.t, (st.clip?.duration ?? 1) - .01) : st.t, kind !== 'dead');
+            if (d < 120 || kind === 'dead') model.pose(st.clip, kind === 'dead' ? Math.min(st.t, (st.clip?.duration ?? 1) - .01) : st.t, kind !== 'dead');
             // no clips (the goose): waddle when walking, head down when eating, on its side dead
             if (!model.animations?.length) {
                 const wob = Math.sin(st.t * 14) * .12 * Math.min(1, v / a.body.walk), pitch = !a.alive ? 0 : act === 'eat' ? .45 : act === 'sleep' ? -.1 : 0, roll = a.alive ? wob : 1.4;
@@ -417,9 +420,9 @@ const draw = camera => {
     const on = $('#showlabels').checked && !playing;
     let n = 0;
     if (on) for (const a of sim.animals) {
-        if (n >= 160) break;
+        if (n >= 40) break;
         const d = Math.hypot(a.x - camera.position[0], a.y - camera.position[1], a.z - camera.position[2]);
-        if (d > 160 + a.body.size * 40 && a !== selected) continue;
+        if (d > 80 + a.body.size * 15 && a !== selected) continue;
         const p = demo.project([a.x, a.y + Math.max(a.body.size, .12) * .7 + .3, a.z]);
         if (!p) continue;
         const el = pool[n] ??= labels.appendChild(document.createElement('div'));
