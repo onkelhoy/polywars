@@ -3,8 +3,8 @@
   "description": "Breakable structures: pieces (planks, posts, walls) linked by contact, hp per piece, wood splits at the hit, pieces cut off from the ground fall as clusters.",
   "keywords": [
     "papit",
-    "web-component",
     "typescript",
+    "physics",
     "destruction"
   ],
   "version": "0.0.1",
@@ -12,12 +12,8 @@
     "build": "npx @papit/build -- --error --ancestors",
     "watch": "tsc -w",
     "start": "npx @papit/server --info --live",
-    "test": "npx playwright test -c tests/playwright.config.ts",
     "preversion": "papit-version",
-    "postversion": "papit-version",
-    "component": "npm create @papit -- --component",
-    "test:update-snapshots": "npx playwright test --update-snapshots -c tests/playwright.config.ts",
-    "test:chrome": "npm test -- --project=chromium"
+    "postversion": "papit-version"
   },
   "main": "./lib/bundle.js",
   "types": "./lib/bundle.d.ts",
@@ -52,14 +48,17 @@
   "engines": {
     "node": ">=18"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@papit/rigidbody": "*"
+  },
   "devDependencies": {
-    "@playwright/test": "1.64.1",
-    "playwright": "1.64.1",
     "typescript": "5.9.3",
     "@papit/theme": "*",
-    "@papit/translator": "*",
-    "@papit/codeblock": "*"
+    "@polywar/viewport": "*",
+    "@polywar/renderer": "*",
+    "@papit/game-mesh": "*",
+    "@papit/matrix": "*",
+    "@polywar/debris": "*"
   },
   "browserslist": [
     "defaults",
@@ -70,7 +69,7 @@
     "publish": true,
     "type": "browser",
     "main": "destruction",
-    "htmlprefix": "",
+    "htmlprefix": "pw",
     "components": {
       "destruction": {
         "className": "Destruction"

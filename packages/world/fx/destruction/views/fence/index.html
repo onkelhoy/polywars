@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>destruction | fence</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+
+<body>
+    <pw-viewport near=".02" far="300">
+    <aside>
+        <h1>destruction</h1>
+        <p>Post and rail fences as pieces. Click: a rifle shot (rails break at the hit, halves hang on their posts, splinters fly). Shift click: a blast where you click. Bits fall as <code>@polywar/debris</code> bodies.</p>
+        <label>damage <input id="damage" type="range" min="100" max="2000" step="50" value="400" /></label>
+        <label>blast kg <input id="power" type="range" min=".02" max="2.5" step=".02" value=".06" /></label>
+        <button id="reset" type="button">reset</button>
+        <output id="info"></output>
+    </aside>
+    </pw-viewport>
+</body>
+
+</html>

@@ -8,7 +8,7 @@ Approach: assets as named pieces (`post_` / `plank_` / `wall_`, material tag), p
 Packages: `@polywar/destruction` (world/fx), `@polywar/fracture` (utils), `@polywar/damage` (play), `@polywar/deform` (client). Climb = a mover mode (ladders), IK in player.
 1. [x] Bunker C walkable (ground under a roof: `ground(x, z, below)`), grass on its roof. Rough: grenades / explosions inside still use the highest ground.
 2. [x] Fighter wings collide: `points` in vehicle.json (wing tips + mid, tail plane, fin) hit ground + solids (spring, like the chassis corners). Rough: wing tip points ~.3 m past the tip chord.
-3. [ ] Destruction core + fence (wood splinters).
+3. [x] `@polywar/destruction` (world/fx): `Structure` (box pieces, links by contact, anchored by the ground, hp by cross section, `cast` / `hit` / `blast`; wood splits at the hit: halves keep their links, splinters fly; else 2x2x2 blocks; cut off groups -> `Chunk` (one hull body) via `onloose`), `fence()` builder. View `destruction/views/fence` (click shoot, shift click blast, chunks as `@polywar/debris`). Rough: chunk hull is convex (post + rails fall as one fat block), not in camp yet (camp fences are barbed metal).
 4. [ ] Watch tower: pillars bend / collapse, ladder climb (hands / feet), broken rungs end the climb.
 5. [ ] Barn / building collapse, concrete voronoi chunks.
 6. [ ] Craters.
