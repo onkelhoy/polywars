@@ -14,7 +14,6 @@ uniform mat4 view, projection;
 uniform vec3 eye;
 uniform float time, box, height, speed, streak, width, snow;
 uniform vec2 wind;
-uniform vec3 move;
 uniform sampler2D coverNear, coverFar;
 uniform vec4 cover; // near cell m, near n, far cell m, far n
 out vec2 vUv;
@@ -35,8 +34,7 @@ void main() {
     float nearReach = cover.x * cover.y * .5 - cover.x, d0 = max(abs(p.x - eye.x), abs(p.z - eye.z));
     float top = d0 < nearReach ? texture(coverNear, fract(p.xz / (cover.x * cover.y))).r : texture(coverFar, fract(p.xz / (cover.z * cover.w))).r;
     if (p.y < top) { gl_Position = vec4(2, 2, 2, 1); vUv = vec2(0); vFade = 0.0; return; }
-    // seen from a moving eye the streaks lean into you (relative velocity)
-    vec3 vel = vec3(wind.x, -speed, wind.y) - move;
+    vec3 vel = vec3(wind.x, -speed, wind.y);
     vec3 to = normalize(eye - p);
     vec3 axis = snow > .5 ? normalize(cross(to, vec3(1, 0, 0))) : normalize(vel);
     vec3 side = normalize(cross(axis, to));
@@ -136,9 +134,6 @@ export class Precipitation {
     readonly near: CoverGrid;
     readonly far: CoverGrid;
     private coverTex: WebGLTexture[];
-    private last?: [number, number, number];
-    /** m/s the eye moves (smoothed) */
-    readonly move: [number, number, number] = [0, 0, 0];
     /** top surface (roof, vehicle, ground) at x, z: what the cover grids know, else the ground */
     top(x: number, z: number) {
         const g = Math.max(Math.abs(x - this.eye[0]), Math.abs(z - this.eye[2])) < this.near.reach - 1 ? this.near : this.far;
@@ -172,7 +167,7 @@ export class Precipitation {
         const id = Math.random().toString(36).slice(2);
         const uniforms = (p: WebGLProgram, names: string[]) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
         layer.createProgram(`pw-drops-${id}`, DROP_VS, DROP_FS).then(p => {
-            this.drops = { p, u: uniforms(p, ["view", "projection", "eye", "time", "box", "height", "speed", "streak", "width", "snow", "wind", "colour", "alpha", "move", "coverNear", "coverFar", "cover"]) };
+            this.drops = { p, u: uniforms(p, ["view", "projection", "eye", "time", "box", "height", "speed", "streak", "width", "snow", "wind", "colour", "alpha", "coverNear", "coverFar", "cover"]) };
         });
         layer.createProgram(`pw-splash-${id}`, SPLASH_VS, SPLASH_FS).then(p => {
             this.splashP = { p, u: uniforms(p, ["view", "projection", "eye", "size", "colour", "alpha"]) };
@@ -182,13 +177,6 @@ export class Precipitation {
     update(dt: number) {
         const s = this.state, l = this.look, k = s.intensity;
         this.time += dt;
-        // the eye's speed (streaks lean into it)
-        if (this.last && dt > 0)
-        {
-            const k = Math.min(1, dt * 6);
-            for (let i = 0; i < 3; i++) this.move[i] += ((this.eye[i] - this.last[i]) / dt - this.move[i]) * k;
-        }
-        this.last = [...this.eye];
         // where rain lands: a few casts a frame, near first (only while it falls)
         if (this.o.cover && k > 0)
         {
@@ -269,7 +257,6 @@ export class Precipitation {
             gl.uniform1f(u.snow, snow);
             gl.uniform2f(u.wind, s.wind[0], s.wind[1]);
             gl.uniform3fv(u.colour, colour);
-            gl.uniform3f(u.move, this.move[0], this.move[1], this.move[2]);
             this.upload();
             gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.coverTex[0]); gl.uniform1i(u.coverNear, 0);
             gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.coverTex[1]); gl.uniform1i(u.coverFar, 1);
