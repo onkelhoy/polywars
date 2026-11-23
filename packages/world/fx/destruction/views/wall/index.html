@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>destruction | wall</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+
+<body>
+    <pw-viewport near=".02" far="300">
+    <aside>
+        <h1>destruction</h1>
+        <p>Walls over a hidden cell grid (<code>Wall</code>): shots wear cells out, blasts bite round holes, the mesh is rebuilt with ragged edges; what loses the ground falls as one chunk. Concrete .3 m, brick .2 m, planks .05 m.</p>
+        <label>damage <input id="damage" type="range" min="100" max="20000" step="100" value="2000" /></label>
+        <label>blast kg <input id="power" type="range" min=".02" max="2.5" step=".02" value=".3" /></label>
+        <button id="reset" type="button">reset</button>
+        <output id="info"></output>
+    </aside>
+    </pw-viewport>
+</body>
+
+</html>
