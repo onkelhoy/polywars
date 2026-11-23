@@ -59,8 +59,9 @@ export function campWeather({ layer, renderer, mixer, ground, blast, cover }) {
             sky.light(clear, renderer.light);
             const k = Math.max(w.precipitation, storm * .7);
             // the rain's slant follows the wind slowly (~20 s): a steady direction that drifts, no jumps
-            const f = Math.min(1, dt / 20);
-            slant[0] += (weather.o.wind[0] * .4 - slant[0]) * f; slant[1] += (weather.o.wind[1] * .4 - slant[1]) * f;
+            // a storm blows it harder (up to ~1.6x the wind)
+            const f = Math.min(1, dt / 20), blow = .4 + storm * 1.2;
+            slant[0] += (weather.o.wind[0] * blow - slant[0]) * f; slant[1] += (weather.o.wind[1] * blow - slant[1]) * f;
             Object.assign(rain.state, { intensity: k, snow: w.snow, wind: [...slant], temperature: climate.temperature });
             rain.update(dt);
             // sound only for rain you can see (the beds rise with √rain: a trace was loud)

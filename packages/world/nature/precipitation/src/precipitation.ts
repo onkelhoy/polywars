@@ -14,6 +14,7 @@ uniform mat4 view, projection;
 uniform vec3 eye;
 uniform float time, box, height, speed, streak, width, snow;
 uniform vec2 wind;
+uniform vec3 drift; // summed wind x / z and fall, m (frame by frame: a wind change doesn't jump the field)
 uniform sampler2D coverNear, coverFar;
 uniform vec4 cover; // near cell m, near n, far cell m, far n
 out vec2 vUv;
@@ -22,8 +23,8 @@ float hash(float n) { return fract(sin(n) * 43758.5453); }
 void main() {
     float i = float(gl_InstanceID);
     vec3 h = vec3(hash(i * 1.17), hash(i * 2.31 + 4.1), hash(i * 3.73 + 9.2));
-    float fall = time * speed * (.85 + .3 * hash(i * 5.1));
-    vec2 blow = wind * time;
+    float fall = drift.y * (.85 + .3 * hash(i * 5.1));
+    vec2 blow = drift.xz;
     // snow wobbles
     vec2 wob = snow * vec2(sin(time * 1.3 + i), cos(time * 1.1 + i * 1.7)) * .4;
     vec3 p;
@@ -127,6 +128,7 @@ export class Precipitation {
     private splash: Float32Array;
     private live = 0;
     private time = 0;
+    private drift: [number, number, number] = [0, 0, 0];
     private carry = 0;
     private eye: [number, number, number] = [0, 0, 0];
     private f32 = { view: new Float32Array(16), projection: new Float32Array(16) };
@@ -167,7 +169,7 @@ export class Precipitation {
         const id = Math.random().toString(36).slice(2);
         const uniforms = (p: WebGLProgram, names: string[]) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
         layer.createProgram(`pw-drops-${id}`, DROP_VS, DROP_FS).then(p => {
-            this.drops = { p, u: uniforms(p, ["view", "projection", "eye", "time", "box", "height", "speed", "streak", "width", "snow", "wind", "colour", "alpha", "coverNear", "coverFar", "cover"]) };
+            this.drops = { p, u: uniforms(p, ["view", "projection", "eye", "time", "box", "height", "speed", "streak", "width", "snow", "wind", "drift", "colour", "alpha", "coverNear", "coverFar", "cover"]) };
         });
         layer.createProgram(`pw-splash-${id}`, SPLASH_VS, SPLASH_FS).then(p => {
             this.splashP = { p, u: uniforms(p, ["view", "projection", "eye", "size", "colour", "alpha"]) };
@@ -177,6 +179,11 @@ export class Precipitation {
     update(dt: number) {
         const s = this.state, l = this.look, k = s.intensity;
         this.time += dt;
+        // the field's drift, summed (box sized wraps keep the numbers small)
+        const fallSpeed = s.snow ? l.snowSpeed : l.rainSpeed, B = this.o.box, H = this.o.height * 100;
+        this.drift[0] = (this.drift[0] + s.wind[0] * dt) % B;
+        this.drift[1] = (this.drift[1] + fallSpeed * dt) % H;
+        this.drift[2] = (this.drift[2] + s.wind[1] * dt) % B;
         // where rain lands: a few casts a frame, near first (only while it falls)
         if (this.o.cover && k > 0)
         {
@@ -256,6 +263,7 @@ export class Precipitation {
             gl.uniform1f(u.width, s.snow ? l.flake : l.width);
             gl.uniform1f(u.snow, snow);
             gl.uniform2f(u.wind, s.wind[0], s.wind[1]);
+            gl.uniform3f(u.drift, this.drift[0], this.drift[1], this.drift[2]);
             gl.uniform3fv(u.colour, colour);
             this.upload();
             gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.coverTex[0]); gl.uniform1i(u.coverNear, 0);
