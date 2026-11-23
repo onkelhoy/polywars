@@ -903,7 +903,9 @@ demo.draw = camera => {
     if (cam && document.body.classList.contains('playing') && !third && (!driving || seatCam))
     {
         const e = cam.worldPosition, x = cam.rotation.x, y = cam.rotation.y, cx = Math.cos(x);
-        closeDark.update(1 / 60, [e[0] ?? e.x, e[1] ?? e.y, e[2] ?? e.z], [-Math.sin(y) * cx, Math.sin(x), -Math.cos(y) * cx], driving ? range.cast : shots, range.ground);
+        closeDark.update(1 / 60, [e[0] ?? e.x, e[1] ?? e.y, e[2] ?? e.z], [-Math.sin(y) * cx, Math.sin(x), -Math.cos(y) * cx], driving ? range.cast : shots,
+            // the floor under the eye (inside a bunker: its floor, not the earth on its roof)
+            (x, z) => range.ground(x, z, (e[1] ?? e.y) + 1));
         // limp on the ground the eye is low: a closer near plane so the ground isn't cut open
         cam.near = player.ragdoll ? .04 : .25;
         closeDark.draw();
