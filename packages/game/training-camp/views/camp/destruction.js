@@ -4,6 +4,7 @@
 // pieces' boxes, and it's drawn piece by piece. Loose bits: chips are thrown particles, big chunks tumbling boxes on
 // the ground (no rigid bodies: a tower's worth of hulls cost ~90 ms a frame).
 import { Model } from '@polywar/renderer';
+import { Cloth } from '@polywar/cloth';
 import { MeshBuilder, upload } from '@papit/game-mesh';
 import { Structure, MATERIALS, castBox, split, modelParts, Trunk, Wall } from '@polywar/destruction';
 
@@ -417,16 +418,52 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     }
     const buildingsNear = (at, r) => buildings.filter(b => at[0] > b.lo[0] - r && at[0] < b.hi[0] + r && at[2] > b.lo[2] - r && at[2] < b.hi[2] + r && at[1] < b.hi[1] + r);
 
+    // ---- tents (@polywar/cloth): the canvas nodes of the model and the tent-canvas props; drawn as they are until
+    // touched, then as cloth (pushed by people / cars, torn by rounds, blown flat) ----
+    const tents = [];
+    {
+        const colourOf = C => { if (!C) return '#7a7a5a'; const c = [0, 0, 0]; for (let i = 0; i < C.length; i += 4) for (let k = 0; k < 3; k++) c[k] += C[i + k] * 4 / C.length; return hex(c); };
+        const tris = g => {
+            const idx = g.indices ?? Uint32Array.from({ length: g.positions.length / 3 }, (_, i) => i), out = new Float32Array(idx.length * 3);
+            idx.forEach((v, i) => out.set(g.positions.subarray(v * 3, v * 3 + 3), i * 3));
+            return out;
+        };
+        for (const pt of model?.parts ?? []) {
+            if (!/^Tent .*canvas/i.test(pt.name)) continue;
+            const [g] = modelParts([pt]);
+            tents.push({ name: pt.name, cloth: new Cloth({ triangles: tris(g), ground: range.ground }), colour: colourOf(pt.data.colors), shown: false, mesh: null, version: -1 });
+        }
+        if (range.data.props?.['tent-canvas']) {
+            const m = await Model.load(gl, range.propUrl('tent-canvas'));
+            const geo = modelParts(m.parts);
+            range.data.props['tent-canvas'].forEach(([x, y, z, yaw, k], i) => {
+                const all = geo.map(tris), n = all.reduce((a, t) => a + t.length, 0), out = new Float32Array(n);
+                let o = 0;
+                for (const t of all) for (let v = 0; v < t.length; v += 3) { const w = turn(yaw, [t[v] * k, t[v + 1] * k, t[v + 2] * k]); out.set([w[0] + x, w[1] + y, w[2] + z], o); o += 3; }
+                tents.push({ key: `tent-canvas#${i}`, cloth: new Cloth({ triangles: out, ground: range.ground }), colour: colourOf(m.parts[0]?.data.colors), shown: false, mesh: null, version: -1 });
+            });
+            protos.set('tent-canvas', null);
+        }
+    }
+    /** a tent touched: from now on drawn as its cloth (the model's canvas hidden) */
+    function show(t) {
+        if (t.shown) return;
+        t.shown = true;
+        if (t.name) hide?.(t.name);
+        if (t.key) { gone.add(t.key); replace = true; }
+    }
+
     const treesNear = (at, r) => trees.filter(t => t.trunk.standing && Math.hypot(t.at[0] - at[0], t.at[2] - at[2]) < r);
 
     return {
-        trees, buildings, wakeB,
+        trees, buildings, wakeB, tents,
         get debris() { return { pieces: [...falls, ...chips] }; },
         /** debug: every breakable copy (`st` once woken), `wake(copy)` */
         copies, wake,
         /** a round landed: on a breakable prop's solid (or a woken copy's box) -> the piece there takes it */
         hit(bullet, hit) {
             const name = hit.solid ?? '';
+            if (name.startsWith('tent ')) { const t = tents[+name.slice(5)]; show(t); t.cloth.tear(hit.point); return; }
             const bld = buildingOf(name, hit.point);
             if (bld) {
                 const v = bullet.velocity, speed = Math.hypot(...v), mass = bullet.data?.mass ?? .0115, d = v.map(x => x / Math.max(speed, 1));
@@ -452,6 +489,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         ram(at, velocity, mass) {
             const speed = Math.hypot(...velocity);
             if (speed < 3) return;
+            for (const t of tents) if (t.cloth.near(at, 1.5)) { show(t); t.cloth.collapse(); t.cloth.push(at, 1.4); }
             const cs = near(at, 1.5), ts = treesNear(at, 1.5);
             if (!cs.length && !ts.length) return;
             const energy = .5 * mass * speed * speed, push = velocity.map(v => v / speed * mass * speed * .05);
@@ -471,9 +509,25 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         blast(at, power) {
             for (const c of near(at, Math.cbrt(Math.max(power, 1e-3)) * 6)) wake(c).blast(at, power);
             for (const t of treesNear(at, Math.cbrt(Math.max(power, 1e-3)) * 6)) t.trunk.blast(at, power);
+            for (const t of tents) if (t.cloth.near(at, Math.cbrt(Math.max(power, 1e-3)) * 6)) { show(t); t.cloth.blast(at, power); }
             for (const b of buildingsNear(at, Math.cbrt(Math.max(power, 1e-3)) * 4)) { wakeB(b); for (const w of b.walls) w.wall.blast(at, power); b.st.blast(at, power); b.st.recheck(); }
         },
+        /** a person at `feet`: the canvas gives round them */
+        touch(feet) {
+            for (const t of tents) {
+                if (!t.cloth.near(feet, .6)) continue;
+                const a = t.cloth.push([feet[0], feet[1] + .5, feet[2]], .45), b = t.cloth.push([feet[0], feet[1] + 1.2, feet[2]], .45);
+                if (a || b) show(t);
+            }
+        },
+        /** bullets against the canvas (for the shots' cast) */
+        cast(from, to) {
+            let best = null;
+            tents.forEach((t, i) => { const h = t.cloth.cast(from, to); if (h && (!best || h.t < best.t)) best = { t: h.t, point: h.point, normal: [0, 1, 0], surface: 'cloth', solid: `tent ${i}` }; });
+            return best;
+        },
         update(dt) {
+            for (const t of tents) t.cloth.update(dt);
             chipsUpdate(dt);
             fallsUpdate(dt);
             for (const c of hidden) resolid(c);
@@ -503,6 +557,18 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             // (the props are planks / posts: a box is what they are), a shard as itself
             const bakeable = p => !p.data?.keep;
             for (const s of stumps) renderer.draw(s.mesh, IDENTITY, { maps: s.maps });
+            for (const t of tents) {
+                if (!t.shown) continue;
+                if (t.version !== t.cloth.version) {
+                    const c = t.cloth.mesh(), n = c.positions.length / 3, rgb = t.colour.match(/\w\w/g).map(h => parseInt(h, 16) / 255);
+                    const colors = new Float32Array(n * 4);
+                    for (let i = 0; i < n; i++) colors.set([...rgb, 1], i * 4);
+                    t.mesh?.destroy();
+                    t.mesh = n ? upload(gl, { ...c, colors }) : null;
+                    t.version = t.cloth.version;
+                }
+                if (t.mesh) renderer.draw(t.mesh, IDENTITY);
+            }
             for (const b of buildings) {
                 if (!b.st) continue;
                 for (const w of b.walls) {

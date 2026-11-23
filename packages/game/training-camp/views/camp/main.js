@@ -167,7 +167,8 @@ window.grass = grass;
 
 // cars share one world (they hit each other); bullets hit them too
 const fleet = new Vehicles({ ground: range.ground, solids: range.colliders });
-const shots = nearest(range.cast, fleet.cast);
+// tents' canvas too (wreck: set up later)
+const shots = nearest(range.cast, fleet.cast, (from, to) => wreck?.cast(from, to) ?? null);
 const closeDark = new CloseDark(layer);
 window.closeDark = closeDark;
 window.fleet = fleet;
@@ -821,6 +822,7 @@ const walkTick = demo.tick;
 demo.tick = dt => {
     wreck?.update(Math.min(dt, .05));
     harm?.update(Math.min(dt, .05));
+    if (!driving) wreck?.touch(player.mover.feet);
     if (driving)
     {
         if (!document.body.classList.contains('playing')) return;
