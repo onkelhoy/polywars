@@ -40,4 +40,4 @@ A group shares a tier by its closest member to `focus`: `near` thinks every .2 s
 
 ## View
 
-`views/sandbox`: small island, farm pens (fences, troughs), trees, real meshes + clips by speed / action (cube when no model), hover / click for the state card, hour / rain / season / pace, spawn per preset, click to shoot.
+`views/sandbox`: a real `@polywar/world` (terrain, grass, forests, a farm: fences / buildings / pastures -> obstacles, trees -> cover + branches), real meshes + clips by speed / action (cube when no model); spawner (count, pinned sex / age / hunger / traits), live base sliders on the selected one; play = walk + shoot (`@polywar/player`), `sim.onstrike` hurts / knocks you down (`Daze`, `Knockdown`), hover / click for the state card, hour / rain / season / pace, spawn per preset, click to shoot.

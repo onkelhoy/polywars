@@ -5,6 +5,7 @@ Everything is on `main` (farm, smoke, explosion, knockdown, grenades, camp upgra
 
 ## Animals round 1 (feature/animals): needs check (owner)
 `@polywar/animal` (packages/play): presets with ranges + per animal roll, live traits = base + rules (state / age / sex / weather / social -> traits, abilities), needs (digest -> sleepy), senses, herd / pack / school / swarm, scored actions, steering, gunshot / distress / death events, near / mid / far detail. View `animal/views/sandbox` (meshes + labels + state card, shoot, pens, trees). Round 2: no insects, pack hunts / feasts together, `setObstacles` (fences / trees), `world.drink` troughs.
+Round 3: no twitching, observer invisible (you only in play), spawner + live tuning, play mode (`onstrike` -> push / daze / knockdown, rifle damage by mass), goat (Alpaca stand-in), real world (grass, forests, farm fences / buildings as obstacles). Known: missing `Plant_*.lod5.glb` (500s, world assets).
 Next: owner tunes presets / rules, then models + clips, quadruped ragdoll (weight), animals in camp / farm.
 
 ## Needs in-game check (owner)

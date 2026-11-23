@@ -62,7 +62,10 @@
     "@polywar/player": "*",
     "@polywar/ballistics": "*",
     "@polywar/explosion": "*",
-    "@polywar/characters": "*"
+    "@polywar/characters": "*",
+    "@polywar/world": "*",
+    "@polywar/nature-assets": "*",
+    "@polywar/water": "*"
   },
   "browserslist": [
     "defaults",

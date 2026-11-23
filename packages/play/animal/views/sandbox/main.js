@@ -5,7 +5,10 @@ import { Matrix4 } from '@papit/matrix';
 import { Camera } from '@papit/game-engine';
 import { nearest, castGround, castCylinder } from '@polywar/ballistics';
 import { Daze, Knockdown } from '@polywar/explosion';
-import { MAPS, Terrain } from '@polywar/terrain';
+import { MAPS } from '@polywar/terrain';
+import { World } from '@polywar/world';
+import { loadNature } from '@polywar/nature-assets';
+import { WaterScreen } from '@polywar/water';
 import { linear } from '@polywar/terrain-material';
 import { Animals, PRESETS, STATES, TRAITS, ABILITIES } from '@polywar/animal';
 
@@ -15,14 +18,20 @@ await demo.ready;
 const layer = demo.layer;
 const renderer = new Renderer(layer);
 renderer.light.fogDensity = .0006;
-const terrain = new Terrain(layer, { ...MAPS['small island'], seed: 11 });
-await terrain.ready;
+// a real small world: terrain, grass, forests (ecosystem), one farm with pastures in the middle
+const base = MAPS['small island'];
+const nature = await loadNature();
+const W = new World(layer, renderer, nature, {
+    terrain: { ...base, seed: 11, size: 1024, quality: 'low', cities: { ...base.cities, count: 1, spacing: 400 } },
+    ecosystem: {}, sites: { farm: { perTown: 0, perVillage: 0, near: [1.5, 4], radius: 18, maxSlope: .2 } }, farms: [{ x: 0, z: 0, radius: 130 }],
+}, { quality: 'low' });
+window.world = W;
+await new Promise(r => W.onchange = r);
+const waterScreen = new WaterScreen(layer);
+const terrain = W.terrain;
+const ground = (x, z) => W.heightAt(x, z);
 const SIZE = terrain.options.size;
 const box = upload(layer.gl, new MeshBuilder().box([1, 1, 1, 1]).build());
-const tree = upload(layer.gl, new MeshBuilder()
-    .cylinder('#5a4030', { scale: [.35, .45, .35] }, 6)
-    .cone('#3f6b35', { at: [0, .3, 0], scale: [2.2, .75, 2.2] }, 7)
-    .build());
 
 // ---- real meshes per preset (cube when none); clips picked from what the model has ----
 const MODELS = {
@@ -50,16 +59,26 @@ const FOOD = {
     nectar: { grassland: .8, forest: .6, hills: .5, lake: .4, river: .5 },
     insect: { grassland: .7, forest: .8 },
 };
-// forest spots = cover / branches
-const cover = [];
-for (let x = -SIZE / 2; x < SIZE / 2; x += 10) for (let z = -SIZE / 2; z < SIZE / 2; z += 10) if (terrain.biomeAt(x, z) === 'forest') cover.push({ x, y: terrain.groundAt(x, z), z });
+// trees + rocks from the ecosystem (and the farm's hedge trees): obstacles, cover, branches
+const trees = [], cover = [];
+for (const bt of W.ecosystem.batches) {
+    const tree = bt.kind === 'tree' || bt.kind === 'palm', rock = bt.kind === 'rock';
+    if (!tree && !rock) continue;
+    for (let i = 0; i < bt.count; i++) {
+        const d = bt.data, k = i * 8, sc = d[k + 3];
+        if (tree) { const t = { x: d[k], z: d[k + 2], r: Math.max(.2, .18 * sc), h: bt.height * sc }; trees.push(t); cover.push({ x: t.x, y: d[k + 1], z: t.z, h: t.h }); }
+        else if (bt.radius * sc > .6) trees.push({ x: d[k], z: d[k + 2], r: bt.radius * sc * .8, h: bt.height * sc, rock: true });
+    }
+}
+const farmLayout = W.farms[0]?.layout;
+for (const t of farmLayout?.trees ?? []) { trees.push({ x: t.x, z: t.z, r: .35, h: 9 }); cover.push({ x: t.x, y: W.heightAt(t.x, t.z), z: t.z, h: 9 }); }
 const nearestCover = (x, z, r) => {
     let best = null, bd = r * r;
     for (const c of cover) { const d = (c.x - x) ** 2 + (c.z - z) ** 2; if (d < bd) { bd = d; best = c; } }
     return best;
 };
 const world = {
-    height: (x, z) => terrain.groundAt(x, z),
+    height: (x, z) => ground(x, z),
     water: (x, z) => terrain.surfaceAt(x, z),
     biome: (x, z) => terrain.biomeAt(x, z),
     temperature: (x, z) => terrain.climateAt(x, z).temperature,
@@ -72,42 +91,34 @@ const world = {
         return (FOOD[diet] ?? FOOD.omni)[terrain.biomeAt(x, z)] ?? 0;
     },
     shelter: (x, z, r) => nearestCover(x, z, r),
-    perch: (x, z, r) => { const c = nearestCover(x, z, r); return c && { x: c.x, y: c.y + 7, z: c.z }; },
+    perch: (x, z, r) => { const c = nearestCover(x, z, r); return c && { x: c.x, y: c.y + c.h * .75, z: c.z }; },
     inside: (x, z) => Math.abs(x) < SIZE / 2 - 10 && Math.abs(z) < SIZE / 2 - 10,
 };
 const sim = new Animals(world, { hours: .05 });
 window.sim = sim;
-// ---- farm pens (fences + troughs) and trees: obstacles for the animals ----
-const flat = (x, z, r) => { const h = terrain.groundAt(x, z); for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r]]) { if (terrain.surfaceAt(x + a, z + b) !== null || Math.abs(terrain.groundAt(x + a, z + b) - h) > r * .12) return false; } return terrain.biomeAt(x, z) === 'grassland'; };
-let farm = null;
-for (let i = 0; i < 4000 && !farm; i++) { const r = i * .15, a = i * 2.4, x = Math.cos(a) * r * 1.5, z = Math.sin(a) * r * 1.5; if (flat(x, z, 50) && flat(x + 80, z, 30)) farm = [x, z]; }
-farm ??= [0, 0];
-const pens = [
-    { id: 'cattle', x: farm[0], z: farm[1], w: 64, d: 48, count: 10 },
-    { id: 'sheep', x: farm[0] + 62, z: farm[1], w: 40, d: 32, count: 14 },
-    { id: 'pig', x: farm[0] + 62, z: farm[1] + 34, w: 24, d: 18, count: 5 },
-    { id: 'horse', x: farm[0], z: farm[1] - 52, w: 56, d: 36, count: 5 },
-];
+// ---- the farm: fences (gates stay open), building walls, a trough per pasture ----
 const segments = [], troughs = [];
-for (const p of pens) {
-    const x0 = p.x - p.w / 2, x1 = p.x + p.w / 2, z0 = p.z - p.d / 2, z1 = p.z + p.d / 2;
-    segments.push({ ax: x0, az: z0, bx: x1, bz: z0 }, { ax: x1, az: z0, bx: x1, bz: z1 }, { ax: x1, az: z1, bx: x0, bz: z1 }, { ax: x0, az: z1, bx: x0, bz: z0 });
-    troughs.push({ x: x0 + 3, z: p.z, r: .5, pen: p });
+for (const line of farmLayout?.fences ?? []) for (let i = 1; i < line.length; i++) segments.push({ ax: line[i - 1][0], az: line[i - 1][1], bx: line[i][0], bz: line[i][1] });
+for (const bd of farmLayout?.buildings ?? []) {
+    const c = Math.cos(bd.yaw), sn = Math.sin(bd.yaw), corner = (u, v) => [bd.x + u * c - v * sn, bd.z + u * sn + v * c];
+    const q = [corner(-bd.w / 2, -bd.d / 2), corner(bd.w / 2, -bd.d / 2), corner(bd.w / 2, bd.d / 2), corner(-bd.w / 2, bd.d / 2)];
+    for (let i = 0; i < 4; i++) segments.push({ ax: q[i][0], az: q[i][1], bx: q[(i + 1) % 4][0], bz: q[(i + 1) % 4][1], wall: true });
+    // the lee of a building is cover too
+    cover.push({ x: bd.x + (bd.w / 2 + 1.5) * c, y: W.heightAt(bd.x, bd.z), z: bd.z + (bd.w / 2 + 1.5) * sn, h: 0 });
 }
-const inPen = (x, z) => pens.find(p => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2);
-const trees = [];
-for (const c of cover) {
-    if (Math.random() > .45) continue;
-    const x = c.x + (Math.random() - .5) * 8, z = c.z + (Math.random() - .5) * 8;
-    if (pens.some(p => Math.abs(x - p.x) < p.w / 2 + 4 && Math.abs(z - p.z) < p.d / 2 + 4)) continue;
-    trees.push({ x, z, r: .35 + Math.random() * .2, h: 6 + Math.random() * 6 });
-}
+const cellOf = id => farmLayout.cells[id];
+const inQuad = (q, x, z) => { let inside = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const [xi, zi] = q[i], [xj, zj] = q[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; } return inside; };
+const ANIMAL = { cow: 'cattle', sheep: 'sheep', horse: 'horse', pig: 'pig' };
+const pens = (farmLayout?.pastures ?? []).filter(p => ANIMAL[p.animal] && p.cells.length).map(p => ({ id: ANIMAL[p.animal], cells: p.cells.map(cellOf), count: Math.min(14, 3 + p.cells.length * 2) }));
+for (const p of pens) { const c = p.cells[Math.floor(p.cells.length / 2)]; troughs.push({ x: c.x, z: c.z, r: .5, pen: p }); p.x = p.cells[0].x; p.z = p.cells[0].z; }
+const inPen = (x, z) => pens.find(p => p.cells.some(c => inQuad(c.corners, x, z)));
 sim.setObstacles({ segments, circles: [...trees, ...troughs] });
 world.drink = (x, z, r) => {
     const pen = inPen(x, z);
     const t = troughs.find(t => t.pen === pen);
-    return pen && t && Math.hypot(t.x - x, t.z - z) < r ? { x: t.x + 1.2, y: terrain.groundAt(t.x + 1.2, t.z), z: t.z } : null;
+    return pen && t && Math.hypot(t.x - x, t.z - z) < r ? { x: t.x + 1.2, y: ground(t.x + 1.2, t.z), z: t.z } : null;
 };
+const farm = [farmLayout?.court?.x ?? 0, farmLayout?.court?.z ?? 0];
 
 const you = { id: 'you', kind: 'human', x: 0, y: 0, z: 0, danger: .7 };
 let playing = false;
@@ -117,8 +128,8 @@ const groundHit = (o, d) => {
     let prev = 0;
     for (let t = 1; t < 4000; t += Math.max(1, t * .01)) {
         const x = o[0] + d[0] * t, y = o[1] + d[1] * t, z = o[2] + d[2] * t;
-        const g = Math.max(terrain.groundAt(x, z), terrain.surfaceAt(x, z) ?? -1e9);
-        if (y < g) { for (let k = 0; k < 8; k++) { const m = (prev + t) / 2, ym = o[1] + d[1] * m; if (ym < terrain.groundAt(o[0] + d[0] * m, o[2] + d[2] * m)) t = m; else prev = m; } return [o[0] + d[0] * t, 0, o[2] + d[2] * t]; }
+        const g = Math.max(ground(x, z), terrain.surfaceAt(x, z) ?? -1e9);
+        if (y < g) { for (let k = 0; k < 8; k++) { const m = (prev + t) / 2, ym = o[1] + d[1] * m; if (ym < ground(o[0] + d[0] * m, o[2] + d[2] * m)) t = m; else prev = m; } return [o[0] + d[0] * t, 0, o[2] + d[2] * t]; }
         prev = t;
     }
     return null;
@@ -131,7 +142,7 @@ const centre = () => {
 
 // ---- spawning ----
 const okFor = (p, x, z) => {
-    const wat = terrain.surfaceAt(x, z), g = terrain.groundAt(x, z);
+    const wat = terrain.surfaceAt(x, z), g = ground(x, z);
     if (p.medium !== 'water' && inPen(x, z)) return false;
     if (p.medium === 'water') return wat !== null && wat - g > 3;
     if (wat !== null) return false;
@@ -145,9 +156,9 @@ const spawnAt = (id, x, z, extra = {}) => {
         if (okFor(p, px, pz)) return sim.spawn(p, px, pz, { owner: id === 'dog' ? 'you' : undefined, ...extra });
     }
 };
-const HOW_MANY = { cattle: 1, sheep: 1, goat: 2, deer: 3, wolf: 2, fox: 3, bear: 1, cat: 1, fish: 8, dolphin: 2, shark: 1, crow: 3 };
+const HOW_MANY = { cattle: 2, sheep: 1, horse: 1, pig: 1, goat: 2, deer: 3, wolf: 2, fox: 3, bear: 1, cat: 1, fish: 8, dolphin: 2, shark: 1, crow: 3 };
 const populate = () => {
-    for (const p of pens) sim.spawn(PRESETS[p.id], p.x, p.z, { count: p.count });
+    for (const p of pens) { const c = p.cells[Math.floor(p.cells.length / 2)]; sim.spawn(PRESETS[p.id], c.x, c.z, { count: p.count }); }
     for (const [id, n] of Object.entries(HOW_MANY)) {
         const p = PRESETS[id];
         for (let k = 0; k < n; k++) {
@@ -286,18 +297,8 @@ const tick = dt => {
 
 // fence posts every 2.5 m + two rails per side, troughs: static matrices
 let lastDraw;
-const fenceParts = [], troughParts = [];
-for (const sg of segments) {
-    const len = Math.hypot(sg.bx - sg.ax, sg.bz - sg.az), n = Math.ceil(len / 2.5), yaw = Math.atan2(sg.bx - sg.ax, sg.bz - sg.az);
-    for (let i = 0; i <= n; i++) { const x = sg.ax + (sg.bx - sg.ax) * i / n, z = sg.az + (sg.bz - sg.az) * i / n; fenceParts.push(new Float32Array([.12, 0, 0, 0, 0, 1.3, 0, 0, 0, 0, .12, 0, x, terrain.groundAt(x, z) + .55, z, 1])); }
-    for (let i = 0; i < n; i++) {
-        const x0 = sg.ax + (sg.bx - sg.ax) * i / n, z0 = sg.az + (sg.bz - sg.az) * i / n, x1 = sg.ax + (sg.bx - sg.ax) * (i + 1) / n, z1 = sg.az + (sg.bz - sg.az) * (i + 1) / n;
-        const y0 = terrain.groundAt(x0, z0), y1 = terrain.groundAt(x1, z1), l = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
-        const fx = (x1 - x0), fy = (y1 - y0), fz = (z1 - z0), c = Math.cos(yaw), s = Math.sin(yaw);
-        for (const hgt of [.5, 1]) fenceParts.push(new Float32Array([c * .06, 0, -s * .06, 0, 0, .1, 0, 0, fx, fy, fz, 0, (x0 + x1) / 2, (y0 + y1) / 2 + hgt, (z0 + z1) / 2, 1]));
-    }
-}
-for (const t of troughs) troughParts.push(new Float32Array([.8, 0, 0, 0, 0, .5, 0, 0, 0, 0, 2.2, 0, t.x, terrain.groundAt(t.x, t.z) + .25, t.z, 1]));
+const troughParts = [];
+for (const t of troughs) troughParts.push(new Float32Array([.8, 0, 0, 0, 0, .5, 0, 0, 0, 0, 2.2, 0, t.x, ground(t.x, t.z) + .25, t.z, 1]));
 
 const TIER = { near: [.3, 1, .3, 1], mid: [1, .85, .2, 1], far: [1, .3, .25, 1] };
 const colors = {};
@@ -321,16 +322,10 @@ const draw = camera => {
     const sky = [.62 * day * wet + .03, .72 * day * wet + .04, .82 * day * wet + .08];
     renderer.light.fogColor = sky;
     renderer.begin(camera, [...sky.map(v => Math.pow(v, 1 / 2.2)), 1]);
-    terrain.draw(camera, renderer.light, demo.time);
+    W.draw(camera, renderer.light, demo.time);
     // fences (posts + 2 rails), troughs, trees near the camera
-    for (const f of fenceParts) renderer.draw(box, f, { tint: [.45, .33, .22, 1] });
     for (const t of troughParts) renderer.draw(box, t, { tint: [.35, .38, .42, 1] });
     const cx = camera.position[0], cz = camera.position[2];
-    for (const t of trees) {
-        if (Math.abs(t.x - cx) > 400 || Math.abs(t.z - cz) > 400) continue;
-        m.set([t.h * .16, 0, 0, 0, 0, t.h, 0, 0, 0, 0, t.h * .16, 0, t.x, terrain.groundAt(t.x, t.z) - .2, t.z, 1]);
-        renderer.draw(tree, m);
-    }
     const now = demo.time, dt = Math.min(.1, now - (lastDraw ?? now)); lastDraw = now;
     const meshes = $('#meshes').checked, tiers = $('#tiers').checked;
     for (const a of sim.animals) {
@@ -374,7 +369,10 @@ const draw = camera => {
         n++;
     }
     for (let i = n; i < pool.length; i++) pool[i].style.display = 'none';
-    if (playing && player) { player.draw(camera); daze.draw(); }
+    if (playing && player) player.draw(camera);
+    const under = camera.worldPosition && terrain.underwater(camera.worldPosition);
+    waterScreen.draw(!!under, demo.time, terrain.water.look.under.shallow);
+    if (playing && player) daze.draw();
 };
 
 // ---- play: walk + shoot in the sandbox; the animals see you, may charge you ----
@@ -382,13 +380,23 @@ let player, menuCamera, health = 1, deadFor = 0, shots = 0;
 const daze = new Daze(layer), knock = new Knockdown({ eye: 1.7 });
 knock.onblink = () => daze.clear(.3);
 const colliders = [
-    ...trees.map(t => { const y = terrain.groundAt(t.x, t.z); return { kind: 'cylinder', x: t.x, z: t.z, radius: t.r, bottom: y - 1, top: y + t.h }; }),
-    ...segments.map(sg => { const y0 = Math.min(terrain.groundAt(sg.ax, sg.az), terrain.groundAt(sg.bx, sg.bz)), y1 = Math.max(terrain.groundAt(sg.ax, sg.az), terrain.groundAt(sg.bx, sg.bz));
+    ...trees.map(t => { const y = ground(t.x, t.z); return { kind: 'cylinder', x: t.x, z: t.z, radius: t.r, bottom: y - 1, top: y + Math.max(1, t.h) }; }),
+    ...segments.flatMap(sg => {
+        // diagonal fences as 1 m pieces (boxes are axis aligned)
+        const l = Math.hypot(sg.bx - sg.ax, sg.bz - sg.az), n = Math.max(1, Math.ceil(l)), out = [], th = sg.wall ? .3 : .08;
+        for (let i = 0; i < n; i++) {
+            const x0 = sg.ax + (sg.bx - sg.ax) * i / n, z0 = sg.az + (sg.bz - sg.az) * i / n, x1 = sg.ax + (sg.bx - sg.ax) * (i + 1) / n, z1 = sg.az + (sg.bz - sg.az) * (i + 1) / n;
+            const y = Math.min(ground(x0, z0), ground(x1, z1));
+            out.push({ kind: 'box', min: [Math.min(x0, x1) - th, y - .5, Math.min(z0, z1) - th], max: [Math.max(x0, x1) + th, y + (sg.wall ? 6 : 1.15), Math.max(z0, z1) + th] });
+        }
+        return out;
+    }),
+    ...[].map(sg => { const y0 = Math.min(ground(sg.ax, sg.az), ground(sg.bx, sg.bz)), y1 = Math.max(ground(sg.ax, sg.az), ground(sg.bx, sg.bz));
         return { kind: 'box', min: [Math.min(sg.ax, sg.bx) - .08, y0 - .5, Math.min(sg.az, sg.bz) - .08], max: [Math.max(sg.ax, sg.bx) + .08, y1 + 1.15, Math.max(sg.az, sg.bz) + .08] }; }),
 ];
 const height = a => Math.max(.3, a.body.size * (a.preset.medium === 'water' ? .3 : .6));
 const cast = nearest(
-    (f, t) => castGround((x, z) => terrain.groundAt(x, z), f, t, 1.5, 'ground'),
+    (f, t) => castGround((x, z) => ground(x, z), f, t, 1.5, 'ground'),
     (f, t) => {
         let best = null;
         const minX = Math.min(f[0], t[0]) - 5, maxX = Math.max(f[0], t[0]) + 5, minZ = Math.min(f[2], t[2]) - 5, maxZ = Math.max(f[2], t[2]) + 5;
@@ -399,15 +407,15 @@ const cast = nearest(
         }
         return best;
     },
-    ...trees.map(tr => (f, t) => { const y = terrain.groundAt(tr.x, tr.z), h = castCylinder(tr.x, tr.z, tr.r, y, y + tr.h * .45, f, t); if (h) h.surface = 'wood'; return h; }),
+    ...trees.map(tr => (f, t) => { const y = ground(tr.x, tr.z), h = castCylinder(tr.x, tr.z, tr.r, y, y + tr.h * .45, f, t); if (h) h.surface = 'wood'; return h; }),
 );
 async function loadPlayer() {
     const { Player } = await import('@polywar/player');
     const { CHARACTERS } = await import('@polywar/characters');
     const at = [farm[0] - 40, 0, farm[1] + 10];
-    at[1] = terrain.groundAt(at[0], at[2]);
+    at[1] = ground(at[0], at[2]);
     player = new Player(layer, renderer, {
-        ground: (x, z) => terrain.groundAt(x, z), colliders: () => colliders, cast,
+        ground: (x, z) => ground(x, z), colliders: () => colliders, cast,
         character: CHARACTERS['ww2-soldier-us'].url, worldDrawn: () => demo.endOcclusion?.(),
         surface: () => 'dirt', guns: ['kar98k', 'stg-44', 'm1911'],
     }, {
