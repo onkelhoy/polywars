@@ -4,7 +4,7 @@ import { CoverGrid, NONE } from "./cover";
 
 export const PRECIPITATION_LOOK: PrecipitationLook = {
     rain: [.45, .58, .82], rainCold: [.78, .84, .94], snow: [.95, .96, 1],
-    rainSpeed: 9, snowSpeed: 1.1, streak: .035, width: .012, flake: .035, splash: .09,
+    above: .7, rainSpeed: 9, snowSpeed: 1.1, streak: .035, width: .012, flake: .035, splash: .09,
     wet: 1 / 90, dry: 1 / 600,
 };
 
@@ -16,6 +16,7 @@ uniform float time, box, height, speed, streak, width, snow;
 uniform vec2 wind;
 uniform vec3 drift; // summed wind x / z and fall, m (frame by frame: a wind change doesn't jump the field)
 uniform sampler2D coverNear, coverFar;
+uniform float above;
 uniform vec4 cover; // near cell m, near n, far cell m, far n
 out vec2 vUv;
 out float vFade;
@@ -46,6 +47,8 @@ void main() {
     vUv = q;
     float d = length(p - eye);
     vFade = smoothstep(.6, 2.0, d) * (1.0 - smoothstep(box * .3, box * .5, d));
+    // fade out over the last few dm before the surface: streaks end over the grass, not cut by it
+    if (top > -1e8) vFade *= smoothstep(top + .1, top + above, p.y);
     gl_Position = projection * view * vec4(w, 1.0);
 }`;
 const DROP_FS = `#version 300 es
@@ -169,7 +172,7 @@ export class Precipitation {
         const id = Math.random().toString(36).slice(2);
         const uniforms = (p: WebGLProgram, names: string[]) => Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
         layer.createProgram(`pw-drops-${id}`, DROP_VS, DROP_FS).then(p => {
-            this.drops = { p, u: uniforms(p, ["view", "projection", "eye", "time", "box", "height", "speed", "streak", "width", "snow", "wind", "drift", "colour", "alpha", "coverNear", "coverFar", "cover"]) };
+            this.drops = { p, u: uniforms(p, ["view", "projection", "eye", "time", "box", "height", "speed", "streak", "width", "snow", "wind", "drift", "colour", "alpha", "coverNear", "coverFar", "cover", "above"]) };
         });
         layer.createProgram(`pw-splash-${id}`, SPLASH_VS, SPLASH_FS).then(p => {
             this.splashP = { p, u: uniforms(p, ["view", "projection", "eye", "size", "colour", "alpha"]) };
@@ -269,6 +272,7 @@ export class Precipitation {
             gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.coverTex[0]); gl.uniform1i(u.coverNear, 0);
             gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.coverTex[1]); gl.uniform1i(u.coverFar, 1);
             gl.uniform4f(u.cover, this.near.cell, this.near.n, this.far.cell, this.far.n);
+            gl.uniform1f(u.above, s.snow ? .15 : l.above);
             // mild = few, faint drops; dense = all of them, brighter
             gl.uniform1f(u.alpha, s.snow ? .9 : .25 + .35 * s.intensity);
             gl.bindVertexArray(this.vao);

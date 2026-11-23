@@ -35,6 +35,8 @@ export type PrecipitationLook = {
     /** rain colour near freezing */
     rainCold: [number, number, number];
     snow: [number, number, number];
+    /** m over the surface a drop fades out (ends over grass instead of cut by it) */
+    above: number;
     /** rain fall m/s */
     rainSpeed: number;
     snowSpeed: number;
