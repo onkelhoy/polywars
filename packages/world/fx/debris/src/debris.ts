@@ -26,7 +26,7 @@ export class Debris {
             friction: o.friction ?? .6, restitution: o.restitution ?? .25, angularDamping: .4, linearDamping: .05,
         });
         this.options.world.add(body);
-        const piece: Piece = { kind, body, local: o.local, data: o.data, age: 0, rolling: 0, settled: false, landed: false, scale: 1, fading: false };
+        const piece: Piece = { kind, body, local: o.local, data: o.data, roll: o.roll, age: 0, rolling: 0, settled: false, landed: false, scale: 1, fading: false };
         this.pieces.push(piece);
         const over = this.pieces.length - (this.options.cap ?? 80);
         for (let i = 0, n = 0; i < this.pieces.length && n < over; i++) if (!this.pieces[i].fading) { this.pieces[i].fading = true; n++; }
@@ -58,7 +58,7 @@ export class Debris {
             {
                 p.landed = true;
                 // a case has a rim and a neck: it rolls in a curve and stops, not on and on like a tube
-                b.angularDamping = this.options.roll ?? 5;
+                b.angularDamping = p.roll ?? this.options.roll ?? 5;
                 b.linearDamping = .8;
                 this.options.onland?.(p, this.last.get(b) ?? speed, [b.position.x, b.position.y, b.position.z]);
             }

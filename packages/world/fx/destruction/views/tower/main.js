@@ -22,11 +22,14 @@ const groundMesh = upload(gl, b.build()), identity = Matrix4.create();
 const cube = c => upload(gl, new MeshBuilder().box(c).build());
 const BOX = { wood: cube('#8a6a44'), fresh: cube('#c9a26b'), concrete: cube('#9a9890'), metal: cube('#5f6a72') };
 
-const TOWERS = ['01', '02', '03', '04'];
-const kinds = await Promise.all(TOWERS.map(async id => {
-    const base = `/assets/models/props/camp/watchtower-${id}`;
+// the 4 towers in a row, a barbed metal fence (5 sections) in front
+const PROPS = ['watchtower-01', 'watchtower-02', 'watchtower-03', 'watchtower-04', 'fence-metal-barbed-closed'];
+const PLACES = [[-12, 0, 0], [-4, 0, 1], [4, 0, 2], [12, 0, 3], ...[-5, -3, -1, 1, 3].map(x => [x, 7, 4])];
+const kinds = await Promise.all(PROPS.map(async id => {
+    const base = `/assets/models/props/camp/${id}`;
     const [json, model] = await Promise.all([fetch(`${base}.pieces.json`).then(r => r.json()), Model.load(gl, `${base}.pieces.glb`)]);
-    const mesh = new Map(model.parts.map(p => [p.name, p.mesh]));
+    const mesh = new Map();
+    for (const p of model.parts) { if (!mesh.has(p.name)) mesh.set(p.name, []); mesh.get(p.name).push(p); }
     return { json, mesh };
 }));
 console.log('part names', [...kinds[0].mesh.keys()].slice(0, 4));
@@ -35,12 +38,12 @@ let structures = [], whole = new Set();
 function build() {
     for (const p of [...debris.pieces]) debris.remove(p);
     whole = new Set();
-    structures = kinds.map((k, i) => {
-        const x = (i - 1.5) * 8;
+    structures = PLACES.map(([x, z, kind]) => {
+        const k = kinds[kind];
         const specs = k.json.pieces.map(p => {
             const vol = p.size[0] * p.size[1] * p.size[2];
             return {
-                at: [p.at[0] + x, p.at[1], p.at[2]], size: p.size, rotation: p.rotation, material: p.material,
+                at: [p.at[0] + x, p.at[1], p.at[2] + z], size: p.size, rotation: p.rotation, material: p.material,
                 // a hull's box is bigger than it: a pyramid roof is a third of it, a tapered post about half
                 mass: p.hull ? MATERIALS[p.material].density * vol * (p.hull.length <= 5 ? .33 : .5) : undefined,
                 data: { mesh: k.mesh.get(p.node), role: p.role },
@@ -55,7 +58,7 @@ function build() {
 function onloose(chunk) {
     debris.spawn(chunk.kind, {
         shape: new Hull(chunk.corners.map(c => ({ x: c[0], y: c[1], z: c[2] }))), mass: Math.max(.05, chunk.mass),
-        position: chunk.at, velocity: chunk.velocity, angularVelocity: chunk.angularVelocity, friction: .7, restitution: .1,
+        position: chunk.at, velocity: chunk.velocity, angularVelocity: chunk.angularVelocity, friction: .7, restitution: .1, roll: chunk.kind === 'fall' ? .3 : undefined,
         data: chunk,
     });
 }
@@ -85,7 +88,7 @@ const m = Matrix4.create(), body = Matrix4.create(), part = Matrix4.create();
 // a whole piece: its own mesh (unscaled); a half / splinter: a box in its material
 function piece(p, at, rotation, out) {
     if (whole.has(p) && p.data.mesh) return [p.data.mesh, Structure.matrix(at, [1, 1, 1], rotation, out)];
-    return [BOX[p.material] ?? BOX.wood, Structure.matrix(at, p.size, rotation, out)];
+    return [[{ mesh: BOX[p.material] ?? BOX.wood }], Structure.matrix(at, p.size, rotation, out)];
 }
 demo.tick = dt => {
     dt = Math.min(dt, .05);
@@ -97,12 +100,13 @@ demo.tick = dt => {
 demo.draw = camera => {
     renderer.begin(camera, demo.background);
     renderer.draw(groundMesh, identity);
-    for (const st of structures) for (const p of st.pieces) { const [mesh, mx] = piece(p, p.at, p.rotation, m); renderer.draw(mesh, mx); }
+    const draw = (list, mx) => { for (const q of list) renderer.draw(q.mesh, mx, { maps: q.maps }); };
+    for (const st of structures) for (const p of st.pieces) { const [list, mx] = piece(p, p.at, p.rotation, m); draw(list, mx); }
     for (const d of debris.pieces) {
         debris.matrix(d, body);
         for (const pt of d.data.parts) {
             const [mesh, mx] = piece(pt.piece, pt.at, pt.rotation, part);
-            renderer.draw(d.kind === 'splinter' && !whole.has(pt.piece) ? BOX.fresh : mesh, mul(body, mx, m));
+            draw(d.kind === 'splinter' && !whole.has(pt.piece) ? [{ mesh: BOX.fresh }] : mesh, mul(body, mx, m));
         }
     }
     renderer.reset();

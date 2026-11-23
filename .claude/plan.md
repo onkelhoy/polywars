@@ -12,6 +12,11 @@ Packages: `@polywar/destruction` (world/fx), `@polywar/fracture` (utils), `@poly
 4. Watch tower: owner's models cut into pieces (owner: (a), I do the cutting).
    - [x] `tools/blender/packs/pieces.py` (glb -> weld, loose parts, fitted boxes, material, role post / plank / rung -> `<name>.pieces.json` + `.pieces.glb`), done for watchtower-01..04. Rough: tower 04's tapered posts are hulls (bbox for hits / links).
    - [x] Buckling: uprights (posts, ladder rails, braces) carry the weight above, shared; hp share < .35 x load / design load -> snaps mid height, others take more (repeat); falling tops tip toward the last lost support; heavy overkill (blast) splinters a piece whole. View `destruction/views/tower`. Rough: one sided damage doesn't tilt the top (no load paths), stays up on the other legs.
+   - [x] Calmer: pushes are impulses (speed = impulse / mass, cap 9 m/s), falls tip over (spin round the foot, debris `roll` per piece).
+   - [x] Metal bends (never shatters): a post at 0 hp lets go of the ground, the section topples whole. Barbed fence cut (`fence-metal-barbed-*.pieces.*`), tiny bits (< 8 cm) never break alone. In the tower view (5 sections in front).
+   - [ ] Wall holes: a wall stays one mesh over a hidden cell grid; hits knock out cells (ragged hole, rebuilt mesh), a little rubble, unsupported wall parts drop as one heavy chunk.
+   - [ ] Trees: trunk thickness = toughness, snap at the hit, top falls whole.
+   - [ ] Buildings: walls = cell grid, floors / roofs / posts = pieces, same load rules.
    - [ ] Towers in camp (camp-props are instanced props: swap a tower for its Structure).
    - [ ] Ladder climb (mover mode, hands / feet on rungs), broken rungs end the climb.
 5. [ ] Barn / building collapse, concrete voronoi chunks.

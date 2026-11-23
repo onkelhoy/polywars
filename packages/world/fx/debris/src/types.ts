@@ -35,6 +35,8 @@ export type SpawnOptions = {
     restitution?: number;
     /** host data (which model, which caliber) */
     data?: unknown;
+    /** this piece's angular damping after the first touch (default the debris `roll`); low lets a tall thing topple */
+    roll?: number;
 };
 
 /** One bit: moving as a body, then (settled) out of the world, still drawn where it lay. */
@@ -43,6 +45,7 @@ export type Piece = {
     body: RigidBody;
     local?: ArrayLike<number>;
     data?: unknown;
+    roll?: number;
     age: number;
     /** seconds since it landed */
     rolling: number;

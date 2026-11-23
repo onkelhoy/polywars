@@ -32,6 +32,8 @@ export class Structure {
     private gap: number;
     /** halves of a snapped upright: hang on, carry nothing */
     private snapped = new WeakSet<Piece>();
+    private lastBreak?: Vec3;
+    private lastPush?: Vec3;
 
     constructor(specs: PieceSpec[], readonly options: StructureOptions = {}) {
         this.gap = options.link ?? .03;
@@ -102,12 +104,13 @@ export class Structure {
 
     private make(at: Vec3, size: Vec3, rotation: Quat, material: Material, data?: unknown, anchored?: boolean): Piece {
         const m = this.materials[material], s = [...size].sort((a, b) => b - a);
-        const hp = m.strength * s[1] * s[2];
+        // tiny bits (barbs, nails, bolts) don't break on their own: they go with what they're on
+        const hp = s[0] < .08 ? 1e12 : m.strength * s[1] * s[2];
         let low = Infinity, ground = this.options.ground;
         if (anchored === undefined && ground)
             for (const c of corners(at, size, rotation)) low = Math.min(low, c[1] - ground(c[0], c[2]));
         return {
-            id: ids++, at, size, rotation, material, hp, maxHp: hp, mass: m.density * size[0] * size[1] * size[2],
+            id: ids++, at, size, rotation, material, hp, maxHp: hp, mass: m.density * Math.max(.01, size[0]) * Math.max(.01, size[1]) * Math.max(.01, size[2]),
             anchored: anchored ?? (ground ? low < this.gap + .02 : false), links: new Set(), data, design: 0,
         };
     }
@@ -122,6 +125,17 @@ export class Structure {
     /** wood: split at the hit into two halves (they keep their own side's links) and splinters; else shatter */
     private break(piece: Piece, at: Vec3, push: Vec3) {
         this.options.onbreak?.(piece, at);
+        this.lastBreak = at;
+        if (Math.hypot(...push) > 1e-6) this.lastPush = push;
+        // metal bends, it doesn't come apart: it lets go of the ground (a post folds over), stays with what it holds
+        if (piece.material === "metal")
+        {
+            piece.anchored = false;
+            piece.design = 0;
+            piece.hp = piece.maxHp * .5;
+            this.version++;
+            return;
+        }
         const neighbours = [...piece.links];
         this.remove(piece);
         const { size, rotation: q, material } = piece;
@@ -188,7 +202,7 @@ export class Structure {
     private settle(push: Vec3, from?: Vec3, power = 0) {
         // uprights that can't hold their share any more buckle (snap mid height), the others take more: repeat
         const share = this.options.buckle ?? .35;
-        let last: Vec3 | undefined;
+        let last: Vec3 | undefined = this.lastBreak;
         for (let round = 0; round < 8; round++)
         {
             const weak = [...this.loads()].filter(([p, load]) => p.design > 0 && p.hp / p.maxHp < share * load / p.design);
@@ -212,36 +226,49 @@ export class Structure {
                 const d = sub(group[0].at, from), d2 = dot(d, d), l = Math.sqrt(d2) || 1, s = power * PUSH * .5 / (d2 + 1);
                 v = [d[0] / l * s, d[1] / l * s + s * .2, d[2] / l * s];
             }
-            if (last)
+            // falls over: toward the hit's push, else toward where it lost its last support (m/s, any mass)
+            let tip: Vec3 | undefined;
+            const lp = this.lastPush;
+            if (lp && Math.hypot(lp[0], lp[2]) > 1e-6) { const l = Math.hypot(lp[0], lp[2]); tip = [lp[0] / l * 1.2, 0, lp[2] / l * 1.2]; }
+            else if (last)
             {
-                // tips toward where it lost its last support
                 let cx = 0, cz = 0;
                 for (const g of group) { cx += g.at[0]; cz += g.at[2]; }
                 const dx = last[0] - cx / group.length, dz = last[2] - cz / group.length, l = Math.hypot(dx, dz) || 1;
-                v = [v[0] + dx / l * 1.5, v[1], v[2] + dz / l * 1.5];
+                tip = [dx / l * 1.2, 0, dz / l * 1.2];
             }
-            this.loose(group, v, false);
+            this.loose(group, v, false, tip);
         }
         this.bounds();
+        this.lastBreak = this.lastPush = undefined;
     }
 
-    private loose(group: Piece[], push: Vec3, splinter: boolean) {
+    /** `push`: impulse (N s, speed by mass); `tip`: m/s on top (a fall over) */
+    private loose(group: Piece[], push: Vec3, splinter: boolean, tip?: Vec3) {
         let mass = 0;
         const at: Vec3 = [0, 0, 0];
         for (const p of group) { mass += p.mass; at[0] += p.at[0] * p.mass; at[1] += p.at[1] * p.mass; at[2] += p.at[2] * p.mass; }
         at[0] /= mass; at[1] /= mass; at[2] /= mass;
         const parts = group.map(piece => ({ piece, at: sub(piece.at, at), rotation: piece.rotation }));
-        const pts = group.flatMap(p => corners(p.at, p.size, p.rotation).map(c => sub(c, at)));
+        // a flat piece (a mesh panel) gets some thickness: a flat hull breaks the contact solver
+        const pts = group.flatMap(p => corners(p.at, p.size.map(v => Math.max(v, .03)) as Vec3, p.rotation).map(c => sub(c, at)));
         const r = () => (Math.random() * 2 - 1);
         // impulse -> speed by mass, capped; light chips get a little scatter and spin, heavy ones hardly any
         const v = scale(push, 1 / Math.max(mass, .3)), sp = Math.hypot(...v);
         if (sp > FASTEST) for (let k = 0; k < 3; k++) v[k] *= FASTEST / sp;
+        if (tip) for (let k = 0; k < 3; k++) v[k] += tip[k];
         const light = Math.min(1, 2 / Math.max(mass, .5)), jitter = (splinter ? .6 : .1) * light, spin = (splinter ? 6 : .5) * light;
         const chunk: Chunk = {
             parts, at, corners: pts, mass, kind: splinter ? "splinter" : "fall",
             velocity: [v[0] + r() * jitter, v[1] + r() * jitter, v[2] + r() * jitter],
             angularVelocity: [r() * spin, r() * spin, r() * spin],
         };
+        if (tip)
+        {
+            // topple: turn round the foot, the top going along `tip`
+            const h = Math.max(.4, at[1] - Math.min(...pts.map(c => c[1] + at[1])));
+            chunk.angularVelocity[0] += tip[2] / h; chunk.angularVelocity[2] -= tip[0] / h;
+        }
         this.options.onloose?.(chunk);
     }
 
