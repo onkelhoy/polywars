@@ -23,6 +23,7 @@ import { Craters } from '@polywar/craters';
 import { upload } from '@papit/game-mesh';
 import { Lights, Glow } from '@polywar/light';
 import { grenades } from './grenades.js';
+import { vehicleDamage } from './wrecks.js';
 import { campDestruction } from './destruction.js';
 import { tankGun } from './tank.js';
 import { planes as planeSetup } from './plane.js';
@@ -67,7 +68,7 @@ const drawWorld = view => {
     wreck?.draw();
 };
 // breakable towers / fences (camp/destruction.js), made once the player's world exists
-let wreck;
+let wreck, harm;
 
 // ---- lamps: a point light per bulb (range.json `lights`); ?night dims the sun to see them ----
 renderer.lights = new Lights();
@@ -180,6 +181,7 @@ const player = new Player(layer, renderer, {
 }, {
     hit: (bullet, hit) => {
         wreck?.hit(bullet, hit);
+        harm?.hit(bullet, hit);
         if (!hit.target) return;
         $('#marker').classList.add('on');
         requestAnimationFrame(() => requestAnimationFrame(() => $('#marker').classList.remove('on')));
@@ -459,7 +461,7 @@ function drawCars() {
         if (sw) m.move(spec.steeringWheel.node, sw);
         const fork = car.fork(Matrix4.create());
         if (fork) m.move(spec.fork.node, fork);
-        m.draw(renderer, car.matrix(carMatrix), {}, { skip: GLASS });
+        m.draw(renderer, car.matrix(carMatrix), { tint: harm?.tint(c) }, { skip: GLASS });
     }
 }
 function drawGlass() {
@@ -788,6 +790,15 @@ const nades = await grenades({ layer, gl, renderer, range, player, playing: () =
 window.nades = nades;
 wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await campDestruction({ gl, renderer, range, props });
 window.wreck = wreck;
+// vehicle damage: a wreck throws its driver out
+harm = vehicleDamage({ cars, nades, onwreck: c => {
+    if (driving !== c) return;
+    const v = c.car.body.velocity;
+    leave();
+    nades.fling([v.x, 4, v.z], 10);
+} });
+window.harm = harm;
+{ const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); harm.blast([...b.position], b.power); }; }
 // every blast (grenades, tank shells, planes, lightning) on the breakable props too (power: kg TNT)
 // every blast digs a crater (on the ground under it, not on a roof's turf higher up)
 { const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); const p = b.position; if (!roofed(p[0], p[2]) && craters.blast([p[0], p[1], p[2]], b.power, range.groundBase(p[0], p[2], p[1] + .5))) retile(craters.dirty()); }; }
@@ -808,6 +819,7 @@ addEventListener('mousedown', e => {
 const walkTick = demo.tick;
 demo.tick = dt => {
     wreck?.update(Math.min(dt, .05));
+    harm?.update(Math.min(dt, .05));
     if (driving)
     {
         if (!document.body.classList.contains('playing')) return;
@@ -836,7 +848,7 @@ demo.tick = dt => {
     $('#glare').style.opacity = nades.glare() * .9;
     if (nades.held()) $('#prompt').value = nades.prompt();
     const f = player.mover.feet;
-    nearCar = cars.find(({ car, spec }) => { const d = car.toWorld(spec.exit); return Math.hypot(d[0] - f[0], d[2] - f[2]) < 1.6; });
+    nearCar = cars.find(({ car, spec, dead }) => { if (dead) return false; const d = car.toWorld(spec.exit); return Math.hypot(d[0] - f[0], d[2] - f[2]) < 1.6; });
     if (nearCar && document.body.classList.contains('playing') && !$('#prompt').value) $('#prompt').value = nearCar.car.fallen ? 'E  lift the bike' : nearCar.spec.kind === 'bike' ? 'E  ride' : nearCar.spec.kind === 'tank' || nearCar.spec.kind === 'plane' ? 'E  climb in' : 'E  drive';
 };
 // ---- weather (camp/weather.js): sky, day / night, rain / snow, lightning, sound ----

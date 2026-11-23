@@ -6,3 +6,4 @@ export * from "./types";
 export * from "./hands";
 export * from "./exhaust";
 export * from "./turret";
+export * from "./damage";
