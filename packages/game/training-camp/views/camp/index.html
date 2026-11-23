@@ -28,6 +28,9 @@
         <label><input id="ao" type="checkbox" /> ambient occlusion (SSAO)</label>
         <label><input id="body" type="checkbox" checked /> show body</label>
         <label>character <select id="character"></select></label>
+        <label>weather <select id="weather"><option value="auto">changing</option><option value="clear">clear</option><option value="cloudy">cloudy</option><option value="rain">rain</option><option value="storm">storm</option><option value="snow">snow</option></select></label>
+        <label>time <input id="hour" type="range" min="0" max="24" step=".25" /> <output id="hourOut"></output></label>
+        <label><input id="dayRuns" type="checkbox" /> time runs</label>
         <button id="play" type="button">play</button>
         <button id="clear" type="button">clear marks</button>
     </aside>

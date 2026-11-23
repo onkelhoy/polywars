@@ -8,7 +8,8 @@ import { WeatherAudio } from '@polywar/weather-audio';
 
 /**
  * The camp's weather: sky (day / night), rain / snow, lightning + thunder, weather sound. One mild climate.
- * URL `?hour=22`, `?weather=rain|storm|clear|snow`. Console: `weather.set({ hour, wetness, storm, speed, day })`.
+ * URL `?hour=22`, `?weather=rain|storm|clear|snow`. Menu: `weather.mode(name)`, `weather.set({ hour, day })`.
+ * Console: `weather.set({ hour, wetness, storm, speed, day })`.
  */
 export function campWeather({ layer, renderer, mixer, ground, blast }) {
     const q = new URLSearchParams(location.search);
@@ -18,7 +19,15 @@ export function campWeather({ layer, renderer, mixer, ground, blast }) {
     const sky = new Sky(layer), rain = new Precipitation(layer, { ground }), bolts = new Lightning(layer, { ground });
     const sound = new WeatherAudio({ mixer });
     const clear = { ...renderer.light };
-    const s = { hour: q.has('night') ? 23 : +(q.get('hour') ?? 14), day: 0, wetness: { rain: .7, storm: .75, snow: .7, clear: -1 }[mode] ?? 0, storm: mode === 'storm' ? .8 : null };
+    const s = { hour: q.has('night') ? 23 : +(q.get('hour') ?? 14), day: 0, wetness: 0, storm: null, mode: 'auto' };
+    /** auto (changes by itself) | clear | cloudy | rain | storm | snow */
+    const setMode = m => {
+        s.mode = m;
+        climate.temperature = m === 'snow' ? .15 : .55;
+        s.wetness = { clear: -1, cloudy: .3, rain: .7, storm: .75, snow: .7 }[m] ?? 0;
+        s.storm = m === 'storm' ? .8 : m === 'auto' ? null : 0;
+    };
+    setMode(mode ?? 'auto');
     let eye = [0, 0, 0], right = [1, 0, 0];
     bolts.onstrike = b => {
         const dx = b.position[0] - eye[0], dz = b.position[2] - eye[2], d = Math.hypot(dx, b.position[1] - eye[1], dz);
@@ -28,6 +37,8 @@ export function campWeather({ layer, renderer, mixer, ground, blast }) {
     };
     return {
         weather, sky, rain, bolts, sound,
+        mode: setMode,
+        get state() { return s; },
         set(o) { if (o.speed != null) weather.o.speed = o.speed; Object.assign(s, o); },
         /** every frame before drawing; `under` what the player is under ({ vehicle: 1 }), `inside` 0..1 */
         step(camera, dt, under = {}, inside = 0) {
@@ -45,7 +56,7 @@ export function campWeather({ layer, renderer, mixer, ground, blast }) {
             const k = Math.max(w.precipitation, storm * .7);
             Object.assign(rain.state, { intensity: k, snow: w.snow, wind: [weather.o.wind[0] * .4, weather.o.wind[1] * .4] });
             rain.update(dt);
-            Object.assign(sound.state, { rain: w.snow ? 0 : k, snow: w.snow ? k : 0, wind: Math.min(1, .15 + w.cover * .4 + storm * .4), surfaces: { ground: 1, leaves: .3 }, under, inside });
+            Object.assign(sound.state, { rain: w.snow ? 0 : k, snow: w.snow ? k : 0, wind: Math.min(1, Math.max(0, w.cover - .3) * .5 + storm * .5), surfaces: { ground: 1, leaves: .3 }, under, inside });
             sound.update(dt);
             return w;
         },

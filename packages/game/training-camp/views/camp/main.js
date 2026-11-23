@@ -794,6 +794,23 @@ demo.tick = dt => {
 const weather = campWeather({ layer, renderer, mixer: player.feel.mixer, ground: (x, z) => range.ground(x, z),
     blast: at => nades.explosion.explode(at, { power: 8, tag: 'lightning' }) });
 window.weather = weather;
+// menu: weather, time of day, time runs (kept in localStorage; URL ?weather / ?hour win)
+{
+    const W = 'camp.weather', url = new URLSearchParams(location.search), saved = JSON.parse(localStorage.getItem(W) ?? '{}');
+    const save = () => localStorage.setItem(W, JSON.stringify({ mode: weather.state.mode, hour: weather.state.hour, day: weather.state.day }));
+    if (!url.has('weather') && saved.mode) weather.mode(saved.mode);
+    if (!url.has('hour') && !url.has('night') && saved.hour != null) weather.set({ hour: saved.hour });
+    if (saved.day) weather.set({ day: saved.day });
+    const hourText = h => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round(h % 1 * 60) % 60).padStart(2, '0')}`;
+    $('#weather').value = weather.state.mode;
+    $('#weather').onchange = e => { weather.mode(e.target.value); save(); };
+    $('#hour').value = weather.state.hour; $('#hourOut').value = hourText(weather.state.hour);
+    $('#hour').oninput = e => { weather.set({ hour: +e.target.value % 24 }); $('#hourOut').value = hourText(+e.target.value); save(); };
+    // a day in 20 minutes
+    $('#dayRuns').checked = !!weather.state.day;
+    $('#dayRuns').onchange = e => { weather.set({ day: e.target.checked ? 24 / 1200 : 0 }); save(); };
+    setInterval(() => { if (weather.state.day) { $('#hour').value = weather.state.hour; $('#hourOut').value = hourText(weather.state.hour); save(); } }, 1000);
+}
 let lastFrame = performance.now();
 demo.draw = camera => {
     const now = performance.now(), frame = Math.min(.1, (now - lastFrame) / 1000); lastFrame = now;

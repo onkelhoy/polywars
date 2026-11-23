@@ -109,9 +109,9 @@ export class WeatherAudio {
         set("vehicle-light", light * 1.3 * (u.vehicle ?? 0));
         set("vehicle-heavy", heavy * 1.2 * (u.vehicle ?? 0));
         const wind = s.wind * (1 - s.snow * .3);
-        set("wind-light", Math.min(1, wind * 2) * (1 - wind) * (1 - s.inside) * .2);
-        set("wind-strong", Math.pow(wind, 1.5) * (1 - s.inside * .7) * .25);
-        set("wind-inside", wind * s.inside * .3);
+        set("wind-light", Math.min(1, wind * 2) * (1 - wind) * (1 - s.inside) * .1);
+        set("wind-strong", Math.pow(wind, 1.5) * (1 - s.inside * .7) * .12);
+        set("wind-inside", wind * s.inside * .15);
         // shut in: the outside goes dull and quieter
         this.muffle.frequency.setTargetAtTime(20000 * Math.pow(.03, s.inside), t, .2);
         this.outside.gain.setTargetAtTime(1 - s.inside * .45, t, .2);
