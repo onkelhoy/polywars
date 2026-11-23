@@ -5,7 +5,7 @@ const G = 9.81, STEP = 1 / 2000, LIFE = 3;
 
 export function aimLines({ gl, renderer, cast, eye }) {
     // flat: a box squashed to a ribbon, its face turned to the camera
-    const dash = upload(gl, new MeshBuilder().box('#dcebff').build()), end = upload(gl, new MeshBuilder().box('#9fc6ff').build());
+    const dash = upload(gl, new MeshBuilder().box('#dcebff').build()), end = upload(gl, disc('#ff3030'));
     const m = new Float32Array(16);
     let segs = [], hit = null;
     /** a flat ribbon from a to b, `w` wide, facing the camera */
@@ -48,7 +48,27 @@ export function aimLines({ gl, renderer, cast, eye }) {
         },
         draw() {
             for (const [a, b] of segs) { const e = eye(), d = Math.hypot(a[0] - e[0], a[1] - e[1], a[2] - e[2]); renderer.draw(dash, put(a, b, Math.max(.015, d * .0025), m)); };
-            if (hit) renderer.draw(end, put([hit[0], hit[1] - .12, hit[2]], [hit[0], hit[1] + .12, hit[2]], .24, m));
+            if (hit) {
+                // a tiny red dot facing the camera, the same size on screen near or far
+                const e = eye(), z = [e[0] - hit[0], e[1] - hit[1], e[2] - hit[2]], d = Math.hypot(...z) || 1, n = z.map(v => v / d);
+                const up = Math.abs(n[1]) < .95 ? [0, 1, 0] : [1, 0, 0];
+                let x = [up[1] * n[2] - up[2] * n[1], up[2] * n[0] - up[0] * n[2], up[0] * n[1] - up[1] * n[0]];
+                const xl = Math.hypot(...x); x = x.map(v => v / xl);
+                const y = [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]], r = d * .004;
+                const c = hit.map((v, k) => v + n[k] * .05);
+                m.set([x[0] * r, x[1] * r, x[2] * r, 0, y[0] * r, y[1] * r, y[2] * r, 0, n[0], n[1], n[2], 0, c[0], c[1], c[2], 1]);
+                renderer.draw(end, m);
+            }
         },
     };
+}
+
+/** a flat unit disc (radius 1, in x / y, facing +z) */
+function disc(colour, sides = 16) {
+    const b = new MeshBuilder();
+    for (let i = 0; i < sides; i++) {
+        const a0 = i / sides * Math.PI * 2, a1 = (i + 1) / sides * Math.PI * 2;
+        b.triangle([0, 0, 0], [Math.cos(a0), Math.sin(a0), 0], [Math.cos(a1), Math.sin(a1), 0], colour);
+    }
+    return b.build();
 }
