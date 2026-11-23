@@ -1,4 +1,4 @@
-import { split, MATERIAL_WORDS, ROLE_WORDS, wordOf } from "@polywar/destruction";
+import { split, MATERIAL_WORDS, ROLE_WORDS, wordOf, surfacePoints } from "@polywar/destruction";
 import type { Destructible, BakedPiece, Material } from "@polywar/destruction";
 import { readGlb } from "./glb";
 
@@ -32,6 +32,7 @@ export function bake(glb: Uint8Array, options: BakeOptions = {}): { json: Destru
                 at: rest.at.map(v => +v.toFixed(4)) as typeof rest.at, size: rest.size.map(v => +v.toFixed(4)) as typeof rest.size,
                 rotation: rest.rotation.map(v => +v.toFixed(5)) as typeof rest.rotation,
                 role: wordOf(ROLE_WORDS, src.material) ?? rest.role, source: src.material,
+                shape: surfacePoints(mesh.positions, (mesh as { indices?: ArrayLike<number> }).indices),
                 mesh: { positions: put(mesh.positions)!, normals: put(mesh.normals)!, colors: put(mesh.colors), uvs: put(mesh.uvs), part: mesh.part },
             };
         });

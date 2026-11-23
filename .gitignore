@@ -22,3 +22,4 @@ Thumbs.db
 # blender backups
 *.blend1
 __pycache__/
+assets/.orig/

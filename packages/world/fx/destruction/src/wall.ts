@@ -25,7 +25,7 @@ export type WallQuad = { corners: [Vec3, Vec3, Vec3, Vec3]; normal: Vec3; inner:
 
 const FASTEST = 6;
 /** hole radius per cube root kg by material */
-const BITE: Record<string, number> = { wood: 1.3, concrete: .9, metal: 1.1 };
+const BITE: Record<string, number> = { wood: 1.5, concrete: 1.25, metal: 1.5 };
 /** thickness a charge goes through, m per cube root kg */
 const PUNCH: Record<string, number> = { wood: .6, concrete: .35, metal: .25 };
 
@@ -115,7 +115,7 @@ export class Wall {
         const bottom = -this.size[1] / 2;
         if ((this.options.grounded ?? true) && reach >= .45 && l[1] - bottom < reach + 1.2)
         {
-            const half = Math.max(.6, reach * .7), top = Math.max(bottom + 2.3, l[1] + reach * .5);
+            const half = Math.max(.8, reach * .8), top = Math.max(bottom + 2.4, l[1] + reach * .5);
             for (let j = 0; j < this.rows; j++) for (let i = 0; i < this.cols; i++)
             {
                 const x = -this.size[0] / 2 + (i + .5) * this.cw, y = bottom + (j + .5) * this.ch;

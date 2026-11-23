@@ -378,7 +378,9 @@ const TANK = { accel: 2.2, gears: [.22, .45, .72, 1], pull: [1.7, 1.25, 1, .8], 
 // fighter on its wheels: soft long legs, free rolling (the prop pulls it), a steerable tail wheel, gentle brakes
 const PLANE = { travel: .3, frequency: 1.4, damping: .45, grip: 1, brake: 3.5, steer: 30, steerFade: 8, freeRoll: .005, roll: .6, antiRoll: 0 };
 // every vehicle comes from the camp layout (range.json `vehicles`: jeeps, bikes, the tank, fighters)
-const VEHICLES = range.data.vehicles ?? [];
+// ?fast: quick test loads: no tank / planes / bomber, explosions without their effects (damage still lands)
+const FAST = new URLSearchParams(location.search).has('fast');
+const VEHICLES = (range.data.vehicles ?? []).filter(v => !FAST || !/tank|fighter|bomber/.test(v.kind));
 const SETTINGS = { bike: BIKE, tank: TANK, plane: PLANE };
 const cars = await Promise.all(VEHICLES.map(async v => {
     const base = `/assets/models/vehicles/${v.kind}/`;
@@ -790,6 +792,7 @@ const nades = await grenades({ layer, gl, renderer, range, player, playing: () =
     // in the tank the hull takes a blast: the crew gets 15% of the shock
     armour: () => driving?.spec.kind === 'tank' ? .15 : 1 });
 window.nades = nades;
+if (FAST) nades.explosion.explode = (at, o = {}) => { const b = { position: [at[0], at[1], at[2]], power: Math.max(.01, o.power ?? 5), tag: o.tag }; nades.explosion.onexplode?.(b); return b; };
 wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await campDestruction({ gl, renderer, range, props, model, hide: name => NO_TERRAIN.skip.push(name) });
 window.wreck = wreck;
 // vehicle damage: a wreck throws its driver out

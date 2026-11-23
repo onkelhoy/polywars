@@ -6,7 +6,7 @@
 import { Model } from '@polywar/renderer';
 import { Cloth } from '@polywar/cloth';
 import { MeshBuilder, upload } from '@papit/game-mesh';
-import { Structure, MATERIALS, castBox, split, modelParts, Trunk, Wall, loadDestructible } from '@polywar/destruction';
+import { Structure, MATERIALS, castBox, split, modelParts, Trunk, Wall, loadDestructible, fitBoxes } from '@polywar/destruction';
 
 // prop -> the range solids (by name prefix) that stand for it now, and what its grey parts are
 const BREAKABLE = {
@@ -19,10 +19,20 @@ const BREAKABLE = {
     // tents: wood poles + rope + canvas; the canvas turns to cloth only when the tent comes down
     'tent-canvas': { solids: [], tent: true },
     'assets/models/props/camp/bigtent': { solids: [], tent: true },
+    'assets/models/props/camp/bunker': { solids: ['Bunker C'], grey: 'concrete' },
 };
 const COLOURS = { wood: '#8a6a44', fresh: '#c9a26b', concrete: '#9a9890', metal: '#5f6a72' };
 /** a round's damage per joule (a .30-06 ~3.5 kJ -> ~400: a fence rail in 3, a tower post in ~40) */
 const PER_JOULE = .12;
+
+const mulq = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+function worldPointsQ(shape, at, q, k, out) {
+    const [x, y, z, w] = q;
+    for (let i = 0; i + 2 < shape.length; i += 3) {
+        const v = [shape[i] * k, shape[i + 1] * k, shape[i + 2] * k], tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
+        out.push(v[0] + w * tx + (y * tz - z * ty) + at[0], v[1] + w * ty + (z * tx - x * tz) + at[1], v[2] + w * tz + (x * ty - y * tx) + at[2]);
+    }
+}
 
 export async function campDestruction({ gl, renderer, range, props, model, hide }) {
     const rotq = (q, v) => { const [x, y, z, w] = q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)]; };
@@ -59,18 +69,21 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         const moved = pieces.map(p => ({ ...p, at: [p.at[0] - c[0], p.at[1], p.at[2] - c[1]] }));
         copies.push({ name: node, node, kind: kindOf(moved), spec: { solids: [], tent: true }, i: 0, at: [c[0], 0, c[1]], yaw: 0, scale: 1, st: null });
     }
-    // tents stand solid before they're hurt: a box per canvas / pole piece
+    // tents stand solid before they're hurt: boxes fitted to their canvas / poles (the door stays open)
     for (const c of copies) {
         if (!c.spec.tent) continue;
         c.pre = [];
+        const q = [0, Math.sin(c.yaw / 2), 0, Math.cos(c.yaw / 2)], pts = [];
         for (const p of c.kind.json.pieces) {
-            if (p.material === 'rope' || Math.max(...p.size) < .3) continue;
-            const corners = [];
-            for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) {
-                const v = turn(c.yaw, rotq(p.rotation, [x * p.size[0], y * p.size[1], z * p.size[2]]).map((u, k) => (u + p.at[k]) * c.scale));
-                corners.push([v[0] + c.at[0], v[1] + c.at[1], v[2] + c.at[2]]);
-            }
-            const sd = { name: `Tent ${copies.indexOf(c)}`, min: [0, 1, 2].map(i => Math.min(...corners.map(v => v[i]))), max: [0, 1, 2].map(i => Math.max(...corners.map(v => v[i]))), surface: p.material === 'cloth' ? 'cloth' : 'wood' };
+            if (p.material === 'rope' || !p.shape) continue;
+            const at = turn(c.yaw, p.at.map(v => v * c.scale));
+            worldPointsQ(p.shape, [at[0] + c.at[0], at[1] + c.at[1], at[2] + c.at[2]], mulq(q, p.rotation), c.scale, pts);
+        }
+        // only what you walk into (to 2.4 m): the roof above is for rounds, not feet
+        const g0 = range.ground(c.at[0], c.at[2]), low = [];
+        for (let i = 0; i < pts.length; i += 3) if (pts[i + 1] < g0 + 2.4) low.push(pts[i], pts[i + 1], pts[i + 2]);
+        for (const b of fitBoxes(low, .2)) {
+            const sd = { kind: 'box', name: `Tent ${copies.indexOf(c)}`, min: b.min, max: b.max, surface: 'cloth' };
             c.pre.push(sd);
             range.addSolid(sd);
         }
@@ -113,7 +126,6 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     };
     let hidden = new Set(), replace = false;
 
-    const mulq = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 
     // splinters / chips: no physics bodies (hundreds of them cost a frame), just thrown bits that land on the ground
     const chips = [];
@@ -230,7 +242,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
                 // a mesh panel resting on the ground holds nothing up: only posts / footings anchor
                 anchored: Math.min(...size) < .01 ? false : undefined,
                 mass: p.hull ? MATERIALS[p.material].density * vol * (p.hull.length <= 5 ? .33 : .5) : undefined,
-                data: { mesh: c.kind.mesh.get(p.node), scale: k },
+                data: { mesh: c.kind.mesh.get(p.node), scale: k, shape: p.shape, size: size.join() },
             };
         });
         c.st = new Structure(specs, { ground: range.ground, onloose });
@@ -255,8 +267,11 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         const mine = new Set(c.solids);
         range.removeSolids(s => mine.has(s));
         c.solids = [];
+        const pts = [];
         for (const p of c.st.pieces) {
-            if (Math.max(...p.size) < .08) continue;
+            if (Math.max(...p.size) < .08 || p.material === 'rope') continue;
+            // whole (not split) and baked: its own surface, fitted (slopes step, openings stay open)
+            if (p.data?.shape && p.data.size === p.size.join()) { worldPoints(p.data.shape, p.at, p.rotation, p.data.scale, pts); continue; }
             const corners = [];
             for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) {
                 const v = rot(p.rotation, [x * p.size[0], y * p.size[1], z * p.size[2]]);
@@ -269,6 +284,18 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             const s = { kind: 'box', name: `wreck ${c.name}`, min, max, surface: p.material === 'metal' ? 'metal' : p.material === 'concrete' ? 'stone' : 'wood' };
             c.solids.push(s);
             range.addSolid(s);
+        }
+        for (const b of fitBoxes(pts, c.spec.tent ? .2 : .3)) {
+            const s = { kind: 'box', name: `wreck ${c.name}`, min: b.min, max: b.max, surface: c.spec.tent ? 'cloth' : 'wood' };
+            c.solids.push(s);
+            range.addSolid(s);
+        }
+    }
+    /** baked surface points (piece frame) -> world, pushed onto `out` */
+    function worldPoints(shape, at, q, k, out) {
+        for (let i = 0; i + 2 < shape.length; i += 3) {
+            const v = rot(q, [shape[i] * k, shape[i + 1] * k, shape[i + 2] * k]);
+            out.push(v[0] + at[0], v[1] + at[1], v[2] + at[2]);
         }
     }
 
@@ -371,7 +398,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     // ---- buildings: the camp model's barracks / hall / hangar nodes (a node each); on first hurt each is split, its upright blocks
     // become 4 walls round a hollow inside and its thin upright panels walls (@polywar/destruction Wall: holes), the
     // rest (roofs, windows, beams) Structure pieces the walls hold up ----
-    const BUILDING = /^(Barracks \d+(\.\d+)?|Hall A|Hangar)$/;
+    const BUILDING = /^(Barracks \d+(\.\d+)?|Hall A|Hangar|Armory walls|Fence square)$/;
     const buildings = [];
     {
         const by = new Map();
