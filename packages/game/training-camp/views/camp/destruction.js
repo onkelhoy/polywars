@@ -1,11 +1,10 @@
 // Breakable props in the camp (@polywar/destruction): watch towers and barbed fences. Each stays an instanced prop
 // until it's first hurt (a round on its boxes, a blast near): then it becomes a Structure of its pieces
 // (assets/models/props/camp/<name>.pieces.*, tools/blender/packs/pieces.py), its range solids give way to the
-// pieces' boxes, and it's drawn piece by piece. Loose bits fall as @polywar/debris bodies in the player's world.
+// pieces' boxes, and it's drawn piece by piece. Loose bits: chips are thrown particles, big chunks tumbling boxes on
+// the ground (no rigid bodies: a tower's worth of hulls cost ~90 ms a frame).
 import { Model } from '@polywar/renderer';
 import { MeshBuilder, upload } from '@papit/game-mesh';
-import { Hull, World } from '@papit/rigidbody';
-import { Debris } from '@polywar/debris';
 import { Structure, MATERIALS, castBox } from '@polywar/destruction';
 
 // prop -> the range solids (by name prefix) that stand for it now
@@ -22,9 +21,6 @@ const COLOURS = { wood: '#8a6a44', fresh: '#c9a26b', concrete: '#9a9890', metal:
 const PER_JOULE = .12;
 
 export async function campDestruction({ gl, renderer, range, props }) {
-    // its own world: falling bits against the ground (tiles under moving ones), stepped here
-    const world = new World();
-    const debris = new Debris({ world, ground: range.ground, cap: 300, life: 120 });
     const box = Object.fromEntries(Object.entries(COLOURS).map(([k, c]) => [k, upload(gl, new MeshBuilder().box(c).build())]));
     const kinds = new Map(await Promise.all(Object.keys(BREAKABLE).filter(k => range.data.props?.[k]).map(async name => {
         const [json, model] = await Promise.all([fetch(`/${name}.pieces.json`).then(r => r.json()), Model.load(gl, `/${name}.pieces.glb`)]);
@@ -43,12 +39,88 @@ export async function campDestruction({ gl, renderer, range, props }) {
     const turn = (yaw, v) => { const c = Math.cos(yaw), s = Math.sin(yaw); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
     const mulq = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 
+    // splinters / chips: no physics bodies (hundreds of them cost a frame), just thrown bits that land on the ground
+    const chips = [];
+    const CHIPS = 400;
     function onloose(chunk) {
-        debris.spawn(chunk.kind, {
-            shape: new Hull(chunk.corners.map(c => ({ x: c[0], y: c[1], z: c[2] }))), mass: Math.max(.05, chunk.mass),
-            position: chunk.at, velocity: chunk.velocity, angularVelocity: chunk.angularVelocity, friction: .8, restitution: .05,
-            roll: chunk.kind === 'fall' ? .3 : undefined, data: chunk,
-        });
+        if (chunk.kind === 'splinter' && chunk.mass < 40) {
+            for (const pt of chunk.parts) {
+                chips.push({ piece: pt.piece, at: [...pt.piece.at], v: [...chunk.velocity], q: [...pt.rotation], w: [...chunk.angularVelocity], still: false, age: 0 });
+            }
+            if (chips.length > CHIPS) chips.splice(0, chips.length - CHIPS);
+            return;
+        }
+        // a big chunk: a tumbling box on the ground (its 8 corners against the height, no body to body contacts)
+        const lo = [0, 1, 2].map(k => Math.min(...chunk.corners.map(c => c[k]))), hi = [0, 1, 2].map(k => Math.max(...chunk.corners.map(c => c[k])));
+        const corners = [];
+        for (const x of [lo[0], hi[0]]) for (const y of [lo[1], hi[1]]) for (const z of [lo[2], hi[2]]) corners.push([x, y, z]);
+        const size = hi.map((v, k) => Math.max(.1, v - lo[k]));
+        // box inertia (per mass) about the centre
+        const I = [(size[1] ** 2 + size[2] ** 2) / 12, (size[0] ** 2 + size[2] ** 2) / 12, (size[0] ** 2 + size[1] ** 2) / 12];
+        falls.push({ chunk, at: [...chunk.at], q: [0, 0, 0, 1], v: [...chunk.velocity], w: [...chunk.angularVelocity], corners, I, still: 0, done: false });
+        if (falls.length > 40) falls.shift();
+    }
+    const falls = [];
+    const rot = (q, v) => {
+        const [x, y, z, w] = q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
+        return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)];
+    };
+    /** penalty springs at the corners in the ground, friction, sub stepped; asleep once slow */
+    function fallsUpdate(dt) {
+        const n = Math.ceil(dt / (1 / 120)), h = dt / n;
+        for (const f of falls) {
+            if (f.done) continue;
+            for (let s = 0; s < n; s++) {
+                const F = [0, -9.8, 0], T = [0, 0, 0];
+                for (const c of f.corners) {
+                    const r = rot(f.q, c), p = [f.at[0] + r[0], f.at[1] + r[1], f.at[2] + r[2]];
+                    const depth = range.ground(p[0], p[2]) - p[1];
+                    if (depth <= 0) continue;
+                    // the corner's velocity: v + w x r
+                    const pv = [f.v[0] + f.w[1] * r[2] - f.w[2] * r[1], f.v[1] + f.w[2] * r[0] - f.w[0] * r[2], f.v[2] + f.w[0] * r[1] - f.w[1] * r[0]];
+                    const fy = Math.max(0, 900 * depth - 30 * pv[1]) / 8;
+                    const mu = Math.min(fy * .7, 40) / Math.max(Math.hypot(pv[0], pv[2]), .05);
+                    const f3 = [-pv[0] * mu * .02, fy, -pv[2] * mu * .02];
+                    F[0] += f3[0]; F[1] += f3[1]; F[2] += f3[2];
+                    T[0] += r[1] * f3[2] - r[2] * f3[1]; T[1] += r[2] * f3[0] - r[0] * f3[2]; T[2] += r[0] * f3[1] - r[1] * f3[0];
+                }
+                for (let k = 0; k < 3; k++) { f.v[k] += F[k] * h; f.at[k] += f.v[k] * h; }
+                // torque in world; inertia taken as the box's (rough: unturned), damped
+                for (let k = 0; k < 3; k++) f.w[k] = (f.w[k] + T[k] / f.I[k] * h) * (1 - .8 * h);
+                f.q = spin(f.q, f.w, h);
+            }
+            const slow = Math.hypot(...f.v) < .15 && Math.hypot(...f.w) < .2;
+            f.still = slow ? f.still + dt : 0;
+            if (f.still > .6) f.done = true;
+        }
+    }
+    const spin = (q, w, dt) => {
+        const [x, y, z, s] = q, h = dt / 2;
+        const r = [s * 0 + x + h * (w[0] * s + w[1] * z - w[2] * y), y + h * (w[1] * s + w[2] * x - w[0] * z), z + h * (w[2] * s + w[0] * y - w[1] * x), s - h * (w[0] * x + w[1] * y + w[2] * z)];
+        const l = Math.hypot(...r); return r.map(v => v / l);
+    };
+    function chipsUpdate(dt) {
+        for (const c of chips) {
+            if (c.still) continue;
+            c.age += dt;
+            c.v[1] -= 9.8 * dt;
+            for (let k = 0; k < 3; k++) c.at[k] += c.v[k] * dt;
+            c.q = spin(c.q, c.w, dt);
+            const g = range.ground(c.at[0], c.at[2]) + Math.min(...c.piece.size) / 2;
+            if (c.at[1] < g) {
+                c.at[1] = g;
+                // a thud: most of it gone, a little skid; flat on the ground once slow
+                c.v = [c.v[0] * .3, Math.abs(c.v[1]) * .15, c.v[2] * .3];
+                c.w = c.w.map(v => v * .3);
+                if (Math.hypot(...c.v) < .6 || c.age > 6) {
+                    c.still = true;
+                    // lie flat: keep the turn round up only
+                    const yaw = Math.atan2(2 * (c.q[3] * c.q[1] + c.q[0] * c.q[2]), 1 - 2 * (c.q[1] * c.q[1] + c.q[0] * c.q[0]));
+                    const long = c.piece.size.indexOf(Math.max(...c.piece.size));
+                    c.q = long === 1 ? [Math.SQRT1_2 * Math.cos(yaw / 2), Math.SQRT1_2 * Math.sin(yaw / 2), Math.SQRT1_2 * Math.sin(yaw / 2), Math.SQRT1_2 * Math.cos(yaw / 2)] : [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+                }
+            }
+        }
     }
 
     /** a copy becomes pieces: its solids out, the pieces' boxes in, hidden from the instanced props */
@@ -101,10 +173,6 @@ export async function campDestruction({ gl, renderer, range, props }) {
             range.addSolid(s);
         }
     }
-    const rot = (q, v) => {
-        const [x, y, z, w] = q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
-        return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)];
-    };
 
     const near = (at, r) => copies.filter(c => Math.hypot(c.at[0] - at[0], c.at[2] - at[2]) < c.kind.r * c.scale + r);
     /** the piece a round went into: the first along its path round the hit (mesh panels let it through), else the nearest */
@@ -123,7 +191,7 @@ export async function campDestruction({ gl, renderer, range, props }) {
     };
 
     return {
-        debris,
+        get debris() { return { pieces: [...falls, ...chips] }; },
         /** a round landed: on a breakable prop's solid (or a woken copy's box) -> the piece there takes it */
         hit(bullet, hit) {
             const name = hit.solid ?? '';
@@ -159,8 +227,8 @@ export async function campDestruction({ gl, renderer, range, props }) {
             for (const c of near(at, Math.cbrt(Math.max(power, 1e-3)) * 6)) wake(c).blast(at, power);
         },
         update(dt) {
-            if (debris.pieces.some(d => !d.settled)) world.update(dt);
-            debris.update(dt);
+            chipsUpdate(dt);
+            fallsUpdate(dt);
             for (const c of hidden) resolid(c);
             if (replace) {
                 replace = false;
@@ -183,11 +251,14 @@ export async function campDestruction({ gl, renderer, range, props }) {
             };
             const draw = (list, mx) => { for (const q of list) renderer.draw(q.mesh, mx, { maps: q.maps }); };
             for (const c of hidden) for (const p of c.st.pieces) { const [l, mx] = piece(p, p.at, p.rotation, m); draw(l, mx); }
-            for (const d of debris.pieces) {
-                debris.matrix(d, body);
-                for (const pt of d.data.parts) {
+            for (const c of chips) { const [l, mx] = piece(c.piece, c.at, c.q, m); draw(whole.has(c.piece) ? l : [{ mesh: box.fresh }], mx); }
+            for (const f of falls) {
+                // body matrix: turn q at `at`
+                const [X, Y, Z] = [rot(f.q, [1, 0, 0]), rot(f.q, [0, 1, 0]), rot(f.q, [0, 0, 1])];
+                body.set([...X, 0, ...Y, 0, ...Z, 0, ...f.at, 1]);
+                for (const pt of f.chunk.parts) {
                     const [l, mx] = piece(pt.piece, pt.at, pt.rotation, part);
-                    draw(d.kind === 'splinter' && !whole.has(pt.piece) ? [{ mesh: box.fresh }] : l, mul(body, mx, m));
+                    draw(l, mul(body, mx, m));
                 }
             }
         },
