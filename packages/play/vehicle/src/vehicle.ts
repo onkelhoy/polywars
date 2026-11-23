@@ -66,6 +66,8 @@ export class Vehicle {
     /** centre of mass, model space */
     private com: Vector3;
     private corners: Vector3[];
+    /** spec `points` from the centre of mass */
+    private points: Vector3[];
     // scratch (the step loop allocates nothing)
     private up = new Vector3(0, 0, 0);
     private nose = new Vector3(0, 0, 0);
@@ -120,6 +122,7 @@ export class Vehicle {
         this.corners = [];
         for (const x of [box.min[0], box.max[0]]) for (const y of [box.min[1], box.max[1]]) for (const z of [box.min[2], box.max[2]])
             this.corners.push(new Vector3(x, y, z).subtract(this.com));
+        this.points = (spec.points ?? []).map(p => new Vector3(p[0], p[1], p[2]).subtract(this.com));
 
         this.owned = !setting.world;
         this.world = setting.world ?? new World({ gravity: { x: 0, y: -G, z: 0 }, allowSleep: false });
@@ -385,6 +388,37 @@ export class Vehicle {
             pointVelocity(b, r, pv);
             const fy = Math.max(0, kc * depth - cc * pv[1]), rub = spec.mass * .5 * Math.min(1, fy / (spec.mass * G));
             this.push(r, set(force, -pv[0] * rub, fy, -pv[2] * rub));
+        }
+
+        // hard points (wing / tail tips): the same spring into the ground, out of a solid along its shallowest side
+        for (const c of this.points)
+        {
+            this.toWorld(set(this.local, c[0] + this.com[0], c[1] + this.com[1], c[2] + this.com[2]), corner);
+            r.set(corner); r.subtract(b.position);
+            const depth = this.s.ground(corner[0], corner[2]) - corner[1];
+            if (depth > 0)
+            {
+                pointVelocity(b, r, pv);
+                const fy = Math.max(0, kc * depth - cc * pv[1]), rub = spec.mass * .5 * Math.min(1, fy / (spec.mass * G));
+                this.push(r, set(force, -pv[0] * rub, fy, -pv[2] * rub));
+            }
+            for (const s of this.solids.solids)
+            {
+                let axis = -1, d = Infinity, sign = 0;
+                for (let k = 0; k < 3; k++)
+                {
+                    const lo = corner[k] - s.min[k], hi = s.max[k] - corner[k];
+                    if (lo <= 0 || hi <= 0) { axis = -1; break; }
+                    if (lo < d) { d = lo; axis = k; sign = -1; }
+                    if (hi < d) { d = hi; axis = k; sign = 1; }
+                }
+                if (axis < 0) continue;
+                pointVelocity(b, r, pv);
+                const into = sign * pv[axis], f = Math.max(0, kc * d - cc * into), rub = spec.mass * .5 * Math.min(1, f / (spec.mass * G));
+                set(force, -pv[0] * rub, -pv[1] * rub, -pv[2] * rub);
+                force[axis] = sign * f;
+                this.push(r, force);
+            }
         }
 
         // a hard hit: speed lost in one step

@@ -80,6 +80,14 @@ def main():
     top = max(v.co.z for v in body.data.vertices if abs(v.co.x) < .4 and abs(v.co.y - cy) < .6)
     seat = Vector((0, cy, top - .55))
     guns = [gl(Vector((s * bhi.x * f, lead + .05, wz))) for s in (-1, 1) for f in (.3, .34, .38)]
+    # hard points past the fuselage box (wings, tail plane, fin) so they hit the ground / walls: tips + mid wing, front and back
+    aft = [v.co for v in body.data.vertices if v.co.y < blo.y + 1.5]
+    tx = max(abs(v.x) for v in aft)
+    tail_y = [v.y for v in aft if abs(v.x) > tx * .8]
+    tz = sum(v.z for v in aft if abs(v.x) > tx * .8) / len(tail_y)
+    fin = max(aft, key=lambda v: v.z)
+    points = [gl(Vector((s * x, y, wz))) for s in (-1, 1) for x in (bhi.x - .05, bhi.x * .55) for y in (lead - .1, trail + .1)]
+    points += [gl(Vector((s * tx, y, tz))) for s in (-1, 1) for y in (max(tail_y), min(tail_y))] + [gl(fin)]
     data = {
         "model": "model.glb",
         "frame": "glTF: y up, nose -z, right +x, metres",
@@ -91,6 +99,7 @@ def main():
         # just behind the main wheels (a tail dragger sits back on its tail wheel), at the wing root
         "centre": [0, round(wz + .1, 4), round(-wc.y + .6, 4)],
         "body": {"min": [round(-.6, 4), round(wc.z + .2, 4), round(-bhi.y, 4)], "max": [round(.6, 4), round(bhi.z, 4), round(-blo.y, 4)]},
+        "points": points,
         "wing": {"span": round(bhi.x - blo.x, 3), "area": round((bhi.x - blo.x) * (lead - trail) * .75, 2), "height": round(wz, 3),
                  "tips": [gl(Vector((-bhi.x + .1, (lead + trail) / 2, wz))), gl(Vector((bhi.x - .1, (lead + trail) / 2, wz)))]},
         "propeller": {"node": "Propeller", "position": gl(hub), "axis": [0, 0, -1]},

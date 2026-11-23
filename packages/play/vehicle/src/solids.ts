@@ -5,6 +5,8 @@ import type { Solid, SolidSource } from "./types";
 export class NearSolids {
     /** the bodies in the world now (wheel casts use these) */
     bodies: RigidBody[] = [];
+    /** the solids those bodies stand for (hard point tests) */
+    solids: Solid[] = [];
     private near = new Map<Solid, RigidBody>();
     private found = new Set<Solid>();
 
@@ -33,6 +35,6 @@ export class NearSolids {
             })));
             changed = true;
         }
-        if (changed) this.bodies = [...this.near.values()];
+        if (changed) { this.bodies = [...this.near.values()]; this.solids = [...this.near.keys()]; }
     }
 }

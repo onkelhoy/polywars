@@ -34,6 +34,8 @@ export type VehicleSpec = {
     centre?: Point;
     /** model space box the chassis collides as; default from the wheels */
     body?: { min: Point; max: Point };
+    /** model space hard points outside the body box (wing / tail tips): they hit the ground and solids too */
+    points?: Point[];
     /** `axis` points from the rim to the driver; `radius` the rim's (m) */
     steeringWheel?: { node: string; position: Point; axis: Point; turns?: number; radius?: number };
     /** bike front: fork node turning round `axis` (up, raked back) through `position` (the front axle); the steering wheel rides it */
