@@ -15,7 +15,7 @@ export type PlaneState = {
 
 /**
  * A fighter: a V12 (`EngineSound`, 12 cylinders, open exhaust), the prop's blade buzz (3 blades) beating on it, and the
- * wind roar that grows with the air speed (a faint hiss under the engine).
+ * wind roar that grows with the air speed (louder than the engine in a dive).
  */
 export class PlaneSound {
     readonly engine: EngineSound;
@@ -53,7 +53,7 @@ export class PlaneSound {
         this.bladeGain.gain.setTargetAtTime(s.rpm > 0 ? .12 + .2 * s.load : 0, t, k);
         const v = Math.min(1, s.airspeed / 200);
         this.wind.frequency.setTargetAtTime(250 + 1400 * v, t, k);
-        this.windGain.gain.setTargetAtTime(v * v * .12, t, k);
+        this.windGain.gain.setTargetAtTime(v * v * 1.4, t, k);
     }
 
     stop(fade = .8) {
