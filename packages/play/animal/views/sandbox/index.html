@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>animal | sandbox</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+
+<body>
+    <pw-viewport near=".2" far="6000" speed="30" max-distance="2500"></pw-viewport>
+    <div id="labels"></div>
+    <aside>
+        <h1>animals</h1>
+        <output id="info"></output>
+        <fieldset>
+            <legend>world</legend>
+            <label>hour <input id="hour" type="range" min="0" max="24" step=".1" value="10" /><span></span></label>
+            <label>day speed <input id="dayspeed" type="range" min="0" max="2" step=".01" value=".1" /><span></span></label>
+            <label>rain <input id="rain" type="range" min="0" max="1" step=".01" value="0" /><span></span></label>
+            <label>season <input id="season" type="range" min="0" max="1" step=".01" value=".4" /><span></span></label>
+            <label>needs pace (h/s) <input id="pace" type="range" min="0" max=".5" step=".005" value=".05" /><span></span></label>
+            <label>time scale <input id="scale" type="range" min="0" max="5" step=".1" value="1" /><span></span></label>
+        </fieldset>
+        <fieldset>
+            <legend>detail</legend>
+            <label>near m <input id="near" type="range" min="10" max="400" step="5" value="90" /><span></span></label>
+            <label>mid m <input id="mid" type="range" min="50" max="1500" step="10" value="300" /><span></span></label>
+            <label><input id="tiers" type="checkbox" /> tint by tier</label>
+            <label><input id="showlabels" type="checkbox" checked /> labels</label>
+        </fieldset>
+        <fieldset>
+            <legend>spawn (at the view centre)</legend>
+            <div id="spawn" class="grid"></div>
+            <div class="buttons"><button id="populate">populate by biome</button><button id="clear">clear</button></div>
+        </fieldset>
+        <fieldset>
+            <legend>you</legend>
+            <label>danger <input id="danger" type="range" min="0" max="1" step=".01" value=".7" /><span></span></label>
+            <label>click <select id="click"><option value="shoot">shoot (gunshot + hit)</option><option value="bang">bang (gunshot only)</option><option value="select">select</option></select></label>
+            <p class="hint">"you" stands where the camera looks (yellow). Dogs belong to you. Hover a cube for its state, click per the mode.</p>
+        </fieldset>
+    </aside>
+    <section id="card" hidden></section>
+</body>
+
+</html>

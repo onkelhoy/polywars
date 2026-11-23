@@ -1,0 +1,33 @@
+@import "@papit/theme";
+
+:root { color-scheme: dark; }
+html, body { margin: 0; height: 100%; overflow: hidden; font: 13px system-ui, sans-serif; background: var(--background); color: var(--text); }
+pw-viewport { position: fixed; inset: 0; }
+pw-viewport::part(axes) { left: auto; right: 10px; }
+aside { position: absolute; top: 8px; left: 8px; bottom: 8px; width: 320px; box-sizing: border-box; overflow: auto; padding: 8px; background: color-mix(in oklch, var(--background) 90%, transparent); border-radius: 6px; z-index: 2; }
+h1 { margin: 0 0 4px; font-size: 16px; }
+fieldset { border: 1px solid color-mix(in oklch, var(--text) 20%, transparent); border-radius: 4px; margin: 6px 0; padding: 4px 6px; }
+legend { color: var(--text-secondary); }
+label { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 2px 0; }
+label input[type=range] { flex: 1; min-width: 80px; max-width: 150px; margin-left: auto; }
+label span { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+output { display: block; white-space: pre; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.buttons { display: flex; gap: 4px; margin: 4px 0; }
+.buttons button { flex: 1; }
+.hint { color: var(--text-secondary); font-size: 11px; margin: 4px 0; }
+
+#labels { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+#labels div { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font: 11px system-ui; text-align: center; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; line-height: 1.15; }
+#labels div b { font-weight: 600; }
+#labels div i { font-style: normal; color: #ffd27a; }
+
+#card { position: fixed; top: 8px; right: 8px; width: 300px; max-height: calc(100% - 16px); overflow: auto; padding: 8px 10px; box-sizing: border-box; background: color-mix(in oklch, var(--background) 92%, transparent); border-radius: 6px; z-index: 2; font-size: 12px; }
+#card h2 { margin: 0; font-size: 15px; }
+#card h3 { margin: 8px 0 2px; font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; }
+#card .row { display: grid; grid-template-columns: 90px 1fr 40px; align-items: center; gap: 6px; margin: 1px 0; }
+#card .bar { position: relative; height: 7px; background: color-mix(in oklch, var(--text) 12%, transparent); border-radius: 3px; overflow: hidden; }
+#card .bar b { position: absolute; top: 0; bottom: 0; left: 0; background: #6fb3ff; border-radius: 3px; }
+#card .bar s { position: absolute; top: -1px; bottom: -1px; width: 2px; background: #fff8; }
+#card .row span { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+#card .meta { color: var(--text-secondary); }
