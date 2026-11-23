@@ -9,7 +9,11 @@ Packages: `@polywar/destruction` (world/fx), `@polywar/fracture` (utils), `@poly
 1. [x] Bunker C walkable (ground under a roof: `ground(x, z, below)`), grass on its roof. Rough: grenades / explosions inside still use the highest ground.
 2. [x] Fighter wings collide: `points` in vehicle.json (wing tips + mid, tail plane, fin) hit ground + solids (spring, like the chassis corners). Rough: wing tip points ~.3 m past the tip chord.
 3. [x] `@polywar/destruction` (world/fx): `Structure` (box pieces, links by contact, anchored by the ground, hp by cross section, `cast` / `hit` / `blast`; wood splits at the hit: halves keep their links, splinters fly; else 2x2x2 blocks; cut off groups -> `Chunk` (one hull body) via `onloose`), `fence()` builder. View `destruction/views/fence` (click shoot, shift click blast, chunks as `@polywar/debris`). Rough: chunk hull is convex (post + rails fall as one fat block), not in camp yet (camp fences are barbed metal).
-4. [ ] Watch tower: pillars bend / collapse, ladder climb (hands / feet), broken rungs end the climb.
+4. Watch tower: owner's models cut into pieces (owner: (a), I do the cutting).
+   - [x] `tools/blender/packs/pieces.py` (glb -> weld, loose parts, fitted boxes, material, role post / plank / rung -> `<name>.pieces.json` + `.pieces.glb`), done for watchtower-01..04. Rough: tower 04's tapered posts are hulls (bbox for hits / links).
+   - [x] Buckling: uprights (posts, ladder rails, braces) carry the weight above, shared; hp share < .35 x load / design load -> snaps mid height, others take more (repeat); falling tops tip toward the last lost support; heavy overkill (blast) splinters a piece whole. View `destruction/views/tower`. Rough: one sided damage doesn't tilt the top (no load paths), stays up on the other legs.
+   - [ ] Towers in camp (camp-props are instanced props: swap a tower for its Structure).
+   - [ ] Ladder climb (mover mode, hands / feet on rungs), broken rungs end the climb.
 5. [ ] Barn / building collapse, concrete voronoi chunks.
 6. [ ] Craters.
 7. [ ] Vehicle damage: jeep (dents, frame squeeze, parts off), tank (turret off), aircraft (wing off, engine smoke).

@@ -28,15 +28,22 @@ export class Structure {
     readonly max: Vec3 = [-Infinity, -Infinity, -Infinity];
     private materials: Record<Material, MaterialSpec>;
     private gap: number;
+    /** halves of a snapped upright: hang on, carry nothing */
+    private snapped = new WeakSet<Piece>();
 
     constructor(specs: PieceSpec[], readonly options: StructureOptions = {}) {
         this.gap = options.link ?? .03;
         this.materials = { ...MATERIALS };
         for (const k of Object.keys(options.materials ?? {}) as Material[]) this.materials[k] = { ...MATERIALS[k], ...options.materials![k] };
-        const made = specs.map(s => this.make(s.at, s.size, s.rotation ?? IDENTITY, s.material ?? "wood", s.data, s.anchored));
+        const made = specs.map(s => {
+            const p = this.make(s.at, s.size, s.rotation ?? IDENTITY, s.material ?? "wood", s.data, s.anchored);
+            if (s.mass !== undefined) p.mass = s.mass;
+            return p;
+        });
         for (let i = 0; i < made.length; i++) for (let j = i + 1; j < made.length; j++)
             if (touching(made[i], made[j], this.gap)) { made[i].links.add(made[j]); made[j].links.add(made[i]); }
         for (const p of made) this.pieces.add(p);
+        for (const [p, load] of this.loads()) p.design = load;
         this.bounds();
     }
 
@@ -56,7 +63,7 @@ export class Structure {
     hit(piece: Piece, damage: number, at: Vec3, push: Vec3 = [0, 0, 0]) {
         if (!this.pieces.has(piece)) return;
         piece.hp -= damage;
-        if (piece.hp > 0) return;
+        if (piece.hp > 0) { if (piece.design) this.settle([0, 0, 0]); return; }
         this.break(piece, at, push);
         this.settle(push);
     }
@@ -76,7 +83,9 @@ export class Structure {
             broke.push({ piece, point, push: [d[0] / l * speed, d[1] / l * speed + speed * .3, d[2] / l * speed] });
         }
         for (const b of broke) if (this.pieces.has(b.piece)) this.break(b.piece, b.point, b.push);
-        if (broke.length) this.settle(broke[0].push.map(v => v * .3) as Vec3, at, power);
+        let hurt = broke.length > 0;
+        for (const p of this.pieces) if (p.design && p.hp < p.maxHp) hurt = true;
+        if (hurt) this.settle((broke[0]?.push ?? [0, 0, 0]).map(v => v * .3) as Vec3, at, power);
     }
 
     /** column-major 4x4: unit box -> the piece, world */
@@ -97,7 +106,7 @@ export class Structure {
             for (const c of corners(at, size, rotation)) low = Math.min(low, c[1] - ground(c[0], c[2]));
         return {
             id: ids++, at, size, rotation, material, hp, maxHp: hp, mass: m.density * size[0] * size[1] * size[2],
-            anchored: anchored ?? (ground ? low < this.gap + .02 : false), links: new Set(), data,
+            anchored: anchored ?? (ground ? low < this.gap + .02 : false), links: new Set(), data, design: 0,
         };
     }
 
@@ -117,7 +126,8 @@ export class Structure {
         const long = size.indexOf(Math.max(...size)), length = size[long];
         const thick = Math.max(...size.filter((_, k) => k !== long));
         const ax = axes(q)[long];
-        if (material === "wood" && length > Math.max(.35, thick * 3))
+        // a heavy overkill (a blast close by): all of it goes, no halves left
+        if (material === "wood" && length > Math.max(.35, thick * 3) && piece.hp > -piece.maxHp * 1.5)
         {
             // where along the grain it went: the gap there turns to splinters
             const u = Math.max(-.35, Math.min(.35, dot(sub(at, piece.at), ax) / length)) * length;
@@ -133,6 +143,7 @@ export class Structure {
                 for (const n of neighbours) if (touching(half, n, this.gap)) { half.links.add(n); n.links.add(half); }
                 this.pieces.add(half);
                 halves.push(half);
+                this.snapped.add(half);
             }
             this.splinters(piece, add(piece.at, scale(ax, u)), gap, long, push, 3);
             // a half the hit didn't leave much of: also gone
@@ -173,6 +184,15 @@ export class Structure {
 
     /** groups that reach no anchor come off, each as one chunk */
     private settle(push: Vec3, from?: Vec3, power = 0) {
+        // uprights that can't hold their share any more buckle (snap mid height), the others take more: repeat
+        const share = this.options.buckle ?? .35;
+        let last: Vec3 | undefined;
+        for (let round = 0; round < 8; round++)
+        {
+            const weak = [...this.loads()].filter(([p, load]) => p.design > 0 && p.hp / p.maxHp < share * load / p.design);
+            if (!weak.length) break;
+            for (const [p] of weak) if (this.pieces.has(p)) { last = p.at; this.break(p, add(p.at, [0, p.size[0] * .1, 0]), [0, 0, 0]); }
+        }
         const held = new Set<Piece>(), stack: Piece[] = [];
         for (const p of this.pieces) if (p.anchored) { held.add(p); stack.push(p); }
         while (stack.length) for (const n of stack.pop()!.links) if (!held.has(n)) { held.add(n); stack.push(n); }
@@ -189,6 +209,14 @@ export class Structure {
             {
                 const d = sub(group[0].at, from), d2 = dot(d, d), l = Math.sqrt(d2) || 1, s = Math.min(12, power * PUSH * .5 / (d2 + 1));
                 v = [d[0] / l * s, d[1] / l * s + s * .2, d[2] / l * s];
+            }
+            if (last)
+            {
+                // tips toward where it lost its last support
+                let cx = 0, cz = 0;
+                for (const g of group) { cx += g.at[0]; cz += g.at[2]; }
+                const dx = last[0] - cx / group.length, dz = last[2] - cz / group.length, l = Math.hypot(dx, dz) || 1;
+                v = [v[0] + dx / l * 1.5, v[1], v[2] + dz / l * 1.5];
             }
             this.loose(group, v, false);
         }
@@ -210,6 +238,29 @@ export class Structure {
             angularVelocity: [r() * spin, r() * spin, r() * spin],
         };
         this.options.onloose?.(chunk);
+    }
+
+    /** upright pieces (long side within ~25° of up, linked) and the weight each carries: every piece above its top,
+     * shared by the uprights standing through that height (rough: no load paths, just floors) */
+    private loads() {
+        // uprights: posts, ladder rails, and braces (long side 30°+ off flat)
+        const ups: Piece[] = [], half = new Map<Piece, number>();
+        for (const p of this.pieces)
+        {
+            const long = p.size.indexOf(Math.max(...p.size)), ax = axes(p.rotation)[long];
+            if (Math.abs(ax[1]) > .5 && p.size[long] > .5 && p.links.size && !this.snapped.has(p)) { ups.push(p); half.set(p, Math.abs(ax[1]) * p.size[long] / 2); }
+        }
+        const top = (p: Piece) => p.at[1] + half.get(p)!, bottom = (p: Piece) => p.at[1] - half.get(p)!;
+        const out = new Map<Piece, number>();
+        for (const p of ups)
+        {
+            const h = top(p) - .05;
+            let above = 0;
+            for (const q of this.pieces) if (q.at[1] > h) above += q.mass;
+            const through = ups.filter(u => bottom(u) < h && top(u) >= h).length || 1;
+            out.set(p, above / through);
+        }
+        return out;
     }
 
     private bounds() {

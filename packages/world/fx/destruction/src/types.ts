@@ -23,6 +23,8 @@ export type PieceSpec = {
     anchored?: boolean;
     /** host data (colour, which mesh) */
     data?: unknown;
+    /** kg, default density x box volume (a hull piece's box is too big: give its real mass) */
+    mass?: number;
 };
 
 export type Piece = {
@@ -37,6 +39,8 @@ export type Piece = {
     anchored: boolean;
     links: Set<Piece>;
     data?: unknown;
+    /** upright and load bearing: the weight it carried when built (kg), 0 for the rest */
+    design: number;
 };
 
 /** a piece riding a loose chunk: offset and turn from the chunk's origin (the chunk starts unturned) */
@@ -62,6 +66,9 @@ export type StructureOptions = {
     /** gap that still counts as touching, m (default .03) */
     link?: number;
     materials?: Partial<Record<Material, Partial<MaterialSpec>>>;
+    /** an upright piece gives way under the weight above it: hp share left below this x (its load / the load it was
+     * built for). Default .35: an intact post holds; shot to a third, it buckles, and the rest take more */
+    buckle?: number;
     /** a piece broke (before its halves / splinters are made) */
     onbreak?: (piece: Piece, at: Vec3) => void;
     /** something came off: make a body of it */

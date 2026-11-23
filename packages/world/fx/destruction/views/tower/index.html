@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>destruction | tower</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+
+<body>
+    <pw-viewport near=".02" far="300">
+    <aside>
+        <h1>destruction</h1>
+        <p>The camp watch towers cut into their pieces (<code>tools/blender/packs/pieces.py</code>). Click: a rifle shot. Shift click: a blast. Shoot a post down to a third and it buckles; lose them all and the top comes down.</p>
+        <label>damage <input id="damage" type="range" min="100" max="2000" step="50" value="400" /></label>
+        <label>blast kg <input id="power" type="range" min=".02" max="2.5" step=".02" value=".06" /></label>
+        <button id="reset" type="button">reset</button>
+        <output id="info"></output>
+    </aside>
+    </pw-viewport>
+</body>
+
+</html>
