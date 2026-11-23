@@ -1,4 +1,5 @@
-import { IDENTITY, add, axes, blastDamage, castBox, closest, corners, dot, scale, sub, touching } from "./math";
+import { IDENTITY, add, axes, blastDamage, castBox, closest, corners, dot, rotate, scale, sub, touching } from "./math";
+import { fracture } from "./fracture";
 import type { Chunk, Material, MaterialSpec, Piece, PieceSpec, Quat, StructureHit, StructureOptions, Vec3 } from "./types";
 
 export const MATERIALS: Record<Material, MaterialSpec> = {
@@ -146,17 +147,20 @@ export class Structure {
         const long = size.indexOf(Math.max(...size)), length = size[long];
         const thick = Math.max(...size.filter((_, k) => k !== long));
         const ax = axes(q)[long];
-        // a heavy overkill (a blast close by): all of it goes, no halves left
+        // wood along the grain: the stretch round the hit splits into long Voronoi shards (stretched along the grain);
+        // the ends stay as they were, some shards still hang on them (a torn end, not a saw cut), the rest fly.
+        // A heavy overkill (a blast close by) shards all of it.
+        const stretch: Vec3 = [1, 1, 1];
+        stretch[long] = 7;
         if (material === "wood" && length > Math.max(.35, thick * 3) && piece.hp > -piece.maxHp * 1.5)
         {
-            // where along the grain it went: the gap there turns to splinters
             const u = Math.max(-.35, Math.min(.35, dot(sub(at, piece.at), ax) / length)) * length;
-            const gap = Math.min(.12, length * .12);
+            const zone = Math.min(length * .45, Math.max(thick * 4, .3));
             const halves: Piece[] = [];
             for (const side of [-1, 1])
             {
-                const from = side < 0 ? -length / 2 : u + gap / 2, to = side < 0 ? u - gap / 2 : length / 2;
-                if (to - from < .03) continue;
+                const from = side < 0 ? -length / 2 : u + zone / 2, to = side < 0 ? u - zone / 2 : length / 2;
+                if (to - from < .03) { halves.push(undefined as unknown as Piece); continue; }
                 const s = [...size] as Vec3; s[long] = to - from;
                 // a half holds by the ground only if its own end is down there; it keeps what it still touches
                 const half = this.make(add(piece.at, scale(ax, (from + to) / 2)), s, q, material, piece.data, piece.anchored ? undefined : false);
@@ -165,40 +169,36 @@ export class Structure {
                 halves.push(half);
                 this.snapped.add(half);
             }
-            this.splinters(piece, add(piece.at, scale(ax, u)), gap, long, push, 3);
-            // a half the hit didn't leave much of: also gone
-            for (const h of halves) if (h.size[long] < thick * 1.2) { this.remove(h); this.splinters(h, h.at, h.size[long], long, push, 1); }
+            const zs = [...size] as Vec3; zs[long] = zone;
+            this.shards(piece, add(piece.at, scale(ax, u)), zs, long, stretch, 7, push, halves);
             return;
         }
-        // short wood: a few long splinters; concrete / metal: blocks
-        if (material === "wood") this.splinters(piece, piece.at, length, long, push, 3);
-        else this.shatter(piece, push);
+        // short wood / overkill: all shards (grain stretched); concrete / metal: chunky Voronoi rubble
+        this.shards(piece, piece.at, size, long, material === "wood" ? stretch : [1, 1, 1], material === "wood" ? 5 : 6, push, []);
     }
 
-    /** n thin bits along the grain from a stretch of `length` round `at` */
-    private splinters(piece: Piece, at: Vec3, length: number, long: number, push: Vec3, n: number) {
-        const { size, rotation: q } = piece;
-        const across = [0, 1, 2].filter(k => k !== long);
-        const wide = size[across[0]] >= size[across[1]] ? across[0] : across[1];
-        const ax = axes(q);
-        for (let i = 0; i < n; i++)
+    /**
+     * Voronoi shards of a box (`size` round `at`, the piece's turn): `hold` the pieces at either end along the grain
+     * (-, +): a shard touching one may stay on it (linked: a torn end), the rest fly loose.
+     */
+    private shards(piece: Piece, at: Vec3, size: Vec3, long: number, stretch: Vec3, n: number, push: Vec3, hold: (Piece | undefined)[]) {
+        const q = piece.rotation, density = this.materials[piece.material].density;
+        const seeds: Vec3[] = [];
+        for (let i = 0; i < n; i++) seeds.push(size.map(v => (Math.random() - .5) * v) as Vec3);
+        for (const cell of fracture(size, seeds, stretch))
         {
-            const s = [...size] as Vec3;
-            s[long] = length * (.6 + Math.random() * .5);
-            s[wide] = size[wide] / n;
-            const off = (i - (n - 1) / 2) * s[wide];
-            const p = this.make(add(add(at, scale(ax[wide], off)), scale(ax[long], (Math.random() - .5) * length * .3)), s, q, piece.material, piece.data, false);
+            const p = this.make(add(at, rotate(q, cell.at)), cell.size, q, piece.material, piece.data, false);
+            p.shape = cell.faces;
+            p.mass = density * cell.volume;
+            const lo = cell.at[long] - cell.size[long] / 2, hi = cell.at[long] + cell.size[long] / 2;
+            const end = lo <= -size[long] / 2 + 1e-4 ? hold[0] : hi >= size[long] / 2 - 1e-4 ? hold[1] : undefined;
+            if (end && this.pieces.has(end) && Math.random() < .65)
+            {
+                p.links.add(end); end.links.add(p);
+                this.pieces.add(p);
+                continue;
+            }
             this.loose([p], push, true);
-        }
-    }
-
-    /** 2 x 2 x 2 blocks (rough: a voronoi cut later) */
-    private shatter(piece: Piece, push: Vec3) {
-        const { size, rotation: q } = piece, ax = axes(q);
-        for (const x of [-.25, .25]) for (const y of [-.25, .25]) for (const z of [-.25, .25])
-        {
-            const at = add(piece.at, add(add(scale(ax[0], x * size[0]), scale(ax[1], y * size[1])), scale(ax[2], z * size[2])));
-            this.loose([this.make(at, scale(size, .5), q, piece.material, piece.data, false)], push, true);
         }
     }
 

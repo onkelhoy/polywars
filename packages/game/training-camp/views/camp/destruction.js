@@ -34,6 +34,17 @@ export async function campDestruction({ gl, renderer, range, props }) {
     const copies = [];
     for (const [name, kind] of kinds) range.data.props[name].forEach(([x, y, z, yaw, scale], i) => copies.push({ name, kind, i, at: [x, y, z], yaw, scale, st: null }));
     const whole = new Set();
+    // a Voronoi shard's mesh (made once): the old outside in its material, the fresh break faces light
+    const shards = new WeakMap();
+    const shard = p => {
+        let m = shards.get(p);
+        if (m) return m;
+        const b = new MeshBuilder(), outside = COLOURS[p.material] ?? COLOURS.wood, inside = p.material === 'wood' ? COLOURS.fresh : '#b8b4aa';
+        for (const f of p.shape) for (let k = 1; k + 1 < f.points.length; k++) b.triangle(f.points[0], f.points[k], f.points[k + 1], f.cut ? inside : outside);
+        m = upload(gl, b.build());
+        shards.set(p, m);
+        return m;
+    };
     let hidden = new Set(), replace = false;
 
     const turn = (yaw, v) => { const c = Math.cos(yaw), s = Math.sin(yaw); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
@@ -192,6 +203,8 @@ export async function campDestruction({ gl, renderer, range, props }) {
 
     return {
         get debris() { return { pieces: [...falls, ...chips] }; },
+        /** debug: every breakable copy (`st` once woken), `wake(copy)` */
+        copies, wake,
         /** a round landed: on a breakable prop's solid (or a woken copy's box) -> the piece there takes it */
         hit(bullet, hit) {
             const name = hit.solid ?? '';
@@ -247,11 +260,12 @@ export async function campDestruction({ gl, renderer, range, props }) {
             const m = new Float32Array(16), body = new Float32Array(16), part = new Float32Array(16);
             const piece = (p, at, rotation, out) => {
                 if (whole.has(p) && p.data.mesh) return [p.data.mesh, Structure.matrix(at, [p.data.scale, p.data.scale, p.data.scale], rotation, out)];
+                if (p.shape) return [[{ mesh: shard(p) }], Structure.matrix(at, [1, 1, 1], rotation, out)];
                 return [[{ mesh: box[p.material] ?? box.wood }], Structure.matrix(at, p.size, rotation, out)];
             };
             const draw = (list, mx) => { for (const q of list) renderer.draw(q.mesh, mx, { maps: q.maps }); };
             for (const c of hidden) for (const p of c.st.pieces) { const [l, mx] = piece(p, p.at, p.rotation, m); draw(l, mx); }
-            for (const c of chips) { const [l, mx] = piece(c.piece, c.at, c.q, m); draw(whole.has(c.piece) ? l : [{ mesh: box.fresh }], mx); }
+            for (const c of chips) { const [l, mx] = piece(c.piece, c.at, c.q, m); draw(whole.has(c.piece) || c.piece.shape ? l : [{ mesh: box.fresh }], mx); }
             for (const f of falls) {
                 // body matrix: turn q at `at`
                 const [X, Y, Z] = [rot(f.q, [1, 0, 0]), rot(f.q, [0, 1, 0]), rot(f.q, [0, 0, 1])];

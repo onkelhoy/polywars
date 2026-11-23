@@ -41,6 +41,8 @@ export type Piece = {
     data?: unknown;
     /** upright and load bearing: the weight it carried when built (kg), 0 for the rest */
     design: number;
+    /** a fractured shard: its faces round `at` in its own frame (`rotation`), `size` its bounding box; none = a box */
+    shape?: { points: Vec3[]; cut: boolean }[];
 };
 
 /** a piece riding a loose chunk: offset and turn from the chunk's origin (the chunk starts unturned) */
