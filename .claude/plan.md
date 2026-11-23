@@ -3,7 +3,19 @@
 ## Where we are
 Everything is on `main` (farm, smoke, explosion, knockdown, grenades, camp upgrade, gun drop, fx fixes). Smoke 4 done, jeep 7 was already done. Open: arms-grip 5 (grab animation: owner designs). Vehicles round: motorbike + ragdoll + close-dark merged to main (needs check below). Next: fighter round 1 check, then bomber.
 
-## Animals round 1 (feature/animals): needs check (owner)
+## Destruction (feature/destruction)
+Approach: assets as named pieces (`post_` / `plank_` / `wall_`, material tag), pack script pre-cuts (wood: grain splinters, concrete: voronoi); support graph (pieces = nodes, ground = root, hp, load from above: overload sags then fails), cut off clusters -> rigid bodies (sleep, capped). Vehicles: part hp (wheels, doors, hood, engine, fuel, turret, wings), vertex dents + frame squeeze, smoke -> fire -> explode, parts fly off. Craters: height dent + burnt cover + no grass.
+Packages: `@polywar/destruction` (world/fx), `@polywar/fracture` (utils), `@polywar/damage` (play), `@polywar/deform` (client). Climb = a mover mode (ladders), IK in player.
+1. [x] Bunker C walkable (ground under a roof: `ground(x, z, below)`), grass on its roof. Rough: grenades / explosions inside still use the highest ground.
+2. [ ] Fighter wings proper collision.
+3. [ ] Destruction core + fence (wood splinters).
+4. [ ] Watch tower: pillars bend / collapse, ladder climb (hands / feet), broken rungs end the climb.
+5. [ ] Barn / building collapse, concrete voronoi chunks.
+6. [ ] Craters.
+7. [ ] Vehicle damage: jeep (dents, frame squeeze, parts off), tank (turret off), aircraft (wing off, engine smoke).
+Papit gap (owner): `@papit/rigidbody` has no joints / constraints (hinged doors, half broken planks).
+
+## Animals round 1 (on main): needs check (owner)
 `@polywar/animal` (packages/play): presets with ranges + per animal roll, live traits = base + rules (state / age / sex / weather / social -> traits, abilities), needs (digest -> sleepy), senses, herd / pack / school / swarm, scored actions, steering, gunshot / distress / death events, near / mid / far detail. View `animal/views/sandbox` (meshes + labels + state card, shoot, pens, trees). Round 2: no insects, pack hunts / feasts together, `setObstacles` (fences / trees), `world.drink` troughs.
 Round 3: no twitching, observer invisible (you only in play), spawner + live tuning, play mode (`onstrike` -> push / daze / knockdown, rifle damage by mass), goat (Alpaca stand-in), real world (grass, forests, farm fences / buildings as obstacles). Known: missing `Plant_*.lod5.glb` (500s, world assets).
 Round 4: fences passable (player), spawner min / max per trait + click to place, size aware picking, `sim.shot` zones (head kills ~90%, vitals x2 + bleed, legs half), wounds ride on the animal / ragdoll, `QuadrupedRagdoll` (@polywar/ragdoll: bones by name, hoof / IK handles moved, armature `turn`), dinos (raptor pack, triceratops / stegosaurus / apatosaurus / parasaur herds), chicken + goose (static goose glb from the store zip, waddle in code; chickens tinted, fill the farm's run). Rough: ragdoll legs stretch a bit; goose zip has no licence file.
