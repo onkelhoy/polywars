@@ -81,15 +81,21 @@ export async function campDestruction({ gl, renderer, range, props }) {
         const n = Math.ceil(dt / (1 / 120)), h = dt / n;
         for (const f of falls) {
             if (f.done) continue;
+            f.age = (f.age ?? 0) + dt;
+            // one inertia for all axes (the box's largest): a thin plank's tiny one made it jitter on its corners
+            const I = Math.max(...f.I);
+            let touching = 0;
             for (let s = 0; s < n; s++) {
                 const F = [0, -9.8, 0], T = [0, 0, 0];
+                touching = 0;
                 for (const c of f.corners) {
                     const r = rot(f.q, c), p = [f.at[0] + r[0], f.at[1] + r[1], f.at[2] + r[2]];
                     const depth = range.ground(p[0], p[2]) - p[1];
                     if (depth <= 0) continue;
+                    touching++;
                     // the corner's velocity: v + w x r
                     const pv = [f.v[0] + f.w[1] * r[2] - f.w[2] * r[1], f.v[1] + f.w[2] * r[0] - f.w[0] * r[2], f.v[2] + f.w[0] * r[1] - f.w[1] * r[0]];
-                    const fy = Math.max(0, 900 * depth - 30 * pv[1]) / 8;
+                    const fy = Math.max(0, 900 * depth - 60 * pv[1]) / 8;
                     const mu = Math.min(fy * .7, 40) / Math.max(Math.hypot(pv[0], pv[2]), .05);
                     const f3 = [-pv[0] * mu * .02, fy, -pv[2] * mu * .02];
                     F[0] += f3[0]; F[1] += f3[1]; F[2] += f3[2];
@@ -97,12 +103,16 @@ export async function campDestruction({ gl, renderer, range, props }) {
                 }
                 for (let k = 0; k < 3; k++) { f.v[k] += F[k] * h; f.at[k] += f.v[k] * h; }
                 // torque in world; inertia taken as the box's (rough: unturned), damped
-                for (let k = 0; k < 3; k++) f.w[k] = (f.w[k] + T[k] / f.I[k] * h) * (1 - .8 * h);
+                // lying on the ground it loses speed fast (weight, no bounce)
+                const drag = touching ? 1 - Math.min(.5, 3 * h * touching) : 1 - .8 * h;
+                for (let k = 0; k < 3; k++) f.w[k] = (f.w[k] + T[k] / I * h) * drag;
+                if (touching >= 2) { f.v[0] *= 1 - 2 * h; f.v[2] *= 1 - 2 * h; }
                 f.q = spin(f.q, f.w, h);
             }
-            const slow = Math.hypot(...f.v) < .15 && Math.hypot(...f.w) < .2;
+            const slow = touching && Math.hypot(...f.v) < .35 && Math.hypot(...f.w) < .6;
             f.still = slow ? f.still + dt : 0;
-            if (f.still > .6) f.done = true;
+            // rests once slow on the ground a moment; never longer than 8 s moving
+            if (f.still > .3 || f.age > 8) f.done = true;
         }
     }
     const spin = (q, w, dt) => {
