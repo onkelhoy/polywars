@@ -769,7 +769,7 @@ demo.tick = dt => {
         if (driving.spec.kind !== 'plane') nose.style.display = 'none';
         if (driving.spec.kind === 'plane')
         {
-            $('#prompt').value = `E get out (stopped) · V ${seatCam ? 'chase' : 'cockpit'} · ground: W go, S brake / back, A / D steer · air: W / S throttle, mouse = where to fly, A / D roll · hold click fire`;
+            $('#prompt').value = `E get out (stopped) · V ${seatCam ? 'chase' : 'cockpit'} · Shift / Ctrl throttle · ground: W gas, S / Space brake (stopped: S back), A / D steer · air: W nose down, S nose up, A / D roll, Q / E rudder, mouse look · hold click fire`;
             $('#ammo').value = planes.hud(driving);
             $('#cross').style.opacity = '1';
         }

@@ -1,7 +1,7 @@
 // Fighters in the camp (@polywar/aircraft on the vehicle body): fly, six .50 wing guns, vapour off the tips on hard
 // pulls, engine + prop + wind sound (@polywar/vehicle-audio PlaneSound).
-// Keys: Shift / Ctrl throttle (a lever). Ground: A / D steer, S brake / back up. Air: A / D roll, W nose down,
-// S nose up, Q / E rudder. The mouse looks round (springs back behind the plane). Flaps by speed. I engine, hold click fires. Wind: `planes.wind` (m/s, world), gusts `planes.gust`.
+// Keys: Shift / Ctrl throttle (a lever). Ground: W gas (full while held), S / Space brake (stopped: back up), A / D
+// steer. Air: A / D roll, W nose down, S nose up (eased in), Q / E rudder. The mouse looks round (springs back behind the plane). Flaps by speed. I engine, hold click fires. Wind: `planes.wind` (m/s, world), gusts `planes.gust`.
 import { Matrix4 } from '@papit/matrix';
 import { Aircraft, Guns } from '@polywar/aircraft';
 import { Bullets } from '@polywar/ballistics';
@@ -53,7 +53,7 @@ export function planes({ cars, player, shots, nades, range }) {
         of: c => list.get(c),
         aim,
         /** look along the nose (on getting in) */
-        reset() { aim.yaw = aim.pitch = 0; aim.rest = 0; },
+        reset() { aim.yaw = aim.pitch = 0; aim.rest = 0; for (const p of list.values()) { p.lever = 0; p.stick = 0; p.side = 0; } },
         /** the mouse looks round */
         mouse(dx, dy) {
             if (dx || dy) aim.rest = 0;
@@ -65,7 +65,7 @@ export function planes({ cars, player, shots, nades, range }) {
             if (aim.rest > 1) { const k = Math.exp(-dt * 3); aim.yaw *= k; aim.pitch *= k; }
         },
         /** the throttle lever, 0..1 (phone slider) */
-        throttle(c, v) { const p = list.get(c); if (p) p.air.controls.throttle = Math.max(0, Math.min(1, v)); },
+        throttle(c, v) { const p = list.get(c); if (p) p.lever = Math.max(0, Math.min(1, v)); },
         /** before the vehicles step: controls in, wheel input out (`inputs`) */
         control(dt, driving, input, inputs) {
             for (const [c, p] of list)
@@ -74,10 +74,14 @@ export function planes({ cars, player, shots, nades, range }) {
                 if (flying)
                 {
                     const grounded = c.car.wheels.some(w => w.grounded), a = p.air;
-                    const side = k('d') - k('a'), stick = k('s') - k('w');
-                    // throttle: a lever (0..1), shift up / ctrl down (phone: a slider sets `planes.throttle`)
+                    // stick eased in / out (~.3 s), so the nose follows with a slight delay
+                    const ease = (from, to, rate) => from + Math.max(-rate * dt, Math.min(rate * dt, to - from));
+                    p.stick = ease(p.stick ?? 0, k('s') - k('w'), 3.5); p.side = ease(p.side ?? 0, k('d') - k('a'), 6);
+                    const side = p.side, stick = p.stick;
+                    // throttle: a lever (0..1), shift up / ctrl down (phone: a slider sets `planes.throttle`); W on the ground: full gas while held
                     const lever = k('shift') - k('control');
-                    if (lever) ctl.throttle = Math.max(0, Math.min(1, ctl.throttle + lever * dt * .6));
+                    p.lever = Math.max(0, Math.min(1, (p.lever ?? 0) + lever * dt * .6));
+                    ctl.throttle = grounded && k('w') ? 1 : p.lever;
                     // flaps by speed: down slow (take off, landing), up fast
                     const high = c.car.body.position.y - range.ground(c.car.body.position.x, c.car.body.position.z);
                     ctl.flaps = grounded || (high < 25 && a.airspeed < 60) ? 1 : 0;
@@ -85,10 +89,10 @@ export function planes({ cars, player, shots, nades, range }) {
                     const rudder = k('e') - k('q');
                     if (grounded && a.airspeed < 30)
                     {
-                        // taxi: A / D steer, S brakes (still: backs up slowly), W / S also lift / hold the nose
-                        ctl.yaw = side || rudder; ctl.roll = 0;
-                        ctl.brake = !!k('s') && a.airspeed < 25;
-                        ctl.pitch = a.airspeed < 20 ? 0 : Math.max(0, stick);
+                        // taxi: W gas, A / D steer, S / Space brake (still: S backs up slowly)
+                        ctl.yaw = k('d') - k('a') || rudder; ctl.roll = 0;
+                        ctl.brake = !!(k('s') || k(' ')) && a.airspeed < 25;
+                        ctl.pitch = 0;
                         p.reverse = k('s') && Math.abs(c.car.speed) < 1.5 || (p.reverse && k('s'));
                     }
                     else
@@ -97,7 +101,7 @@ export function planes({ cars, player, shots, nades, range }) {
                         ctl.roll = side; ctl.pitch = stick; ctl.yaw = rudder;
                         // fast on the ground still: A / D steer (no rolling a wing into the runway)
                         if (grounded) { ctl.yaw = side || rudder; ctl.roll = 0; }
-                        ctl.brake = false; p.reverse = false;
+                        ctl.brake = grounded && !!k(' '); p.reverse = false;
                     }
                 }
                 else { ctl.pitch = ctl.roll = ctl.yaw = 0; p.guns.trigger = false; }

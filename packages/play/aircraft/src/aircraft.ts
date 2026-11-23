@@ -167,8 +167,8 @@ export class Aircraft {
             v.x = nx * keep; v.y = ny * keep; v.z = nz * keep;
         }
 
-        // wing tip vapour: a hard pull at speed
-        this.vapour = clamp((this.g - 2.8) / 2, 0, 1) * clamp((V - 70) / 40, 0, 1);
+        // wing tip vapour: faint on any climb / dive change at speed, thick on hard pulls
+        this.vapour = clamp((Math.abs(this.g - 1) - .25) / 2.5, 0, 1) * clamp((V - 35) / 35, 0, 1);
     }
 }
 
