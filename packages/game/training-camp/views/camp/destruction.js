@@ -5,7 +5,7 @@
 // the ground (no rigid bodies: a tower's worth of hulls cost ~90 ms a frame).
 import { Model } from '@polywar/renderer';
 import { MeshBuilder, upload } from '@papit/game-mesh';
-import { Structure, MATERIALS, castBox, split, modelParts } from '@polywar/destruction';
+import { Structure, MATERIALS, castBox, split, modelParts, Trunk } from '@polywar/destruction';
 
 // prop -> the range solids (by name prefix) that stand for it now, and what its grey parts are
 const BREAKABLE = {
@@ -20,7 +20,7 @@ const COLOURS = { wood: '#8a6a44', fresh: '#c9a26b', concrete: '#9a9890', metal:
 /** a round's damage per joule (a .30-06 ~3.5 kJ -> ~400: a fence rail in 3, a tower post in ~40) */
 const PER_JOULE = .12;
 
-export async function campDestruction({ gl, renderer, range, props }) {
+export async function campDestruction({ gl, renderer, range, props, model, hide }) {
     const box = Object.fromEntries(Object.entries(COLOURS).map(([k, c]) => [k, upload(gl, new MeshBuilder().box(c).build())]));
     // each kind split into its loose parts at load (@polywar/destruction split: ~2 ms a model, no Blender step)
     const kinds = new Map(await Promise.all(Object.keys(BREAKABLE).filter(k => range.data.props?.[k]).map(async name => {
@@ -97,7 +97,8 @@ export async function campDestruction({ gl, renderer, range, props }) {
         // a big chunk: a tumbling box on the ground (its 8 corners against the height, no body to body contacts)
         const lo = [0, 1, 2].map(k => Math.min(...chunk.corners.map(c => c[k]))), hi = [0, 1, 2].map(k => Math.max(...chunk.corners.map(c => c[k])));
         const corners = [];
-        for (const x of [lo[0], hi[0]]) for (const y of [lo[1], hi[1]]) for (const z of [lo[2], hi[2]]) corners.push([x, y, z]);
+        if (chunk.kind === "fall") corners.push(...chunk.corners.map(c => [...c])); // a tree: its own shape (narrow foot, wide crown)
+        else for (const x of [lo[0], hi[0]]) for (const y of [lo[1], hi[1]]) for (const z of [lo[2], hi[2]]) corners.push([x, y, z]);
         const size = hi.map((v, k) => Math.max(.1, v - lo[k]));
         // box inertia (per mass) about the centre
         const I = [(size[1] ** 2 + size[2] ** 2) / 12, (size[0] ** 2 + size[2] ** 2) / 12, (size[0] ** 2 + size[1] ** 2) / 12];
@@ -137,12 +138,14 @@ export async function campDestruction({ gl, renderer, range, props }) {
                 for (let k = 0; k < 3; k++) { f.v[k] += F[k] * h; f.at[k] += f.v[k] * h; }
                 // torque in world; inertia taken as the box's (rough: unturned), damped
                 // lying on the ground it loses speed fast (weight, no bounce)
-                const drag = touching ? 1 - Math.min(.5, 3 * h * touching) : 1 - .8 * h;
+                // (a falling tree: standing on its cut it must still tip over, so only light drag while it goes)
+                const tipping = f.chunk.kind === 'fall' && f.age < 2.5;
+                const drag = touching && !tipping ? 1 - Math.min(.5, 3 * h * touching) : 1 - .8 * h;
                 for (let k = 0; k < 3; k++) f.w[k] = (f.w[k] + T[k] / I * h) * drag;
                 if (touching >= 2) { f.v[0] *= 1 - 2 * h; f.v[2] *= 1 - 2 * h; }
                 f.q = spin(f.q, f.w, h);
             }
-            const slow = touching && Math.hypot(...f.v) < .35 && Math.hypot(...f.w) < .6;
+            const slow = touching && !(f.chunk.kind === 'fall' && f.age < 2.5) && Math.hypot(...f.v) < .35 && Math.hypot(...f.w) < .6;
             f.still = slow ? f.still + dt : 0;
             // rests once slow on the ground a moment; never longer than 8 s moving
             if (f.still > .3 || f.age > 8) f.done = true;
@@ -244,13 +247,101 @@ export async function campDestruction({ gl, renderer, range, props }) {
         return best;
     };
 
+    // ---- trees: the camp's own props (range.json local props) that look like a tree: a brown trunk under a crown ----
+    const trees = [], stumps = [], gone = new Set();
+    const protos = new Map();
+    await Promise.all(Object.keys(range.data.props ?? {}).filter(n => !n.includes('/') && !BREAKABLE[n]).map(async name => {
+        const m = await Model.load(gl, range.propUrl(name));
+        const geo = modelParts(m.parts).map((g, i) => ({ ...g, maps: m.parts[i].maps }));
+        const bark = [], all = [];
+        let leaves = 0;
+        for (const g of geo) {
+            const idx = g.indices ?? Uint32Array.from({ length: g.positions.length / 3 }, (_, i) => i), P = g.positions, C = g.colors;
+            for (let t = 0; t < idx.length; t++) {
+                const v = idx[t], p = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]];
+                all.push(p);
+                // bark: red over green and blue (leaves are green)
+                if (C && C[v * 4] >= C[v * 4 + 1] && C[v * 4] > C[v * 4 + 2]) bark.push(p);
+                if (C && C[v * 4 + 1] > C[v * 4] && C[v * 4 + 1] > C[v * 4 + 2]) leaves++;
+            }
+        }
+        // a crown: a good share green (a tent is all canvas)
+        if (leaves < all.length * .2) return;
+        const foot = Math.min(...all.map(p => p[1])), top = Math.max(...all.map(p => p[1]));
+        const low = bark.filter(p => p[1] < foot + .6);
+        // no trunk (a bush, a crate) or too short: not a tree
+        if (low.length < 3 || top - foot < 2 || bark.length === all.length) return;
+        const ax = low.reduce((a, p) => a + p[0], 0) / low.length, az = low.reduce((a, p) => a + p[2], 0) / low.length;
+        // the trunk's width at chest height (not the flared roots), the middle of its corners' distances
+        const band = bark.filter(p => p[1] > foot + .5 && p[1] < foot + 1.8 && Math.hypot(p[0] - ax, p[2] - az) < (top - foot) * .1);
+        const ds = (band.length >= 3 ? band : low).map(p => Math.hypot(p[0] - ax, p[2] - az)).sort((a, b) => a - b);
+        // a trunk is narrow for its height (a tent's poles stand far apart)
+        if (ds[ds.length >> 1] > Math.min(.6, (top - foot) * .1)) return;
+        protos.set(name, {
+            geo, foot, ax, az, top: top - foot,
+            radius: Math.max(.04, ds[ds.length >> 1]),
+            height: Math.max(.5, Math.max(...bark.map(p => p[1])) - foot),
+            crown: Math.max(...all.map(p => Math.hypot(p[0] - ax, p[2] - az))),
+        });
+    }));
+    for (const [name, pr] of protos) range.data.props[name].forEach(([x, y, z, yaw, k], i) => {
+        const o = turn(yaw, [pr.ax * k, 0, pr.az * k]), at = [x + o[0], y + pr.foot * k, z + o[2]], r = pr.radius * k;
+        const tree = { name, i, pr, x: [x, y, z], yaw, k, at, key: `${name}#${i}`, id: trees.length };
+        tree.trunk = new Trunk({ at, height: pr.height * k, radius: r, top: pr.top * k, crown: pr.crown * k, onsnap: (cut, chunk) => snapped(tree, cut, chunk) });
+        tree.solid = { name: `Tree trunk ${tree.id}`, min: [at[0] - r, at[1], at[2] - r], max: [at[0] + r, at[1] + pr.height * k, at[2] + r], surface: 'wood' };
+        range.addSolid(tree.solid);
+        trees.push(tree);
+    });
+    /** the copy's triangles (world) whose middle is below / above y, moved by -origin */
+    function cutMesh(tree, y, above, origin = [0, 0, 0]) {
+        const out = [], { k, yaw, x: X } = tree;
+        for (const g of tree.pr.geo) {
+            const idx = g.indices ?? Uint32Array.from({ length: g.positions.length / 3 }, (_, i) => i), P = g.positions, N = g.normals, C = g.colors;
+            const w = v => { const t = turn(yaw, [P[v * 3] * k, P[v * 3 + 1] * k, P[v * 3 + 2] * k]); return [t[0] + X[0], t[1] + X[1], t[2] + X[2]]; };
+            const pos = [], nor = [], col = [];
+            for (let t = 0; t < idx.length; t += 3) {
+                const a = w(idx[t]), b = w(idx[t + 1]), c = w(idx[t + 2]);
+                if (((a[1] + b[1] + c[1]) / 3 > y) !== above) continue;
+                [a, b, c].forEach((p, j) => {
+                    const v = idx[t + j], n = turn(yaw, [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]]);
+                    pos.push(p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]);
+                    nor.push(...n);
+                    if (C) col.push(C[v * 4], C[v * 4 + 1], C[v * 4 + 2], C[v * 4 + 3]);
+                });
+            }
+            if (pos.length) out.push({ mesh: upload(gl, { positions: new Float32Array(pos), normals: new Float32Array(nor), colors: C ? new Float32Array(col) : undefined }), maps: g.maps });
+        }
+        return out;
+    }
+    function snapped(tree, cut, chunk) {
+        const y = tree.at[1] + cut;
+        gone.add(tree.key);
+        replace = true;
+        stumps.push(...cutMesh(tree, y, false));
+        // the top: a falling body drawn with the tree's own triangles (kept, never baked into the rubble)
+        const piece = chunk.parts[0].piece;
+        piece.data = { mesh: cutMesh(tree, y, true, chunk.at), scale: 1, keep: true };
+        whole.add(piece);
+        range.removeSolids(s => s === tree.solid);
+        tree.solid = { ...tree.solid, max: [tree.solid.max[0], y, tree.solid.max[2]] };
+        range.addSolid(tree.solid);
+        onloose(chunk);
+    }
+    const treesNear = (at, r) => trees.filter(t => t.trunk.standing && Math.hypot(t.at[0] - at[0], t.at[2] - at[2]) < r);
+
     return {
+        trees,
         get debris() { return { pieces: [...falls, ...chips] }; },
         /** debug: every breakable copy (`st` once woken), `wake(copy)` */
         copies, wake,
         /** a round landed: on a breakable prop's solid (or a woken copy's box) -> the piece there takes it */
         hit(bullet, hit) {
             const name = hit.solid ?? '';
+            if (name.startsWith('Tree trunk ')) {
+                const t = trees[+name.slice(11)], v = bullet.velocity, speed = Math.hypot(...v), mass = bullet.data?.mass ?? .0115;
+                t?.trunk.hit([...hit.point], .5 * mass * speed * speed * PER_JOULE, v.map(x => x / Math.max(speed, 1) * mass * speed));
+                return;
+            }
             if (!Object.values(BREAKABLE).flatMap(b => b.solids).some(p => name.startsWith(p)) && !name.startsWith('wreck ')) return;
             const c = near(hit.point, .5).sort((a, b) => Math.hypot(a.at[0] - hit.point[0], a.at[2] - hit.point[2]) - Math.hypot(b.at[0] - hit.point[0], b.at[2] - hit.point[2]))[0];
             if (!c) return;
@@ -265,9 +356,11 @@ export async function campDestruction({ gl, renderer, range, props }) {
         ram(at, velocity, mass) {
             const speed = Math.hypot(...velocity);
             if (speed < 3) return;
-            const cs = near(at, 1.5);
-            if (!cs.length) return;
+            const cs = near(at, 1.5), ts = treesNear(at, 1.5);
+            if (!cs.length && !ts.length) return;
             const energy = .5 * mass * speed * speed, push = velocity.map(v => v / speed * mass * speed * .05);
+            // a thin tree goes over; a thick one stays (and the car crashes into it)
+            for (const t of ts) t.trunk.hit([t.at[0], at[1], t.at[2]], energy * PER_JOULE, push);
             for (const c of cs) {
                 const st = wake(c);
                 for (const p of [...st.pieces]) {
@@ -281,6 +374,7 @@ export async function campDestruction({ gl, renderer, range, props }) {
         /** a blast (kg TNT) */
         blast(at, power) {
             for (const c of near(at, Math.cbrt(Math.max(power, 1e-3)) * 6)) wake(c).blast(at, power);
+            for (const t of treesNear(at, Math.cbrt(Math.max(power, 1e-3)) * 6)) t.trunk.blast(at, power);
         },
         update(dt) {
             chipsUpdate(dt);
@@ -290,8 +384,8 @@ export async function campDestruction({ gl, renderer, range, props }) {
                 replace = false;
                 // the woken copies out of the instanced props
                 const batches = range.propBatches().map(b => {
-                    if (!kinds.has(b.model)) return b;
-                    const keep = copies.filter(c => c.name === b.model && !hidden.has(c)).map(c => c.i);
+                    if (!kinds.has(b.model) && !protos.has(b.model)) return b;
+                    const keep = [...Array(b.count).keys()].filter(i => !gone.has(`${b.model}#${i}`) && !copies.some(c => c.name === b.model && c.i === i && hidden.has(c)));
                     const data = new Float32Array(keep.length * 8);
                     keep.forEach((i, n) => data.set(b.data.subarray(i * 8, i * 8 + 8), n * 8));
                     return { ...b, data, count: keep.length };
@@ -309,7 +403,8 @@ export async function campDestruction({ gl, renderer, range, props }) {
             const draw = (list, mx) => { for (const q of list) renderer.draw(q.mesh, mx, { maps: q.maps }); };
             // a piece that came to rest goes into the one rubble mesh, drawn once: a model part as its fitted box
             // (the props are planks / posts: a box is what they are), a shard as itself
-            const bakeable = () => true;
+            const bakeable = p => !p.data?.keep;
+            for (const s of stumps) renderer.draw(s.mesh, IDENTITY, { maps: s.maps });
             for (const c of hidden) for (const p of c.st.pieces) { const [l, mx] = piece(p, p.at, p.rotation, m); draw(l, mx); }
             for (const c of chips) {
                 if (c.baked) continue;

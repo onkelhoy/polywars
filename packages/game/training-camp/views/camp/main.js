@@ -788,7 +788,7 @@ const nades = await grenades({ layer, gl, renderer, range, player, playing: () =
     // in the tank the hull takes a blast: the crew gets 15% of the shock
     armour: () => driving?.spec.kind === 'tank' ? .15 : 1 });
 window.nades = nades;
-wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await campDestruction({ gl, renderer, range, props });
+wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await campDestruction({ gl, renderer, range, props, model, hide: name => NO_TERRAIN.skip.push(name) });
 window.wreck = wreck;
 // vehicle damage: a wreck throws its driver out
 harm = vehicleDamage({ cars, nades, onwreck: c => {
