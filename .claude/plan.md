@@ -7,7 +7,7 @@ Everything is on `main` (farm, smoke, explosion, knockdown, grenades, camp upgra
 Approach: assets as named pieces (`post_` / `plank_` / `wall_`, material tag), pack script pre-cuts (wood: grain splinters, concrete: voronoi); support graph (pieces = nodes, ground = root, hp, load from above: overload sags then fails), cut off clusters -> rigid bodies (sleep, capped). Vehicles: part hp (wheels, doors, hood, engine, fuel, turret, wings), vertex dents + frame squeeze, smoke -> fire -> explode, parts fly off. Craters: height dent + burnt cover + no grass.
 Packages: `@polywar/destruction` (world/fx), `@polywar/fracture` (utils), `@polywar/damage` (play), `@polywar/deform` (client). Climb = a mover mode (ladders), IK in player.
 1. [x] Bunker C walkable (ground under a roof: `ground(x, z, below)`), grass on its roof. Rough: grenades / explosions inside still use the highest ground.
-2. [ ] Fighter wings proper collision.
+2. [x] Fighter wings collide: `points` in vehicle.json (wing tips + mid, tail plane, fin) hit ground + solids (spring, like the chassis corners). Rough: wing tip points ~.3 m past the tip chord.
 3. [ ] Destruction core + fence (wood splinters).
 4. [ ] Watch tower: pillars bend / collapse, ladder climb (hands / feet), broken rungs end the climb.
 5. [ ] Barn / building collapse, concrete voronoi chunks.
