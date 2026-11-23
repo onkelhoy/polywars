@@ -5,3 +5,4 @@ export * from "./fence";
 export * from "./wall";
 export * from "./trunk";
 export * from "./fracture";
+export * from "./split";

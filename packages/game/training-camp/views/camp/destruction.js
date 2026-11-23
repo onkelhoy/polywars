@@ -1,20 +1,20 @@
 // Breakable props in the camp (@polywar/destruction): watch towers and barbed fences. Each stays an instanced prop
 // until it's first hurt (a round on its boxes, a blast near): then it becomes a Structure of its pieces
-// (assets/models/props/camp/<name>.pieces.*, tools/blender/packs/pieces.py), its range solids give way to the
+// (split from the prop's model at load: @polywar/destruction `split`), its range solids give way to the
 // pieces' boxes, and it's drawn piece by piece. Loose bits: chips are thrown particles, big chunks tumbling boxes on
 // the ground (no rigid bodies: a tower's worth of hulls cost ~90 ms a frame).
 import { Model } from '@polywar/renderer';
 import { MeshBuilder, upload } from '@papit/game-mesh';
-import { Structure, MATERIALS, castBox } from '@polywar/destruction';
+import { Structure, MATERIALS, castBox, split, modelParts } from '@polywar/destruction';
 
-// prop -> the range solids (by name prefix) that stand for it now
+// prop -> the range solids (by name prefix) that stand for it now, and what its grey parts are
 const BREAKABLE = {
-    'assets/models/props/camp/watchtower-01': ['Watch tower'],
-    'assets/models/props/camp/watchtower-02': ['Watch tower'],
-    'assets/models/props/camp/watchtower-03': ['Watch tower'],
-    'assets/models/props/camp/watchtower-04': ['Watch tower'],
-    'assets/models/props/camp/fence-metal-barbed-closed': ['Fence barbed'],
-    'assets/models/props/camp/fence-metal-barbed-close-l': ['Fence barbed'],
+    'assets/models/props/camp/watchtower-01': { solids: ['Watch tower'], grey: 'concrete' },
+    'assets/models/props/camp/watchtower-02': { solids: ['Watch tower'], grey: 'concrete' },
+    'assets/models/props/camp/watchtower-03': { solids: ['Watch tower'], grey: 'concrete' },
+    'assets/models/props/camp/watchtower-04': { solids: ['Watch tower'], grey: 'concrete' },
+    'assets/models/props/camp/fence-metal-barbed-closed': { solids: ['Fence barbed'], grey: 'metal' },
+    'assets/models/props/camp/fence-metal-barbed-close-l': { solids: ['Fence barbed'], grey: 'metal' },
 };
 const COLOURS = { wood: '#8a6a44', fresh: '#c9a26b', concrete: '#9a9890', metal: '#5f6a72' };
 /** a round's damage per joule (a .30-06 ~3.5 kJ -> ~400: a fence rail in 3, a tower post in ~40) */
@@ -22,10 +22,19 @@ const PER_JOULE = .12;
 
 export async function campDestruction({ gl, renderer, range, props }) {
     const box = Object.fromEntries(Object.entries(COLOURS).map(([k, c]) => [k, upload(gl, new MeshBuilder().box(c).build())]));
+    // each kind split into its loose parts at load (@polywar/destruction split: ~2 ms a model, no Blender step)
     const kinds = new Map(await Promise.all(Object.keys(BREAKABLE).filter(k => range.data.props?.[k]).map(async name => {
-        const [json, model] = await Promise.all([fetch(`/${name}.pieces.json`).then(r => r.json()), Model.load(gl, `/${name}.pieces.glb`)]);
+        const model = await Model.load(gl, range.propUrl(name));
+        const parts = modelParts(model.parts);
+        const maps = model.parts.map(pt => pt.maps);
+        const pieces = split(parts, { grey: BREAKABLE[name].grey });
         const mesh = new Map();
-        for (const p of model.parts) { if (!mesh.has(p.name)) mesh.set(p.name, []); mesh.get(p.name).push(p); }
+        const json = { pieces: pieces.map((p, i) => {
+            const node = `piece${i}`;
+            mesh.set(node, [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part] }]);
+            const { mesh: _, ...rest } = p;
+            return { node, ...rest };
+        }) };
         // the pieces' reach round the prop's origin (finding which copy a hit / blast belongs to)
         const r = Math.max(...json.pieces.map(p => Math.hypot(p.at[0], p.at[2]) + Math.max(...p.size) / 2));
         return [name, { json, mesh, r }];
@@ -185,7 +194,7 @@ export async function campDestruction({ gl, renderer, range, props }) {
         });
         c.st = new Structure(specs, { ground: range.ground, onloose });
         for (const p of c.st.pieces) whole.add(p);
-        const r = c.kind.r * k + .3, prefixes = BREAKABLE[c.name];
+        const r = c.kind.r * k + .3, prefixes = BREAKABLE[c.name].solids;
         range.removeSolids(s => prefixes.some(p => s.name.startsWith(p)) && s.max[0] > c.at[0] - r && s.min[0] < c.at[0] + r && s.max[2] > c.at[2] - r && s.min[2] < c.at[2] + r);
         c.solids = [];
         c.version = -1;
@@ -242,7 +251,7 @@ export async function campDestruction({ gl, renderer, range, props }) {
         /** a round landed: on a breakable prop's solid (or a woken copy's box) -> the piece there takes it */
         hit(bullet, hit) {
             const name = hit.solid ?? '';
-            if (!Object.values(BREAKABLE).flat().some(p => name.startsWith(p)) && !name.startsWith('wreck ')) return;
+            if (!Object.values(BREAKABLE).flatMap(b => b.solids).some(p => name.startsWith(p)) && !name.startsWith('wreck ')) return;
             const c = near(hit.point, .5).sort((a, b) => Math.hypot(a.at[0] - hit.point[0], a.at[2] - hit.point[2]) - Math.hypot(b.at[0] - hit.point[0], b.at[2] - hit.point[2]))[0];
             if (!c) return;
             const v = bullet.velocity, speed = Math.hypot(...v), mass = bullet.data?.mass ?? .0115;
@@ -329,3 +338,4 @@ export async function campDestruction({ gl, renderer, range, props }) {
 }
 
 const mul = (a, c, o) => { for (let k = 0; k < 4; k++) for (let r = 0; r < 4; r++) o[k * 4 + r] = a[r] * c[k * 4] + a[4 + r] * c[k * 4 + 1] + a[8 + r] * c[k * 4 + 2] + a[12 + r] * c[k * 4 + 3]; return o; };
+

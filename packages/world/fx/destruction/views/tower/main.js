@@ -4,7 +4,7 @@ import { MeshBuilder, upload } from '@papit/game-mesh';
 import { Matrix4 } from '@papit/matrix';
 import { World, Hull } from '@papit/rigidbody';
 import { Debris } from '@polywar/debris';
-import { Structure, MATERIALS } from '@polywar/destruction';
+import { Structure, MATERIALS, split, modelParts } from '@polywar/destruction';
 
 const $ = s => document.querySelector(s);
 const demo = $('pw-viewport');
@@ -27,9 +27,11 @@ const PROPS = ['watchtower-01', 'watchtower-02', 'watchtower-03', 'watchtower-04
 const PLACES = [[-12, 0, 0], [-4, 0, 1], [4, 0, 2], [12, 0, 3], ...[-5, -3, -1, 1, 3].map(x => [x, 7, 4])];
 const kinds = await Promise.all(PROPS.map(async id => {
     const base = `/assets/models/props/camp/${id}`;
-    const [json, model] = await Promise.all([fetch(`${base}.pieces.json`).then(r => r.json()), Model.load(gl, `${base}.pieces.glb`)]);
-    const mesh = new Map();
-    for (const p of model.parts) { if (!mesh.has(p.name)) mesh.set(p.name, []); mesh.get(p.name).push(p); }
+    // cut into its loose parts at load (split: ~2 ms)
+    const model = await Model.load(gl, `${base}.glb`);
+    const pieces = split(modelParts(model.parts), { grey: id.startsWith('fence') ? 'metal' : 'concrete' });
+    const mesh = new Map(), maps = model.parts.map(p => p.maps);
+    const json = { pieces: pieces.map((p, i) => { mesh.set(`piece${i}`, [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part] }]); const { mesh: _, ...rest } = p; return { node: `piece${i}`, ...rest }; }) };
     return { json, mesh };
 }));
 console.log('part names', [...kinds[0].mesh.keys()].slice(0, 4));
