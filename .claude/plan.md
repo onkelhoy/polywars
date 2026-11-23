@@ -19,11 +19,12 @@ Packages: `@polywar/destruction` (world/fx), `@polywar/fracture` (utils), `@poly
    - [x] Blasts scale by power^⅓ (`blastDamage` / `blastReach`): tank shell ~3.5x a grenade's reach.
    - [x] Buildings: `StructureOptions.holds` (a `Wall` under a roof piece holds it, `Wall.holds`), `Structure.recheck()` after wall damage. View `destruction/views/building` (plank barn, concrete blockhouse). Rough: a 2.5 kg shell takes a whole plank wall; roofs are one slab per side.
    - [x] Camp (`views/camp/destruction.js`): watch towers + barbed fences break. A copy stays instanced until hurt (a round on its solids: `Hit.solid`, or a blast near), then wakes: its range solids out (`TrainingCamp.removeSolids` / `addSolid`), its pieces' boxes in (re-made on change), drawn piece by piece, hidden from the scatter (re-placed). Rounds: energy x .12 (a .30-06 ~440), to the first piece on the path (mesh panels let them through). Every `explosion.explode` blasts them too. Own physics world for the bits (cap 300). Debris cap fix (fading ones don't count).
-   - [ ] Camp: trees (model decor: need them as props / data) and buildings (model meshes: walls -> `Wall`).
+   - [x] Camp: trees, buildings (walls -> `Wall`, real holes by charge, simple collapse), tents (solid; poles wood, ropes snap, canvas -> coarse cloth only when down, settles), wrecks fly apart (wheels, turret, barrel), rope / cloth snap whole, metal bends. All debris sleeps (~20 s).
+   - [x] Offline bake: `npm run destructible -- <glb ...> [--only=<node regex>] [--grey=..]` (`@polywar/destructible-bake`) -> `<name>.destructible.json/.bin` (material + role from names); camp loads baked, live split only as fallback. Re-run after editing an asset. Rough: camp ready ~5 s headless; perf pass still open.
    - [ ] Ladder climb (mover mode, hands / feet on rungs), broken rungs end the climb.
-5. [ ] Barn / building collapse, concrete voronoi chunks.
-6. [ ] Craters.
-7. [ ] Vehicle damage: jeep (dents, frame squeeze, parts off), tank (turret off), aircraft (wing off, engine smoke).
+5. [x] Barn / building collapse, concrete voronoi chunks.
+6. [x] Craters.
+7. [ ] Vehicle damage (parts off done; dents / frame squeeze open): jeep (dents, frame squeeze, parts off), tank (turret off), aircraft (wing off, engine smoke).
 Papit gap (owner): `@papit/rigidbody` has no joints / constraints (hinged doors, half broken planks).
 
 ## Animals round 1 (on main): needs check (owner)

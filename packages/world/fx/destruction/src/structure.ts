@@ -145,6 +145,14 @@ export class Structure {
             this.version++;
             return;
         }
+        // rope snaps, canvas tears off: it goes whole (its own mesh), no shards
+        if (piece.material === "rope" || piece.material === "cloth")
+        {
+            this.remove(piece);
+            this.loose([piece], push, true);
+            this.settle(push);
+            return;
+        }
         const neighbours = [...piece.links];
         this.remove(piece);
         const { size, rotation: q, material } = piece;
