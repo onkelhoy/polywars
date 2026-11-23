@@ -11,7 +11,7 @@ import { Model } from '@polywar/renderer';
 
 export const PIT = [25, 38];
 
-export async function grenades({ layer, gl, renderer, range, player, playing, busy, armour = () => 1 }) {
+export async function grenades({ layer, gl, renderer, range, player, playing, busy, armour = () => 1, dev = false }) {
     const smoke = new Smoke(layer, { puffs: 6000 });
     const explosion = new Explosion(layer, { smoke, ground: range.ground });
     const daze = new Daze(layer), knock = new Knockdown({ eye: 1.7 });
@@ -35,6 +35,8 @@ export async function grenades({ layer, gl, renderer, range, player, playing, bu
     const you = {
         get position() { return target.position; }, mass: 80, size: .45, lift: .25, cap: 6,
         push(v, spin, hit) {
+            // dev: blasts don't touch you (no push, daze, deaf, knock down)
+            if (dev) return;
             // in a tank: the hull takes the push, the crew only a dulled shock (dizzy, blurred; no knock down unless huge)
             const through = armour();
             if (through < 1)

@@ -10,7 +10,7 @@ import { Turret } from '@polywar/vehicle';
 /** a WW2 75 mm gun: shell kg, m/s, drag per metre, reload s; blast kg TNT at the muzzle / the hit */
 export const GUN = { shell: 6.8, speed: 790, drag: .00012, reload: 6, muzzle: 1.2, impact: 2.5, recoil: 3 };
 
-export function tankGun({ gl, renderer, nades, shots, dust }) {
+export function tankGun({ gl, renderer, nades, shots, dust, dev = false }) {
     const turrets = new Map();
     const bullets = new Bullets(shots);
     const tracer = upload(gl, new MeshBuilder().box('#ffd27a', { at: [0, 0, 0], scale: [.12, .12, .12] }).build());
@@ -19,6 +19,8 @@ export function tankGun({ gl, renderer, nades, shots, dust }) {
     bullets.onhit = (b, hit) => {
         // AP: no charge, but the hit packs ~2 MJ: chunks + dust burst out like a blast
         nades.explosion.explode(hit.point, { power: GUN.impact, tag: 'tank', normal: hit.normal, incoming: b.velocity });
+        // dev (no explosion fx): just a small puff where it hit
+        if (dev) nades.smoke.burst({ layers: [{ count: 10, shape: 'sphere', radius: .3, direction: hit.normal, spread: .6, speed: [1, 3], life: [1, 2], size: [.4, 1], grow: 1.5, drag: 2, lift: .3, colour: [.45, .43, .4], bright: .85, dim: .5 }] }, [...hit.point]);
         const car = hit.vehicle;
         if (car)
         {
@@ -50,13 +52,16 @@ export function tankGun({ gl, renderer, nades, shots, dust }) {
         fire(c) {
             const t = turretOf(c);
             if (!t || loading > 0) return false;
-            loading = GUN.reload;
+            // dev: fire as fast as you click
+            loading = dev ? .15 : GUN.reload;
             const from = t.muzzle(), dir = t.direction();
             bullets.fire({ from: [from[0], from[1], from[2]], direction: [dir[0], dir[1], dir[2]], speed: GUN.speed, drag: GUN.drag, life: 8 });
             t.fire();
             // recoil: the shell's momentum plus the gases (x GUN.recoil), through the trunnion: the hull rocks back
             const k = GUN.shell * GUN.speed * GUN.recoil, g = c.spec.gun.position;
             c.car.kick(g, [-dir[0] * k, -dir[1] * k, -dir[2] * k], .05);
+            // dev: no muzzle blast, smoke, shock or dust
+            if (dev) return true;
             // muzzle blast just in front of the barrel (flash, smoke, shock wave, sound)
             const at = [from[0] + dir[0] * .6, from[1] + dir[1] * .6, from[2] + dir[2] * .6];
             nades.explosion.explode(at, { power: GUN.muzzle, mark: false, tag: 'tank', normal: dir });

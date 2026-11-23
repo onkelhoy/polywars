@@ -792,7 +792,7 @@ $('#play').onclick = () => {
 // ---- grenades (H hold / let go, F at a crate): grenades.js ----
 // smoke + explosions in the world's depth (before the hands, which clear it)
 function drawAir(camera) { window.nades?.drawAir(camera); renderer.reset(); }
-const nades = await grenades({ layer, gl, renderer, range, player, playing: () => document.body.classList.contains('playing') && !driving, busy: () => binoculars || menuOpen || !!tuner?.open,
+const nades = await grenades({ dev: FAST, layer, gl, renderer, range, player, playing: () => document.body.classList.contains('playing') && !driving, busy: () => binoculars || menuOpen || !!tuner?.open,
     // in the tank the hull takes a blast: the crew gets 15% of the shock
     armour: () => driving?.spec.kind === 'tank' ? .15 : 1 });
 window.nades = nades;
@@ -814,7 +814,7 @@ window.harm = harm;
 { const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); const p = b.position; if (!roofed(p[0], p[2]) && craters.blast([p[0], p[1], p[2]], b.power, range.groundBase(p[0], p[2], p[1] + .5))) retile(craters.dirty()); }; }
 if (wreck) { const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); wreck.blast([...b.position], b.power); }; }
 // ---- tank gun (left click while in the tank): tank.js ----
-gun = tankGun({ gl, renderer, nades, shots, dust: (at, v) => { at[1] = range.ground(at[0], at[2]) + .3; puffOut(at, v, { life: 3.5, size: 2.2, grow: 1.2, drag: 1.4, colour: DUST_GROUND.dirt.colour, opacity: .6 }); } });
+gun = tankGun({ gl, renderer, nades, shots, dev: FAST, dust: (at, v) => { at[1] = range.ground(at[0], at[2]) + .3; puffOut(at, v, { life: 3.5, size: 2.2, grow: 1.2, drag: 1.4, colour: DUST_GROUND.dirt.colour, opacity: .6 }); } });
 window.gun = gun;
 // ---- fighters (hold click fires): plane.js ----
 planes = planeSetup({ cars, player, shots, nades, range });
