@@ -2,7 +2,7 @@ export type Vec3 = [number, number, number];
 /** quaternion x, y, z, w */
 export type Quat = [number, number, number, number];
 
-export type Material = "wood" | "concrete" | "metal";
+export type Material = "wood" | "concrete" | "metal" | "cloth" | "rope" | "glass";
 
 export type MaterialSpec = {
     /** kg / m³ */

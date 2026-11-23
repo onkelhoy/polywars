@@ -6,7 +6,7 @@
 import { Model } from '@polywar/renderer';
 import { Cloth } from '@polywar/cloth';
 import { MeshBuilder, upload } from '@papit/game-mesh';
-import { Structure, MATERIALS, castBox, split, modelParts, Trunk, Wall } from '@polywar/destruction';
+import { Structure, MATERIALS, castBox, split, modelParts, Trunk, Wall, loadDestructible } from '@polywar/destruction';
 
 // prop -> the range solids (by name prefix) that stand for it now, and what its grey parts are
 const BREAKABLE = {
@@ -16,33 +16,65 @@ const BREAKABLE = {
     'assets/models/props/camp/watchtower-04': { solids: ['Watch tower'], grey: 'concrete' },
     'assets/models/props/camp/fence-metal-barbed-closed': { solids: ['Fence barbed'], grey: 'metal' },
     'assets/models/props/camp/fence-metal-barbed-close-l': { solids: ['Fence barbed'], grey: 'metal' },
+    // tents: wood poles + rope + canvas; the canvas turns to cloth only when the tent comes down
+    'tent-canvas': { solids: [], tent: true },
+    'assets/models/props/camp/bigtent': { solids: [], tent: true },
 };
 const COLOURS = { wood: '#8a6a44', fresh: '#c9a26b', concrete: '#9a9890', metal: '#5f6a72' };
 /** a round's damage per joule (a .30-06 ~3.5 kJ -> ~400: a fence rail in 3, a tower post in ~40) */
 const PER_JOULE = .12;
 
 export async function campDestruction({ gl, renderer, range, props, model, hide }) {
+    const rotq = (q, v) => { const [x, y, z, w] = q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)]; };
+    const turn = (yaw, v) => { const c = Math.cos(yaw), s = Math.sin(yaw); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
     const box = Object.fromEntries(Object.entries(COLOURS).map(([k, c]) => [k, upload(gl, new MeshBuilder().box(c).build())]));
-    // each kind split into its loose parts at load (@polywar/destruction split: ~2 ms a model, no Blender step)
-    const kinds = new Map(await Promise.all(Object.keys(BREAKABLE).filter(k => range.data.props?.[k]).map(async name => {
-        const model = await Model.load(gl, range.propUrl(name));
-        const parts = modelParts(model.parts);
-        const maps = model.parts.map(pt => pt.maps);
-        const pieces = split(parts, { grey: BREAKABLE[name].grey });
+    // each kind's pieces: baked offline (npm run destructible: <asset>.destructible.json + .bin), else split here
+    const kindOf = (pieces, maps = []) => {
         const mesh = new Map();
         const json = { pieces: pieces.map((p, i) => {
             const node = `piece${i}`;
-            mesh.set(node, [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part] }]);
+            mesh.set(node, [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part], cpu: p.material === 'cloth' ? p.mesh : undefined }]);
             const { mesh: _, ...rest } = p;
             return { node, ...rest };
         }) };
         // the pieces' reach round the prop's origin (finding which copy a hit / blast belongs to)
         const r = Math.max(...json.pieces.map(p => Math.hypot(p.at[0], p.at[2]) + Math.max(...p.size) / 2));
-        return [name, { json, mesh, r }];
+        return { json, mesh, r };
+    };
+    const kinds = new Map(await Promise.all(Object.keys(BREAKABLE).filter(k => range.data.props?.[k]).map(async name => {
+        const url = range.propUrl(name), baked = await loadDestructible(url.replace(/\.glb$/, ''));
+        if (baked) return [name, kindOf([...baked.values()].flat())];
+        const m = await Model.load(gl, url);
+        return [name, kindOf(split(modelParts(m.parts), { grey: BREAKABLE[name].grey }), m.parts.map(pt => pt.maps))];
     })));
+    // the camp model's own breakables (buildings, tents), baked per node
+    const modelBaked = await loadDestructible(range.model.replace(/\.glb$/, ''));
     // every copy of a breakable prop: where, and its Structure once hurt
     const copies = [];
-    for (const [name, kind] of kinds) range.data.props[name].forEach(([x, y, z, yaw, scale], i) => copies.push({ name, kind, i, at: [x, y, z], yaw, scale, st: null }));
+    for (const [name, kind] of kinds) range.data.props[name].forEach(([x, y, z, yaw, scale], i) => copies.push({ name, kind, spec: BREAKABLE[name], i, at: [x, y, z], yaw, scale, st: null }));
+    // the model's tents: each node a copy of its own kind (pieces about the node's middle)
+    for (const [node, pieces] of modelBaked ?? []) {
+        if (!/^Tent /.test(node)) continue;
+        const c = [0, 2].map(k => pieces.reduce((a, p) => a + p.at[k], 0) / pieces.length);
+        const moved = pieces.map(p => ({ ...p, at: [p.at[0] - c[0], p.at[1], p.at[2] - c[1]] }));
+        copies.push({ name: node, node, kind: kindOf(moved), spec: { solids: [], tent: true }, i: 0, at: [c[0], 0, c[1]], yaw: 0, scale: 1, st: null });
+    }
+    // tents stand solid before they're hurt: a box per canvas / pole piece
+    for (const c of copies) {
+        if (!c.spec.tent) continue;
+        c.pre = [];
+        for (const p of c.kind.json.pieces) {
+            if (p.material === 'rope' || Math.max(...p.size) < .3) continue;
+            const corners = [];
+            for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) {
+                const v = turn(c.yaw, rotq(p.rotation, [x * p.size[0], y * p.size[1], z * p.size[2]]).map((u, k) => (u + p.at[k]) * c.scale));
+                corners.push([v[0] + c.at[0], v[1] + c.at[1], v[2] + c.at[2]]);
+            }
+            const sd = { name: `Tent ${copies.indexOf(c)}`, min: [0, 1, 2].map(i => Math.min(...corners.map(v => v[i]))), max: [0, 1, 2].map(i => Math.max(...corners.map(v => v[i]))), surface: p.material === 'cloth' ? 'cloth' : 'wood' };
+            c.pre.push(sd);
+            range.addSolid(sd);
+        }
+    }
     const whole = new Set();
     // ---- the rubble mesh: every resting box / shard in world space, one draw ----
     const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -81,7 +113,6 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     };
     let hidden = new Set(), replace = false;
 
-    const turn = (yaw, v) => { const c = Math.cos(yaw), s = Math.sin(yaw); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
     const mulq = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 
     // splinters / chips: no physics bodies (hundreds of them cost a frame), just thrown bits that land on the ground
@@ -185,7 +216,13 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     function wake(c) {
         if (c.st) return c.st;
         const q = [0, Math.sin(c.yaw / 2), 0, Math.cos(c.yaw / 2)], k = c.scale;
-        const specs = c.kind.json.pieces.map(p => {
+        // canvas: not structure, a sheet drawn as it is until the tent comes down (then cloth)
+        c.sheets = c.kind.json.pieces.filter(p => p.material === 'cloth').map(p => {
+            const at = turn(c.yaw, p.at.map(v => v * k));
+            return { at: [at[0] + c.at[0], at[1] + c.at[1], at[2] + c.at[2]], rotation: mulq(q, p.rotation), mesh: c.kind.mesh.get(p.node), k, cloth: null, drawn: null, version: -1 };
+        });
+        c.canvasHits = 0;
+        const specs = c.kind.json.pieces.filter(p => p.material !== 'cloth').map(p => {
             const at = turn(c.yaw, p.at.map(v => v * k));
             const size = p.size.map(v => v * k), vol = size[0] * size[1] * size[2];
             return {
@@ -198,8 +235,11 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         });
         c.st = new Structure(specs, { ground: range.ground, onloose });
         for (const p of c.st.pieces) whole.add(p);
-        const r = c.kind.r * k + .3, prefixes = BREAKABLE[c.name].solids;
-        range.removeSolids(s => prefixes.some(p => s.name.startsWith(p)) && s.max[0] > c.at[0] - r && s.min[0] < c.at[0] + r && s.max[2] > c.at[2] - r && s.min[2] < c.at[2] + r);
+        // a tent's frame: how many wood pieces hold it (it comes down once a third of them are gone)
+        c.frame = [...c.st.pieces].filter(p => p.material === 'wood').length;
+        const r = c.kind.r * k + .3, prefixes = c.spec.solids, pre = new Set(c.pre ?? []);
+        range.removeSolids(s => (pre.has(s) && s.surface !== 'cloth') || (prefixes.some(p => s.name.startsWith(p)) && s.max[0] > c.at[0] - r && s.min[0] < c.at[0] + r && s.max[2] > c.at[2] - r && s.min[2] < c.at[2] + r));
+        if (c.node) hide?.(c.node);
         c.solids = [];
         c.version = -1;
         hidden.add(c);
@@ -351,7 +391,8 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     const hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
     function wakeB(b) {
         if (b.st) return b;
-        const pieces = split(modelParts(b.parts), { grey: 'concrete' });
+        // baked (model.destructible) when there, else split now
+        const pieces = modelBaked?.get(b.base) ?? split(modelParts(b.parts), { grey: 'concrete' });
         const maps = b.parts.map(p => p.maps);
         const walls = [], rest = [];
         for (const p of pieces) {
@@ -450,52 +491,41 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     }
     const buildingsNear = (at, r) => buildings.filter(b => at[0] > b.lo[0] - r && at[0] < b.hi[0] + r && at[2] > b.lo[2] - r && at[2] < b.hi[2] + r && at[1] < b.hi[1] + r);
 
-    // ---- tents (@polywar/cloth): the canvas nodes of the model and the tent-canvas props; drawn as they are until
-    // touched, then as cloth (pushed by people / cars, torn by rounds, blown flat) ----
-    const tents = [];
-    {
-        const colourOf = C => { if (!C) return '#7a7a5a'; const c = [0, 0, 0]; for (let i = 0; i < C.length; i += 4) for (let k = 0; k < 3; k++) c[k] += C[i + k] * 4 / C.length; return hex(c); };
-        const tris = g => {
-            const idx = g.indices ?? Uint32Array.from({ length: g.positions.length / 3 }, (_, i) => i), out = new Float32Array(idx.length * 3);
-            idx.forEach((v, i) => out.set(g.positions.subarray(v * 3, v * 3 + 3), i * 3));
-            return out;
-        };
-        for (const pt of model?.parts ?? []) {
-            if (!/^Tent .*canvas/i.test(pt.name)) continue;
-            const [g] = modelParts([pt]);
-            tents.push({ name: pt.name, cloth: new Cloth({ triangles: tris(g), ground: range.ground }), colour: colourOf(pt.data.colors), shown: false, mesh: null, version: -1 });
-        }
-        if (range.data.props?.['tent-canvas']) {
-            const m = await Model.load(gl, range.propUrl('tent-canvas'));
-            const geo = modelParts(m.parts);
-            range.data.props['tent-canvas'].forEach(([x, y, z, yaw, k], i) => {
-                const all = geo.map(tris), n = all.reduce((a, t) => a + t.length, 0), out = new Float32Array(n);
-                let o = 0;
-                for (const t of all) for (let v = 0; v < t.length; v += 3) { const w = turn(yaw, [t[v] * k, t[v + 1] * k, t[v + 2] * k]); out.set([w[0] + x, w[1] + y, w[2] + z], o); o += 3; }
-                tents.push({ key: `tent-canvas#${i}`, cloth: new Cloth({ triangles: out, ground: range.ground }), colour: colourOf(m.parts[0]?.data.colors), shown: false, mesh: null, version: -1 });
-            });
-            protos.set('tent-canvas', null);
+    // ---- tents coming down: the canvas becomes a coarse cloth (only its pegged foot holds), falls and settles ----
+    const fallen = [];
+    function collapse(c) {
+        if (!c.sheets || c.down) return;
+        c.down = true;
+        const pre = new Set(c.pre ?? []);
+        range.removeSolids(s => pre.has(s));
+        for (const sh of c.sheets) {
+            const cpu = sh.mesh?.[0]?.cpu;
+            if (!cpu) continue;
+            const P = cpu.positions, tri = new Float32Array(P.length);
+            for (let v = 0; v < P.length; v += 3) {
+                const w = rotq(sh.rotation, [P[v] * sh.k, P[v + 1] * sh.k, P[v + 2] * sh.k]);
+                tri[v] = w[0] + sh.at[0]; tri[v + 1] = w[1] + sh.at[1]; tri[v + 2] = w[2] + sh.at[2];
+            }
+            const C = cpu.colors, col = [0, 0, 0];
+            if (C) for (let i = 0; i < C.length; i += 4) for (let k = 0; k < 3; k++) col[k] += C[i + k] * 4 / C.length;
+            sh.colour = C ? col : [.29, .3, .17];
+            sh.cloth = new Cloth({ triangles: tri, ground: range.ground, detail: 1, weld: .03, shape: 0, sleep: .8, pinned: (v, lo) => v[1] < lo + .12 });
+            sh.cloth.collapse();
+            fallen.push(sh);
         }
     }
-    /** a tent touched: from now on drawn as its cloth (the model's canvas hidden) */
-    function show(t) {
-        if (t.shown) return;
-        t.shown = true;
-        if (t.name) hide?.(t.name);
-        if (t.key) { gone.add(t.key); replace = true; }
-    }
+    const isTent = c => c.spec?.tent;
 
     const treesNear = (at, r) => trees.filter(t => t.trunk.standing && Math.hypot(t.at[0] - at[0], t.at[2] - at[2]) < r);
 
     return {
-        trees, buildings, wakeB, tents,
+        trees, buildings, wakeB, copies, collapse,
         get debris() { return { pieces: [...falls, ...chips] }; },
         /** debug: every breakable copy (`st` once woken), `wake(copy)` */
         copies, wake,
         /** a round landed: on a breakable prop's solid (or a woken copy's box) -> the piece there takes it */
         hit(bullet, hit) {
             const name = hit.solid ?? '';
-            if (name.startsWith('tent ')) { const t = tents[+name.slice(5)]; show(t); t.cloth.tear(hit.point); return; }
             const bld = buildingOf(name, hit.point);
             if (bld) {
                 const v = bullet.velocity, speed = Math.hypot(...v), mass = bullet.data?.mass ?? .0115, d = v.map(x => x / Math.max(speed, 1));
@@ -507,11 +537,13 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
                 t?.trunk.hit([...hit.point], .5 * mass * speed * speed * PER_JOULE, v.map(x => x / Math.max(speed, 1) * mass * speed));
                 return;
             }
-            if (!Object.values(BREAKABLE).flatMap(b => b.solids).some(p => name.startsWith(p)) && !name.startsWith('wreck ')) return;
+            if (!Object.values(BREAKABLE).flatMap(b => b.solids).concat(['Tent ']).some(p => name.startsWith(p)) && !name.startsWith('wreck ')) return;
             const c = near(hit.point, .5).sort((a, b) => Math.hypot(a.at[0] - hit.point[0], a.at[2] - hit.point[2]) - Math.hypot(b.at[0] - hit.point[0], b.at[2] - hit.point[2]))[0];
             if (!c) return;
             const v = bullet.velocity, speed = Math.hypot(...v), mass = bullet.data?.mass ?? .0115;
             const st = wake(c), piece = pieceAt(st, hit.point, v.map(x => x / Math.max(speed, 1)));
+            // a round through a tent's canvas: a few and it sags down (the canvas itself doesn't hold anything)
+            if (isTent(c) && (!piece || hit.surface === 'cloth') && ++c.canvasHits >= 6) collapse(c);
             if (!piece) return;
             const energy = .5 * mass * speed * speed;
             st.hit(piece, energy * PER_JOULE, hit.point, v.map(x => x / Math.max(speed, 1) * mass * speed * .5));
@@ -521,7 +553,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         ram(at, velocity, mass) {
             const speed = Math.hypot(...velocity);
             if (speed < 3) return;
-            for (const t of tents) if (t.cloth.near(at, 1.5)) { show(t); t.cloth.collapse(); t.cloth.push(at, 1.4); }
+            for (const c of near(at, 1.2)) if (isTent(c)) { wake(c); collapse(c); }
             const cs = near(at, 1.5), ts = treesNear(at, 1.5);
             if (!cs.length && !ts.length) return;
             const energy = .5 * mass * speed * speed, push = velocity.map(v => v / speed * mass * speed * .05);
@@ -541,25 +573,17 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         blast(at, power) {
             for (const c of near(at, Math.cbrt(Math.max(power, 1e-3)) * 6)) wake(c).blast(at, power);
             for (const t of treesNear(at, Math.cbrt(Math.max(power, 1e-3)) * 6)) t.trunk.blast(at, power);
-            for (const t of tents) if (t.cloth.near(at, Math.cbrt(Math.max(power, 1e-3)) * 6)) { show(t); t.cloth.blast(at, power); }
+            // a blast right at a tent brings it down (further off only if it broke the frame: update)
+            for (const c of near(at, Math.cbrt(Math.max(power, 1e-3)) * 1.2)) if (isTent(c)) { wake(c); collapse(c); }
+            for (const sh of fallen) sh.cloth.blast(at, power);
             for (const b of buildingsNear(at, Math.cbrt(Math.max(power, 1e-3)) * 4)) { wakeB(b); for (const w of b.walls) w.wall.blast(at, power); b.st.blast(at, power); b.st.recheck(); }
         },
-        /** a person at `feet`: the canvas gives round them */
-        touch(feet) {
-            for (const t of tents) {
-                if (!t.cloth.near(feet, .6)) continue;
-                const a = t.cloth.push([feet[0], feet[1] + .5, feet[2]], .45), b = t.cloth.push([feet[0], feet[1] + 1.2, feet[2]], .45);
-                if (a || b) show(t);
-            }
-        },
-        /** bullets against the canvas (for the shots' cast) */
-        cast(from, to) {
-            let best = null;
-            tents.forEach((t, i) => { const h = t.cloth.cast(from, to); if (h && (!best || h.t < best.t)) best = { t: h.t, point: h.point, normal: [0, 1, 0], surface: 'cloth', solid: `tent ${i}` }; });
-            return best;
-        },
+        touch() { },
+        cast() { return null; },
         update(dt) {
-            for (const t of tents) t.cloth.update(dt);
+            for (const sh of fallen) sh.cloth.update(dt);
+            // a tent whose frame lost a third of its wood comes down
+            for (const c of hidden) if (isTent(c) && !c.down && [...c.st.pieces].filter(p => p.material === 'wood').length < c.frame * .67) collapse(c);
             chipsUpdate(dt);
             fallsUpdate(dt);
             for (const c of hidden) resolid(c);
@@ -589,17 +613,16 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             // (the props are planks / posts: a box is what they are), a shard as itself
             const bakeable = p => !p.data?.keep;
             for (const s of stumps) renderer.draw(s.mesh, IDENTITY, { maps: s.maps });
-            for (const t of tents) {
-                if (!t.shown) continue;
-                if (t.version !== t.cloth.version) {
-                    const c = t.cloth.mesh(), n = c.positions.length / 3, rgb = t.colour.match(/\w\w/g).map(h => parseInt(h, 16) / 255);
-                    const colors = new Float32Array(n * 4);
-                    for (let i = 0; i < n; i++) colors.set([...rgb, 1], i * 4);
-                    t.mesh?.destroy();
-                    t.mesh = n ? upload(gl, { ...c, colors }) : null;
-                    t.version = t.cloth.version;
+            for (const c of hidden) if (c.sheets && !c.down) for (const sh of c.sheets) if (sh.mesh) draw(sh.mesh, Structure.matrix(sh.at, [sh.k, sh.k, sh.k], sh.rotation, m));
+            for (const sh of fallen) {
+                if (sh.version !== sh.cloth.version) {
+                    const c = sh.cloth.mesh(), n = c.positions.length / 3, colors = new Float32Array(n * 4);
+                    for (let i = 0; i < n; i++) colors.set([...sh.colour, 1], i * 4);
+                    sh.drawn?.destroy();
+                    sh.drawn = n ? upload(gl, { ...c, colors }) : null;
+                    sh.version = sh.cloth.version;
                 }
-                if (t.mesh) renderer.draw(t.mesh, IDENTITY);
+                if (sh.drawn) renderer.draw(sh.drawn, IDENTITY);
             }
             for (const b of buildings) {
                 if (!b.st) continue;

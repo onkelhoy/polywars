@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+import { readFileSync, writeFileSync } from "node:fs";
+import { bake } from "./bake";
+
+const HELP = `destructible-bake <file.glb ...> [--grey=metal|concrete|wood] [--only=<node name regex>]
+Writes <file>.destructible.json + .bin next to each glb: per node its breakable pieces (box, material, role, mesh).
+Material from the material name (wood / metal / concrete / canvas / rope / glass words), else the node name, else
+colour (brown wood, grey: --grey). Name parts in the model to steer it: "Tent canvas", "Pole", "Rope", "Wheel", ...`;
+
+const args = process.argv.slice(2), files = args.filter(a => !a.startsWith("--"));
+const grey = args.find(a => a.startsWith("--grey="))?.slice(7) as "metal" | "concrete" | "wood" | undefined;
+const only = args.find(a => a.startsWith("--only="))?.slice(7), re = only ? new RegExp(only) : undefined;
+if (!files.length || args.includes("--help")) { console.log(HELP); process.exit(files.length ? 0 : 1); }
+for (const file of files)
+{
+    const { json, bin } = bake(readFileSync(file), { grey, nodes: re && (n => re.test(n)) });
+    const base = file.replace(/\.glb$/, "");
+    writeFileSync(`${base}.destructible.json`, JSON.stringify(json));
+    writeFileSync(`${base}.destructible.bin`, bin);
+    const nodes = Object.values(json.nodes), pieces = nodes.flat();
+    const count = (k: "material" | "role") => Object.entries(pieces.reduce((o, p) => (o[p[k]] = (o[p[k]] ?? 0) + 1, o), {} as Record<string, number>)).map(([a, b]) => `${a} ${b}`).join(", ");
+    console.log(`${base}.destructible: ${nodes.length} nodes, ${pieces.length} pieces (${count("material")}) roles (${count("role")}), ${(bin.byteLength / 1024).toFixed(0)} KB`);
+}

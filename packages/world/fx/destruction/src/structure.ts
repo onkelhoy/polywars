@@ -7,6 +7,10 @@ export const MATERIALS: Record<Material, MaterialSpec> = {
     concrete: { density: 2300, strength: 1.5e6 },
     // thin tube / sheet as most props have it, not solid bar: a fence post bends to a few rounds
     metal: { density: 7800, strength: 1.5e6 },
+    // canvas / rope tear and snap to almost anything; glass shatters
+    cloth: { density: 300, strength: 2e4 },
+    rope: { density: 500, strength: 5e4 },
+    glass: { density: 2500, strength: 1.5e5 },
 };
 
 /** blast impulse on what comes off, N s: power * this / (d² + .5); speed = impulse / mass (heavy things slump, chips fly) */

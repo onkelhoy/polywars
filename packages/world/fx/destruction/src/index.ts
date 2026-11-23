@@ -6,3 +6,4 @@ export * from "./wall";
 export * from "./trunk";
 export * from "./fracture";
 export * from "./split";
+export * from "./destructible";

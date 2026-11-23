@@ -16,7 +16,8 @@
     "test:only": "node --test --test-only tests/**/*.test.js",
     "preversion": "papit-version",
     "postversion": "papit-version",
-    "component": "npm create @papit -- --component"
+    "component": "npm create @papit -- --component",
+    "bake": "node lib/bin.js"
   },
   "main": "./lib/bundle.js",
   "types": "./lib/bundle.d.ts",
@@ -51,7 +52,9 @@
   "engines": {
     "node": ">=18"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@polywar/destruction": "*"
+  },
   "devDependencies": {
     "@types/node": "22.10.2",
     "typescript": "5.9.3"
@@ -70,5 +73,8 @@
         "className": "DestructibleBake"
       }
     }
+  },
+  "bin": {
+    "destructible-bake": "lib/bin.js"
   }
 }

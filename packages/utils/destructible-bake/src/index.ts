@@ -1,3 +1,2 @@
-// exports
-export * from "./component";
-export * from "./types";
+export * from "./bake";
+export * from "./glb";
