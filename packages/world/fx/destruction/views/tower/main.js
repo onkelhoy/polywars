@@ -73,7 +73,7 @@ function shoot(e) {
         if (at) for (const st of structures) st.blast(at, +$('#power').value);
         return;
     }
-    if (best) best.st.hit(best.hit.piece, +$('#damage').value, best.hit.point, r.direction.map(v => v * 4));
+    if (best) best.st.hit(best.hit.piece, +$('#damage').value, best.hit.point, r.direction.map(v => v * 1.5));
 }
 demo.addEventListener('pointerdown', e => { if (e.button === 0 && !e.target.closest?.('aside')) shoot(e); });
 $('#reset').onclick = build;

@@ -9,8 +9,10 @@ export const MATERIALS: Record<Material, MaterialSpec> = {
 
 /** blast damage: power (kg TNT) * this / (d² + .2) */
 const BLAST = 1.2e5;
-/** blast push on loose bits, m/s: power * this / (d² + .5), capped */
-const PUSH = 120;
+/** blast impulse on what comes off, N s: power * this / (d² + .5); speed = impulse / mass (heavy things slump, chips fly) */
+const PUSH = 60;
+/** fastest anything leaves, m/s */
+const FASTEST = 9;
 
 let ids = 0;
 
@@ -59,7 +61,7 @@ export class Structure {
         return best;
     }
 
-    /** damage one piece at a point; `push` (m/s) goes to what comes off */
+    /** damage one piece at a point; `push` (impulse, N s: a rifle round ~1-2) goes to what comes off, by its mass */
     hit(piece: Piece, damage: number, at: Vec3, push: Vec3 = [0, 0, 0]) {
         if (!this.pieces.has(piece)) return;
         piece.hp -= damage;
@@ -79,13 +81,13 @@ export class Structure {
             if (d2 > reach * reach) continue;
             piece.hp -= power * BLAST / (d2 + .2);
             if (piece.hp > 0) continue;
-            const l = Math.sqrt(d2) || 1, speed = Math.min(25, power * PUSH / (d2 + .5));
-            broke.push({ piece, point, push: [d[0] / l * speed, d[1] / l * speed + speed * .3, d[2] / l * speed] });
+            const l = Math.sqrt(d2) || 1, impulse = power * PUSH / (d2 + .5);
+            broke.push({ piece, point, push: [d[0] / l * impulse, d[1] / l * impulse + impulse * .2, d[2] / l * impulse] });
         }
         for (const b of broke) if (this.pieces.has(b.piece)) this.break(b.piece, b.point, b.push);
         let hurt = broke.length > 0;
         for (const p of this.pieces) if (p.design && p.hp < p.maxHp) hurt = true;
-        if (hurt) this.settle((broke[0]?.push ?? [0, 0, 0]).map(v => v * .3) as Vec3, at, power);
+        if (hurt) this.settle([0, 0, 0], at, power);
     }
 
     /** column-major 4x4: unit box -> the piece, world */
@@ -207,7 +209,7 @@ export class Structure {
             let v = push;
             if (from && power)
             {
-                const d = sub(group[0].at, from), d2 = dot(d, d), l = Math.sqrt(d2) || 1, s = Math.min(12, power * PUSH * .5 / (d2 + 1));
+                const d = sub(group[0].at, from), d2 = dot(d, d), l = Math.sqrt(d2) || 1, s = power * PUSH * .5 / (d2 + 1);
                 v = [d[0] / l * s, d[1] / l * s + s * .2, d[2] / l * s];
             }
             if (last)
@@ -231,10 +233,13 @@ export class Structure {
         const parts = group.map(piece => ({ piece, at: sub(piece.at, at), rotation: piece.rotation }));
         const pts = group.flatMap(p => corners(p.at, p.size, p.rotation).map(c => sub(c, at)));
         const r = () => (Math.random() * 2 - 1);
-        const jitter = splinter ? 1.5 : .2, spin = splinter ? 12 : 1;
+        // impulse -> speed by mass, capped; light chips get a little scatter and spin, heavy ones hardly any
+        const v = scale(push, 1 / Math.max(mass, .3)), sp = Math.hypot(...v);
+        if (sp > FASTEST) for (let k = 0; k < 3; k++) v[k] *= FASTEST / sp;
+        const light = Math.min(1, 2 / Math.max(mass, .5)), jitter = (splinter ? .6 : .1) * light, spin = (splinter ? 6 : .5) * light;
         const chunk: Chunk = {
             parts, at, corners: pts, mass, kind: splinter ? "splinter" : "fall",
-            velocity: [push[0] + r() * jitter, push[1] + r() * jitter, push[2] + r() * jitter],
+            velocity: [v[0] + r() * jitter, v[1] + r() * jitter, v[2] + r() * jitter],
             angularVelocity: [r() * spin, r() * spin, r() * spin],
         };
         this.options.onloose?.(chunk);
