@@ -9,6 +9,11 @@ export type PrecipitationOptions = {
     ground?: (x: number, z: number) => number;
     /** most splashes alive (default 3000) */
     splashes?: number;
+    /** top surface (roof, vehicle, tree, ground) straight below (x, y, z), null = nothing: rain stops there and
+     *  splashes land on it. Cast a few hundred times a frame round the eye. Default none (terrain only) */
+    cover?: ((x: number, y: number, z: number) => number | null) | null;
+    /** casts a frame for `cover` (default 300) */
+    casts?: number;
 };
 
 /** live: what falls and how hard */
@@ -19,11 +24,16 @@ export type PrecipitationState = {
     snow: boolean;
     /** wind m/s along x / z */
     wind: [number, number];
+    /** 0..1 how warm (rain colour: warm blue, cold white-blue), default .6 */
+    temperature?: number;
 };
 
 /** the look (linear colours, live) */
 export type PrecipitationLook = {
+    /** rain colour when warm */
     rain: [number, number, number];
+    /** rain colour near freezing */
+    rainCold: [number, number, number];
     snow: [number, number, number];
     /** rain fall m/s */
     rainSpeed: number;

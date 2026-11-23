@@ -792,7 +792,8 @@ demo.tick = dt => {
 };
 // ---- weather (camp/weather.js): sky, day / night, rain / snow, lightning, sound ----
 const weather = campWeather({ layer, renderer, mixer: player.feel.mixer, ground: (x, z) => range.ground(x, z),
-    blast: at => nades.explosion.explode(at, { power: 8, tag: 'lightning' }) });
+    blast: at => nades.explosion.explode(at, { power: 8, tag: 'lightning' }),
+    cover: (x, y, z) => { const hit = shots([x, y, z], [x, y - 80, z]); return hit ? hit.point[1] : null; } });
 window.weather = weather;
 // menu: weather, time of day, time runs (kept in localStorage; URL ?weather / ?hour win)
 {
@@ -828,10 +829,11 @@ demo.draw = camera => {
     if (driving) { stowGun(); player.drawDown(); }
     glow.draw(camera, renderer.lights);
     renderer.reset();
+    // rain before the first person hands (they clear the depth: drawn after, it showed through everything)
+    weather.drawAfter(camera);
     if (!document.body.classList.contains('playing')) { demo.endOcclusion(); drawTufts(camera); drawGlass(); player.impacts.draw(camera); renderer.reset(); drawAir(camera); }
     else if (driving) { drawDriver(camera); demo.endOcclusion(); drawTufts(camera); drawGlass(); drawAir(camera); }
     else player.draw(camera);
-    weather.drawAfter(camera);
     // face against something / lying: dark from the centre (first person only)
     const cam = layer.camera;
     if (cam && document.body.classList.contains('playing') && !third && (!driving || seatCam))

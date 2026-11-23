@@ -11,12 +11,13 @@ import { WeatherAudio } from '@polywar/weather-audio';
  * URL `?hour=22`, `?weather=rain|storm|clear|snow`. Menu: `weather.mode(name)`, `weather.set({ hour, day })`.
  * Console: `weather.set({ hour, wetness, storm, speed, day })`.
  */
-export function campWeather({ layer, renderer, mixer, ground, blast }) {
+/** `cover(x, y, z)`: top surface below (roofs, vehicles, trees), rain stops there */
+export function campWeather({ layer, renderer, mixer, ground, blast, cover }) {
     const q = new URLSearchParams(location.search);
     const mode = q.get('weather');
     const climate = { temperature: mode === 'snow' ? .15 : .55, moisture: .5 };
     const weather = new Weather({ climate: () => climate, speed: 5 });
-    const sky = new Sky(layer), rain = new Precipitation(layer, { ground }), bolts = new Lightning(layer, { ground });
+    const sky = new Sky(layer), rain = new Precipitation(layer, { ground, cover }), bolts = new Lightning(layer, { ground });
     const sound = new WeatherAudio({ mixer });
     const clear = { ...renderer.light };
     const s = { hour: q.has('night') ? 23 : +(q.get('hour') ?? 14), day: 0, wetness: 0, storm: null, mode: 'auto' };
@@ -56,10 +57,10 @@ export function campWeather({ layer, renderer, mixer, ground, blast }) {
             Object.assign(sky.state, { cover: Math.max(w.cover, storm * .9), grey: Math.max(w.grey, storm * .8), drift: weather.drift, base: w.base, flash: bolts.flash, flashAt: bolts.flashAt });
             sky.light(clear, renderer.light);
             const k = Math.max(w.precipitation, storm * .7);
-            Object.assign(rain.state, { intensity: k, snow: w.snow, wind: [weather.o.wind[0] * .4, weather.o.wind[1] * .4] });
+            Object.assign(rain.state, { intensity: k, snow: w.snow, wind: [weather.o.wind[0] * .4, weather.o.wind[1] * .4], temperature: climate.temperature });
             rain.update(dt);
             // sound only for rain you can see (the beds rise with √rain: a trace was loud)
-            const heard = Math.max(0, (k - .12) / .88);
+            const heard = Math.max(0, (k - .12) / .88) * .5;
             Object.assign(sound.state, { rain: w.snow ? 0 : heard, snow: w.snow ? heard : 0, wind: Math.min(1, Math.max(0, w.cover - .3) * .5 + storm * .5), surfaces: { ground: 1, leaves: .3 }, under, inside });
             sound.update(dt);
             return w;
