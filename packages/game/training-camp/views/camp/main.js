@@ -138,7 +138,7 @@ const player = new Player(layer, renderer, {
     ground: range.ground, colliders: range.colliders, cast: shots, surface: range.surface,
     scene: view => { drawWorld(view); drawStands(); drawGrass(view); drawTufts(view); },
     character: CHARACTERS[characterId]?.url ?? CHARACTERS['ww2-soldier-us'].url,
-    worldDrawn: () => { demo.endOcclusion(); drawTufts(layer.camera); drawGlass(); drawAir(layer.camera); },
+    worldDrawn: () => { demo.endOcclusion(); drawTufts(layer.camera); weather.drawAfter(layer.camera); drawGlass(); drawAir(layer.camera); },
     // ?guns=kar98k,svt-40@scope-3 for another loadout; the first ones go on the cases
     guns: new URLSearchParams(location.search).get('guns')?.split(',') ?? Object.keys(GUNS),
 }, {
@@ -829,10 +829,10 @@ demo.draw = camera => {
     if (driving) { stowGun(); player.drawDown(); }
     glow.draw(camera, renderer.lights);
     renderer.reset();
-    // rain before the first person hands (they clear the depth: drawn after, it showed through everything)
-    weather.drawAfter(camera);
-    if (!document.body.classList.contains('playing')) { demo.endOcclusion(); drawTufts(camera); drawGlass(); player.impacts.draw(camera); renderer.reset(); drawAir(camera); }
-    else if (driving) { drawDriver(camera); demo.endOcclusion(); drawTufts(camera); drawGlass(); drawAir(camera); }
+    if (!document.body.classList.contains('playing')) { demo.endOcclusion(); drawTufts(camera); weather.drawAfter(camera); drawGlass(); player.impacts.draw(camera); renderer.reset(); drawAir(camera); }
+    else if (driving) { drawDriver(camera); demo.endOcclusion(); drawTufts(camera); weather.drawAfter(camera); drawGlass(); drawAir(camera); }
+    // rain (+ lightning) after the grass tufts, before the glass and the first person hands (which clear the depth):
+    // drawn in each branch above / in `worldDrawn`
     else player.draw(camera);
     // face against something / lying: dark from the centre (first person only)
     const cam = layer.camera;
