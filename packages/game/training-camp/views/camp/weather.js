@@ -48,7 +48,9 @@ export function campWeather({ layer, renderer, mixer, ground, blast }) {
             sky.setTime(s.hour);
             weather.o.bias = s.wetness;
             weather.update(dt);
-            const w = weather.at(e.x, e.z), storm = s.storm ?? w.storm;
+            const w = weather.at(e.x, e.z);
+            // only a real storm counts (a trace of one gave far thunder under a calm sky)
+            const raw = s.storm ?? w.storm, storm = raw < .3 ? 0 : (raw - .3) / .7;
             bolts.storm = storm; bolts.base = w.base;
             bolts.update(dt);
             Object.assign(sky.state, { cover: Math.max(w.cover, storm * .9), grey: Math.max(w.grey, storm * .8), drift: weather.drift, base: w.base, flash: bolts.flash, flashAt: bolts.flashAt });
@@ -56,7 +58,9 @@ export function campWeather({ layer, renderer, mixer, ground, blast }) {
             const k = Math.max(w.precipitation, storm * .7);
             Object.assign(rain.state, { intensity: k, snow: w.snow, wind: [weather.o.wind[0] * .4, weather.o.wind[1] * .4] });
             rain.update(dt);
-            Object.assign(sound.state, { rain: w.snow ? 0 : k, snow: w.snow ? k : 0, wind: Math.min(1, Math.max(0, w.cover - .3) * .5 + storm * .5), surfaces: { ground: 1, leaves: .3 }, under, inside });
+            // sound only for rain you can see (the beds rise with √rain: a trace was loud)
+            const heard = Math.max(0, (k - .12) / .88);
+            Object.assign(sound.state, { rain: w.snow ? 0 : heard, snow: w.snow ? heard : 0, wind: Math.min(1, Math.max(0, w.cover - .3) * .5 + storm * .5), surfaces: { ground: 1, leaves: .3 }, under, inside });
             sound.update(dt);
             return w;
         },
