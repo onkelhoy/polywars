@@ -53,7 +53,12 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     };
     const kinds = new Map(await Promise.all(Object.keys(BREAKABLE).filter(k => range.data.props?.[k]).map(async name => {
         const url = range.propUrl(name), baked = await loadDestructible(url.replace(/\.glb$/, ''));
-        if (baked) return [name, kindOf([...baked.values()].flat())];
+        if (baked) {
+            const pieces = [...baked.values()].flat();
+            // textured parts (a chain-link panel): their maps from the glb (the same file the scatter draws)
+            const maps = pieces.some(p => p.mesh.uvs) ? (await Model.load(gl, url)).parts.map(pt => pt.maps) : [];
+            return [name, kindOf(pieces, maps)];
+        }
         const m = await Model.load(gl, url);
         return [name, kindOf(split(modelParts(m.parts), { grey: BREAKABLE[name].grey }), m.parts.map(pt => pt.maps))];
     })));
@@ -147,7 +152,8 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         // box inertia (per mass) about the centre
         const I = [(size[1] ** 2 + size[2] ** 2) / 12, (size[0] ** 2 + size[2] ** 2) / 12, (size[0] ** 2 + size[1] ** 2) / 12];
         falls.push({ chunk, at: [...chunk.at], q: [0, 0, 0, 1], v: [...chunk.velocity], w: [...chunk.angularVelocity], corners, I, still: 0, done: false });
-        if (falls.length > 40) falls.shift();
+        // resting whole pieces stay (their own mesh): a big cap, the oldest go first
+        if (falls.length > 300) falls.shift();
     }
     const falls = [];
     const rot = (q, v) => {
@@ -678,7 +684,8 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             const draw = (list, mx) => { for (const q of list) renderer.draw(q.mesh, mx, { maps: q.maps }); };
             // a piece that came to rest goes into the one rubble mesh, drawn once: a model part as its fitted box
             // (the props are planks / posts: a box is what they are), a shard as itself
-            const bakeable = p => !p.data?.keep;
+            // a whole piece keeps its own mesh (its look) at rest; only shards / boxes go into the rubble mesh
+            const bakeable = p => !p.data?.keep && !(whole.has(p) && p.data?.mesh);
             for (const s of stumps) renderer.draw(s.mesh, IDENTITY, { maps: s.maps });
             for (const c of hidden) if (c.sheets && !c.down) for (const sh of c.sheets) if (sh.mesh) draw(sh.mesh, Structure.matrix(sh.at, [sh.k, sh.k, sh.k], sh.rotation, m));
             for (const sh of fallen) {
