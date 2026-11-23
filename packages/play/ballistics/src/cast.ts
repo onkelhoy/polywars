@@ -19,26 +19,33 @@ const lerp = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a
  * A segment against a height field `ground(x, z)`: marched every `step` metres, the crossing found by bisection,
  * the normal from the slope there.
  */
-export function castGround(ground: (x: number, z: number) => number, from: Vec3, to: Vec3, step = 1, surface = "ground"): Hit | null {
+export function castGround(ground: (x: number, z: number, below?: number) => number, from: Vec3, to: Vec3, step = 1, surface = "ground"): Hit | null {
     const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
     const n = Math.max(1, Math.ceil(length / step));
-    const above = (t: number) => { const p = lerp(from, to, t); return p[1] - ground(p[0], p[2]); };
-    let t0 = 0, h0 = above(0);
+    // layered ground (a bunker's earth roof over its floor): per step only the surface at or under the ray there
+    let ref = Infinity;
+    const at = (x: number, z: number) => ground(x, z, ref);
+    const above = (t: number) => { const p = lerp(from, to, t); return p[1] - at(p[0], p[2]); };
+    let t0 = 0;
+    ref = from[1] + .05;
+    const h0 = above(0);
     if (h0 < 0) return null; // started under: not ours
     for (let i = 1; i <= n; i++)
     {
-        const t1 = i / n, h1 = above(t1);
+        const t1 = i / n;
+        ref = Math.max(lerp(from, to, t0)[1], lerp(from, to, t1)[1]) + .05;
+        const h1 = above(t1);
         if (h1 < 0)
         {
             let a = t0, b = t1;
             for (let k = 0; k < 12; k++) { const m = (a + b) / 2; if (above(m) < 0) b = m; else a = m; }
             const point = lerp(from, to, b), e = .2;
-            const gx = (ground(point[0] + e, point[2]) - ground(point[0] - e, point[2])) / (2 * e);
-            const gz = (ground(point[0], point[2] + e) - ground(point[0], point[2] - e)) / (2 * e);
+            const gx = (at(point[0] + e, point[2]) - at(point[0] - e, point[2])) / (2 * e);
+            const gz = (at(point[0], point[2] + e) - at(point[0], point[2] - e)) / (2 * e);
             const l = Math.hypot(gx, 1, gz);
             return { t: b, point, normal: [-gx / l, 1 / l, -gz / l], surface };
         }
-        t0 = t1; h0 = h1;
+        t0 = t1;
     }
     return null;
 }

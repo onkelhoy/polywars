@@ -18,7 +18,8 @@
         "sfx": "node packages/utils/sfx-gen/bin.mjs",
         "aim": "node tools/weapons/aim.mjs",
         "signal": "npx papit-signal-server --port 3599",
-        "destructible": "node packages/utils/destructible-bake/lib/bin.js"
+        "destructible": "node packages/utils/destructible-bake/lib/bin.js",
+        "destructible:camp": "npm run destructible -- assets/models/props/camp/watchtower-01.glb assets/models/props/camp/watchtower-02.glb assets/models/props/camp/watchtower-03.glb assets/models/props/camp/watchtower-04.glb assets/models/props/camp/fence-metal-barbed-closed.glb assets/models/props/camp/fence-metal-barbed-close-l.glb assets/models/props/camp/bigtent.glb assets/models/props/camp/bunker.glb assets/models/props/camp/barrel.glb assets/models/props/camp/crate.glb packages/game/training-camp/asset/training-camp/props/tent-canvas.glb packages/game/training-camp/asset/training-camp/props/sandbag-wall.glb && npm run destructible -- packages/game/training-camp/asset/training-camp/model.glb \"--only=^(Barracks|Hall|Hangar|Tent|Bunker|Armory|Fence square)\""
     },
     "keywords": [
         "typescript",

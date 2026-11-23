@@ -19,7 +19,7 @@ const BREAKABLE = {
     // tents: wood poles + rope + canvas; the canvas turns to cloth only when the tent comes down
     'tent-canvas': { solids: [], tent: true },
     'assets/models/props/camp/bigtent': { solids: [], tent: true },
-    'assets/models/props/camp/bunker': { solids: ['Bunker C'], grey: 'concrete' },
+    'assets/models/props/camp/bunker': { solids: ['Bunker C'], grey: 'concrete', building: true },
 };
 const COLOURS = { wood: '#8a6a44', fresh: '#c9a26b', concrete: '#9a9890', metal: '#5f6a72' };
 /** a round's damage per joule (a .30-06 ~3.5 kJ -> ~400: a fence rail in 3, a tower post in ~40) */
@@ -168,7 +168,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
                 touching = 0;
                 for (const c of f.corners) {
                     const r = rot(f.q, c), p = [f.at[0] + r[0], f.at[1] + r[1], f.at[2] + r[2]];
-                    const depth = range.ground(p[0], p[2]) - p[1];
+                    const depth = range.ground(p[0], p[2], p[1] + .5) - p[1];
                     if (depth <= 0) continue;
                     touching++;
                     // the corner's velocity: v + w x r
@@ -207,7 +207,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             c.v[1] -= 9.8 * dt;
             for (let k = 0; k < 3; k++) c.at[k] += c.v[k] * dt;
             c.q = spin(c.q, c.w, dt);
-            const g = range.ground(c.at[0], c.at[2]) + Math.min(...c.piece.size) / 2;
+            const g = range.ground(c.at[0], c.at[2], c.at[1] + .5) + Math.min(...c.piece.size) / 2;
             if (c.at[1] < g) {
                 c.at[1] = g;
                 // a thud: most of it gone, a little skid; flat on the ground once slow
@@ -413,13 +413,30 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             for (const g of modelParts(parts)) for (let v = 0; v < g.positions.length; v += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], g.positions[v + k]); hi[k] = Math.max(hi[k], g.positions[v + k]); }
             buildings.push({ base, parts, lo, hi, id: buildings.length, walls: null, st: null, solids: [], version: '' });
         }
+        // concrete props (a bunker): crumble like a building (walls with holes), not as flying slabs
+        for (const c of copies.filter(c => c.spec.building)) {
+            copies.splice(copies.indexOf(c), 1);
+            const q = [0, Math.sin(c.yaw / 2), 0, Math.cos(c.yaw / 2)], k = c.scale;
+            const pieces = c.kind.json.pieces.map(p => {
+                const a = turn(c.yaw, p.at.map(v => v * k));
+                return { ...p, at: [a[0] + c.at[0], a[1] + c.at[1], a[2] + c.at[2]], size: p.size.map(v => v * k), rotation: mulq(q, p.rotation), mesh: c.kind.mesh.get(p.node), k };
+            });
+            const lo = [0, 1, 2].map(i => Math.min(...pieces.map(p => p.at[i] - Math.max(...p.size) / 2))), hi = [0, 1, 2].map(i => Math.max(...pieces.map(p => p.at[i] + Math.max(...p.size) / 2)));
+            buildings.push({ base: c.spec.solids[0], parts: [], pieces, copy: c, floor: c.at[1], lo, hi, id: buildings.length, walls: null, st: null, solids: [], version: '' });
+        }
     }
     const yawQ = h => { const a = Math.atan2(-h[2], h[0]); return [0, Math.sin(a / 2), 0, Math.cos(a / 2)]; };
     const hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+    /** a flat piece lying in a wall's face (within 15 cm of its plane, inside its span) */
+    function onWall(w, p) {
+        const n = rot(w.rotation, [0, 0, 1]), xa = rot(w.rotation, [1, 0, 0]), d = p.at.map((v, k) => v - w.at[k]);
+        const dn = Math.abs(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]), dx = Math.abs(d[0] * xa[0] + d[2] * xa[2]);
+        return dn < w.size[2] / 2 + .12 && dx < w.size[0] / 2 + .1 && Math.abs(d[1]) < w.size[1] / 2 + .1;
+    }
     function wakeB(b) {
         if (b.st) return b;
         // baked (model.destructible) when there, else split now
-        const pieces = modelBaked?.get(b.base) ?? split(modelParts(b.parts), { grey: 'concrete' });
+        const pieces = b.pieces ?? modelBaked?.get(b.base) ?? split(modelParts(b.parts), { grey: 'concrete' });
         const maps = b.parts.map(p => p.maps);
         const walls = [], rest = [];
         for (const p of pieces) {
@@ -429,16 +446,20 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             const C = p.mesh.colors, col = [0, 0, 0];
             if (C) { for (let i = 0; i < C.length; i += 4) for (let k = 0; k < 3; k++) col[k] += C[i + k] * 4 / C.length; } else col.splice(0, 3, .6, .55, .5);
             const look = { face: hex(col), inner: p.material === 'wood' ? COLOURS.fresh : '#c8c2b4' };
-            const cell = p.material === 'wood' ? .35 : .3, t = p.material === 'wood' ? .06 : .2;
+            const cell = p.material === 'wood' ? .35 : .3, t = p.material === 'wood' ? .06 : b.copy ? .6 : .2;
             const lowest = Math.min(...[-.5, .5].flatMap(x => [-.5, .5].flatMap(y => [-.5, .5].map(z => p.at[1] + rot(p.rotation, [x * p.size[0], y * p.size[1], z * p.size[2]])[1]))));
-            const onGround = lowest < range.ground(p.at[0], p.at[2]) + 1;
+            const onGround = lowest < (b.floor ?? range.ground(p.at[0], p.at[2])) + 1;
             // big walls: coarser cells (a hangar wall 36 m wide)
             const cellOf = (a, b) => Math.max(cell, Math.min(.6, Math.max(a, b) / 45));
-            if (!p.hull && v >= 0) {
+            // a skin (a face with no thickness) lying on a wall: the wall draws it
+            if (Math.min(...p.size) < .01 && b.copy && walls.some(w => onWall(w.wall, p))) continue;
+            // a real box (or a hull that fills its box): walls; ramps / odd shapes stay pieces (they crumble)
+            const boxy = !p.hull || (p.fill ?? 0) > .85;
+            if (boxy && v >= 0 && (!b.copy || (p.fill ?? 1) > .85)) {
                 const [h1, h2] = [0, 1, 2].filter(k => k !== v).sort((a, c) => p.size[c] - p.size[a]);
                 const H = p.size[v], A = p.size[h1], B = p.size[h2];
                 const wall = (at, size, h) => walls.push({ wall: new Wall({ at, size, rotation: yawQ(h), material: p.material, cell: cellOf(size[0], size[1]), onloose, grounded: onGround }), look, version: -1, mesh: null, ground: onGround });
-                if (H > 1.5 && A > 1.2 && B < 1) { wall(p.at, [A, H, Math.max(B, t)], ax[h1]); continue; }
+                if (H > (b.copy ? .8 : 1.5) && A > 1.2 && B < 1) { wall(p.at, [A, H, Math.max(B, t)], ax[h1]); continue; }
                 // a solid block on the ground: its four sides as walls, hollow inside (a roof block up top stays a piece)
                 if (H > 1.5 && A > 1.2 && B > 1.2 && onGround) {
                     for (const sgn of [-1, 1]) {
@@ -450,16 +471,19 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             }
             // any other big thin slab (a roof, a hangar's arched rib, a slanted panel): a wall in its own frame
             // (long x, middle y, thin z), held by what's under it rather than the ground
-            if (!p.hull && p.size[2] < 1 && p.size[1] > 1.2 && p.size[0] > 1.2) {
+            if (!p.hull && !b.copy && p.size[2] < 1 && p.size[1] > 1.2 && p.size[0] > 1.2) {
                 walls.push({ wall: new Wall({ at: p.at, size: [p.size[0], p.size[1], Math.max(p.size[2], t)], rotation: p.rotation, material: p.material, cell: cellOf(p.size[0], p.size[1]), onloose, grounded: false }), look, version: -1, mesh: null, ground: false });
                 continue;
             }
-            rest.push({ at: p.at, size: p.size.map(x => Math.max(x, .02)), rotation: p.rotation, material: p.material, data: { mesh: [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part] }], scale: 1 } });
+            rest.push({ at: p.at, size: p.size.map(x => Math.max(x, .02)), rotation: p.rotation, material: p.material, data: { mesh: b.copy ? p.mesh : [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part] }], scale: p.k ?? 1 } });
         }
         b.walls = walls;
-        b.st = new Structure(rest, { ground: range.ground, holds: q => walls.some(w => w.wall.holds(q)), onloose, link: .06 });
+        // skins seen before the walls existed (pieces come in any order): drop those on a wall too
+        if (b.copy) for (let i = rest.length - 1; i >= 0; i--) if ((Math.min(...rest[i].size) < .03 || Math.max(...rest[i].size) < 1.2) && walls.some(w => onWall(w.wall, rest[i]))) rest.splice(i, 1);
+        b.st = new Structure(rest, { ground: (x, z, y) => range.ground(x, z, y === undefined ? (b.floor ?? Infinity) + .3 : y + .3), holds: q => walls.some(w => w.wall.holds(q)), onloose, link: .06 });
         for (const q of b.st.pieces) whole.add(q);
         for (const pt of b.parts) hide?.(pt.name);
+        if (b.copy) { hidden.add(b.copy); replace = true; }
         range.removeSolids(s => s.name.startsWith(b.base.replace(/\.\d+$/, '')) && s.max[0] > b.lo[0] - .5 && s.min[0] < b.hi[0] + .5 && s.max[2] > b.lo[2] - .5 && s.min[2] < b.hi[2] + .5);
         resolidB(b);
         return b;
@@ -629,14 +653,14 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             for (const c of hidden) if (isTent(c) && !c.down && [...c.st.pieces].filter(p => p.material === 'wood').length < c.frame * .67) collapse(c);
             chipsUpdate(dt);
             fallsUpdate(dt);
-            for (const c of hidden) resolid(c);
+            for (const c of hidden) if (c.st) resolid(c);
             for (const b of buildings) if (b.st) { settle(b); resolidB(b); }
             if (replace) {
                 replace = false;
                 // the woken copies out of the instanced props
                 const batches = range.propBatches().map(b => {
                     if (!kinds.has(b.model) && !protos.has(b.model)) return b;
-                    const keep = [...Array(b.count).keys()].filter(i => !gone.has(`${b.model}#${i}`) && !copies.some(c => c.name === b.model && c.i === i && hidden.has(c)));
+                    const keep = [...Array(b.count).keys()].filter(i => !gone.has(`${b.model}#${i}`) && ![...hidden].some(c => c.name === b.model && c.i === i));
                     const data = new Float32Array(keep.length * 8);
                     keep.forEach((i, n) => data.set(b.data.subarray(i * 8, i * 8 + 8), n * 8));
                     return { ...b, data, count: keep.length };
@@ -681,7 +705,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
                 }
                 for (const p of b.st.pieces) { const [l, mx] = piece(p, p.at, p.rotation, m); draw(l, mx); }
             }
-            for (const c of hidden) for (const p of c.st.pieces) { const [l, mx] = piece(p, p.at, p.rotation, m); draw(l, mx); }
+            for (const c of hidden) if (c.st) for (const p of c.st.pieces) { const [l, mx] = piece(p, p.at, p.rotation, m); draw(l, mx); }
             for (const c of chips) {
                 if (c.baked) continue;
                 const [l, mx] = piece(c.piece, c.at, c.q, m);

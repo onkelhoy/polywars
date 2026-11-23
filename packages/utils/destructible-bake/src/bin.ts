@@ -29,6 +29,6 @@ for (const file of files)
     writeFileSync(`${base}.destructible.json`, JSON.stringify(json));
     writeFileSync(`${base}.destructible.bin`, bin);
     const nodes = Object.values(json.nodes), pieces = nodes.flat();
-    const count = (k: "material" | "role") => Object.entries(pieces.reduce((o, p) => (o[p[k]] = (o[p[k]] ?? 0) + 1, o), {} as Record<string, number>)).map(([a, b]) => `${a} ${b}`).join(", ");
-    console.log(`${base}.destructible: ${nodes.length} nodes, ${pieces.length} pieces (${count("material")}) roles (${count("role")}), ${(bin.byteLength / 1024).toFixed(0)} KB`);
+    const count = (k: "material" | "role" | "break") => Object.entries(pieces.reduce((o, p) => { const v = String(p[k]); o[v] = (o[v] ?? 0) + 1; return o; }, {} as Record<string, number>)).map(([a, b]) => `${a} ${b}`).join(", ");
+    console.log(`${base}.destructible: ${nodes.length} nodes, ${pieces.length} pieces (${count("material")}) roles (${count("role")}) breaks (${count("break")}), ${(bin.byteLength / 1024).toFixed(0)} KB`);
 }

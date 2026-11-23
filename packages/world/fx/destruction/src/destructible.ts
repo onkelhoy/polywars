@@ -10,9 +10,44 @@ export type BakedPiece = Omit<SplitPiece, "mesh" | "role"> & {
     /** the node's material name (as the model has it) */
     source?: string;
     mesh: { positions: [number, number]; normals: [number, number]; colors?: [number, number]; uvs?: [number, number]; part?: number };
+    /** how much of its box the mesh fills (1 = a real box; a ramp ~.5) */
+    fill?: number;
+    /**
+     * how it breaks, from material + shape: `snap` (long thin wood: in half, a split end), `splinter` (thick wood: a
+     * few splinters), `bend` (metal: folds, comes off whole), `wall` (a concrete / stone slab: holes, crumbles),
+     * `crumble` (a concrete / stone block: rubble), `tear` (cloth), `shatter` (glass), `snapRope`
+     */
+    break?: BreakMode;
     /** its surface sampled on a .15 m grid, piece frame, flat xyz: the host fits collision boxes to it (openings stay open) */
     shape?: number[];
 };
+export type BreakMode = "snap" | "splinter" | "bend" | "wall" | "crumble" | "tear" | "shatter" | "snapRope";
+
+/** a triangle soup's volume over its box's: 1 a real box */
+export function fillOf(positions: ArrayLike<number>, size: Vec3) {
+    let v = 0;
+    for (let i = 0; i + 8 < positions.length; i += 9)
+    {
+        const a = [positions[i], positions[i + 1], positions[i + 2]], b = [positions[i + 3], positions[i + 4], positions[i + 5]], c = [positions[i + 6], positions[i + 7], positions[i + 8]];
+        v += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+    }
+    return Math.min(1, Math.abs(v) / Math.max(1e-9, size[0] * size[1] * size[2]));
+}
+
+/** how a piece breaks: by material, then shape (long / thin vs chunky, slab vs block) */
+export function breakOf(material: Material, size: Vec3, fill: number): BreakMode {
+    const s = [...size].sort((a, b) => b - a), long = s[0], thick = s[1];
+    switch (material)
+    {
+        case "cloth": return "tear";
+        case "rope": return "snapRope";
+        case "glass": return "shatter";
+        case "metal": return "bend";
+        case "wood": return long > thick * 4 ? "snap" : "splinter";
+        default: return fill > .85 && s[1] > .8 && s[2] < 1 ? "wall" : "crumble";
+    }
+}
+
 /** `<name>.destructible.json`: per node name its pieces; `bin` the float data (offset, count in floats) */
 export type Destructible = { version: 1; nodes: Record<string, BakedPiece[]> };
 
