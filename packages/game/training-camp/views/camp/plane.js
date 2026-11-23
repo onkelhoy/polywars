@@ -1,18 +1,29 @@
 // Fighters in the camp (@polywar/aircraft on the vehicle body): fly, six .50 wing guns, vapour off the tips on hard
 // pulls, engine + prop + wind sound (@polywar/vehicle-audio PlaneSound).
-// Keys: ground: W forward, S brake / back up, A / D steer. Air: W / S throttle up / down, the mouse points where to
-// fly (the plane flies there itself: `instruct`), A / D roll by hand. Flaps by speed. I engine, hold click fires. Wind: `planes.wind` (m/s, world), gusts `planes.gust`.
+// Keys: Shift / Ctrl throttle (a lever). Ground: A / D steer, S brake / back up. Air: A / D roll, W nose down,
+// S nose up, Q / E rudder. The mouse looks round (springs back behind the plane). Flaps by speed. I engine, hold click fires. Wind: `planes.wind` (m/s, world), gusts `planes.gust`.
 import { Matrix4 } from '@papit/matrix';
-import { Aircraft, Guns, instruct } from '@polywar/aircraft';
+import { Aircraft, Guns } from '@polywar/aircraft';
 import { Bullets } from '@polywar/ballistics';
 import { PlaneSound } from '@polywar/vehicle-audio';
+import { Trail } from '@polywar/impacts';
 
 /** .50 M2 ball: drag per metre (≈ 870 m/s, loses a third by 1 km) */
 const BULLET = { drag: .00045, life: 4 };
 
 export function planes({ cars, player, shots, nades, range }) {
     const list = new Map();
-    const bullets = new Bullets(shots);
+    /** whose guns fire this step: its own airframe isn't a target (the muzzles sit in the wings) */
+    let shooter;
+    const bullets = new Bullets((from, to) => {
+        const hit = shots(from, to);
+        if (!hit || hit.vehicle !== shooter) return hit;
+        // pushed just past the own hull, cast again
+        const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], t = hit.t + .001;
+        if (t >= 1) return null;
+        const rest = shots([from[0] + d[0] * t, from[1] + d[1] * t, from[2] + d[2] * t], to);
+        return rest && rest.vehicle !== shooter ? { ...rest, t: t + rest.t * (1 - t) } : null;
+    });
     for (const c of cars)
     {
         if (c.spec.kind !== 'plane') continue;
@@ -26,11 +37,13 @@ export function planes({ cars, player, shots, nades, range }) {
         const car = hit.vehicle;
         if (car) { const v = b.velocity, k = .046; car.body.applyImpulse({ x: v[0] * k, y: v[1] * k, z: v[2] * k }); }
     };
-    // the gun sound: the M2 set (double deuce), only every 3rd round played (80 rounds / s would choke the mixer)
-    let soundTurn = 0;
+    // the gun sound: the M2 set (double deuce) at a fixed beat for all guns together (one voice per round: thousands
+    // of 3D voices choke the mixer), from the middle of the guns
+    const BEAT = 1 / 12;
+    let beat = 0;
     void player.feel.audio.load('double-deuce');
-    /** the mouse aim: world yaw / pitch (where the plane should fly) */
-    const aim = { yaw: 0, pitch: 0 };
+    /** the mouse look: yaw / pitch off the plane's nose, springs back when the mouse rests */
+    const aim = { yaw: 0, pitch: 0, rest: 0 };
 
     return {
         list,
@@ -39,12 +52,20 @@ export function planes({ cars, player, shots, nades, range }) {
         set gust(g) { for (const p of list.values()) p.air.s.gust = g; },
         of: c => list.get(c),
         aim,
-        /** aim along the plane's nose (on getting in) */
-        reset(c) { const f = c.car.toWorld([0, 0, -1], undefined, 0); aim.yaw = Math.atan2(-f[0], -f[2]); aim.pitch = Math.asin(Math.max(-1, Math.min(1, f[1]))); },
-        /** the mouse moves the aim */
-        mouse(dx, dy) { aim.yaw -= dx * .0022; aim.pitch = Math.max(-1.45, Math.min(1.45, aim.pitch - dy * .0022)); },
-        /** the aim as a world direction */
-        aimDir() { const cp = Math.cos(aim.pitch); return [-Math.sin(aim.yaw) * cp, Math.sin(aim.pitch), -Math.cos(aim.yaw) * cp]; },
+        /** look along the nose (on getting in) */
+        reset() { aim.yaw = aim.pitch = 0; aim.rest = 0; },
+        /** the mouse looks round */
+        mouse(dx, dy) {
+            if (dx || dy) aim.rest = 0;
+            aim.yaw = Math.max(-2.6, Math.min(2.6, aim.yaw - dx * .0022)); aim.pitch = Math.max(-1.2, Math.min(1.2, aim.pitch - dy * .0022));
+        },
+        /** the look a frame: after a second still it eases back behind the plane */
+        look(dt) {
+            aim.rest += dt;
+            if (aim.rest > 1) { const k = Math.exp(-dt * 3); aim.yaw *= k; aim.pitch *= k; }
+        },
+        /** the throttle lever, 0..1 (phone slider) */
+        throttle(c, v) { const p = list.get(c); if (p) p.air.controls.throttle = Math.max(0, Math.min(1, v)); },
         /** before the vehicles step: controls in, wheel input out (`inputs`) */
         control(dt, driving, input, inputs) {
             for (const [c, p] of list)
@@ -52,27 +73,31 @@ export function planes({ cars, player, shots, nades, range }) {
                 const flying = c === driving, k = n => (flying && input?.key(n)) ? 1 : 0, ctl = p.air.controls;
                 if (flying)
                 {
-                    const grounded = c.car.wheels.some(w => w.grounded), a = p.air, side = k('d') - k('a');
+                    const grounded = c.car.wheels.some(w => w.grounded), a = p.air;
+                    const side = k('d') - k('a'), stick = k('s') - k('w');
+                    // throttle: a lever (0..1), shift up / ctrl down (phone: a slider sets `planes.throttle`)
+                    const lever = k('shift') - k('control');
+                    if (lever) ctl.throttle = Math.max(0, Math.min(1, ctl.throttle + lever * dt * .6));
                     // flaps by speed: down slow (take off, landing), up fast
                     const high = c.car.body.position.y - range.ground(c.car.body.position.x, c.car.body.position.z);
                     ctl.flaps = grounded || (high < 25 && a.airspeed < 60) ? 1 : 0;
+                    // rudder by hand (Q / E); on the ground A / D steer the tail wheel
+                    const rudder = k('e') - k('q');
                     if (grounded && a.airspeed < 30)
                     {
-                        // taxi / take off run: W holds the throttle up (full on a long press), S brakes then backs up
-                        ctl.throttle = k('w') ? Math.min(1, ctl.throttle + dt * .7) : Math.max(0, ctl.throttle - dt * 2);
-                        ctl.brake = !!k('s');
-                        ctl.yaw = side; ctl.roll = 0;
-                        // lift off: once fast enough the aim (mouse up) pulls the nose
-                        instruct(a, this.aimDir());
-                        ctl.roll = 0; ctl.yaw = side;
-                        if (a.airspeed < 32) ctl.pitch = Math.max(0, ctl.pitch);
+                        // taxi: A / D steer, S brakes (still: backs up slowly), W / S also lift / hold the nose
+                        ctl.yaw = side || rudder; ctl.roll = 0;
+                        ctl.brake = !!k('s') && a.airspeed < 25;
+                        ctl.pitch = a.airspeed < 20 ? 0 : Math.max(0, stick);
                         p.reverse = k('s') && Math.abs(c.car.speed) < 1.5 || (p.reverse && k('s'));
                     }
                     else
                     {
-                        ctl.throttle = Math.max(.05, Math.min(1, ctl.throttle + (k('w') - k('s')) * dt * .5));
+                        // air: A / D roll, W nose down, S nose up, Q / E rudder
+                        ctl.roll = side; ctl.pitch = stick; ctl.yaw = rudder;
+                        // fast on the ground still: A / D steer (no rolling a wing into the runway)
+                        if (grounded) { ctl.yaw = side || rudder; ctl.roll = 0; }
                         ctl.brake = false; p.reverse = false;
-                        instruct(a, this.aimDir(), side);
                     }
                 }
                 else { ctl.pitch = ctl.roll = ctl.yaw = 0; p.guns.trigger = false; }
@@ -84,21 +109,23 @@ export function planes({ cars, player, shots, nades, range }) {
         update(dt, driving) {
             for (const [c, p] of list)
             {
+                shooter = c.car;
                 p.guns.update(dt);
-                for (let i = 0; i < p.guns.fired.length; i++)
-                    if (p.guns.fired[i] && (soundTurn++ % 3 === 0)) player.feel.audio.shot('double-deuce', c.car.toWorld(c.spec.guns[i]), { volume: 1.2 });
+                if (c === driving)
+                {
+                    beat -= dt;
+                    if (p.guns.fired.some(n => n) && beat <= 0) { beat = BEAT; player.feel.audio.shot('double-deuce', c.car.toWorld([0, 0, -1]), { volume: 1.4 }); }
+                }
                 if (p.air.running && !p.sound) p.sound = new PlaneSound(player.feel.mixer);
                 if (!p.air.running && p.sound) { p.sound.stop(); p.sound = undefined; }
                 const pos = c.car.body.position;
                 p.sound?.update({ rpm: p.air.rpm, load: p.air.power, airspeed: p.air.airspeed, position: [pos.x, pos.y, pos.z] });
-                // wing tip vapour: thin white puffs left in the air, a line behind each tip
-                if (p.air.vapour > 0)
-                    for (const tip of c.spec.wing.tips)
-                    {
-                        const at = c.car.toWorld(tip);
-                        nades.smoke.burst({ layers: [{ count: 2, shape: 'sphere', radius: .05, direction: [0, 1, 0], spread: 1, speed: [0, .2], life: [.5 + p.air.vapour, 1 + p.air.vapour * 1.5], size: [.25, .45], grow: 1.5, drag: 3, lift: 0, swirl: .2, stretch: 0, colour: [.97, .97, 1], bright: 1, dim: .9 }] }, [at[0], at[1], at[2]], { opacity: .35 + .5 * p.air.vapour });
-                    }
+                // wing tip vapour: a smooth ribbon behind each tip on hard pulls
+                p.trails ??= c.spec.wing.tips.map(() => new Trail(2.2, 1.5));
+                c.spec.wing.tips.forEach((tip, i) => { p.trails[i].add(c.car.toWorld(tip), p.air.vapour); p.trails[i].update(dt); });
             }
+            player.impacts.ribbons([...list.values()].flatMap(p => (p.trails ?? []).map(trail => ({ trail, width: .12, opacity: .7 }))));
+            shooter = driving?.car;
             bullets.update(dt);
             if (driving && list.has(driving)) player.impacts.tracers(bullets.list.filter(b => b.tracer));
         },

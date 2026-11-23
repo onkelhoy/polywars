@@ -1,3 +1,4 @@
+import type { Trail } from "./trail";
 import type { Layer3D } from "@papit/game-engine";
 import type { Carrier, Colour, ImpactsSetting, SurfaceLook, Vec3, View } from "./types";
 
@@ -46,6 +47,7 @@ export class Impacts {
     private particles: Particle[] = [];
     private maxParticles: number;
     private streaks: { head: Vec3; tail: Vec3; width: number; colour: Colour }[] = [];
+    private ribbonList: { trail: Trail; width: number; colour: Colour; opacity: number }[] = [];
     private dynamic: { vao: WebGLVertexArrayObject; buffer: WebGLBuffer; data: Float32Array };
     private marks: { vao: WebGLVertexArrayObject; buffer: WebGLBuffer; count: number; next: number; max: number; data: Float32Array };
     private eye: Vec3 = [0, 0, 0];
@@ -149,6 +151,14 @@ export class Impacts {
         }
     }
 
+    /**
+     * Smooth ribbons this frame (wing tip vapour): each trail a strip of camera facing quads through its points,
+     * `width` wide at full strength, fading with the points' age. Call each frame before `draw`.
+     */
+    ribbons(list: { trail: Trail; width: number; colour?: Colour; opacity?: number }[]) {
+        this.ribbonList = list.map(r => ({ colour: [.97, .97, 1] as Colour, opacity: .6, ...r }));
+    }
+
     /** drop every particle and mark */
     clear() {
         this.particles.length = 0;
@@ -180,7 +190,7 @@ export class Impacts {
 
         // fill: streaks then particles, camera facing quads
         let data = this.dynamic.data, at = 0;
-        const need = (this.streaks.length + this.particles.length) * 24 * FLOATS;
+        const need = (this.streaks.length + this.particles.length + this.ribbonList.reduce((n, r) => n + r.trail.points.length, 0)) * 24 * FLOATS;
         if (need > data.length)
         {
             data = this.dynamic.data = new Float32Array(need * 2);
@@ -203,6 +213,25 @@ export class Impacts {
             const side = normalise(cross(d, toEye)), w = s.width;
             const o: Vec3 = [side[0] * w, side[1] * w, side[2] * w];
             quad(add(s.head, o, 1), add(s.head, o, -1), add(s.tail, o, -1), add(s.tail, o, 1), [1, .95, .8], 1, s.colour, 0);
+        }
+        for (const { trail, width, colour, opacity } of this.ribbonList)
+        {
+            const pts = trail.points;
+            // each point's side: across the strip's direction there, facing the eye (joins line up: smooth)
+            let prevA: Vec3 | undefined, prevB: Vec3 | undefined, prevF = 0;
+            for (let i = 0; i < pts.length; i++)
+            {
+                if (pts[i].start) prevA = prevB = undefined;
+                const a = pts[pts[i].start ? i : Math.max(0, i - 1)].p, b = pts[Math.min(pts.length - 1, i + 1)].p, p = pts[i].p;
+                const d: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+                const toEye: Vec3 = [this.eye[0] - p[0], this.eye[1] - p[1], this.eye[2] - p[2]];
+                const f = trail.fade(pts[i]), w = width * (.4 + .6 * f) * (i === pts.length - 1 ? .3 : 1);
+                const side = normalise(cross(d, toEye));
+                const o: Vec3 = [side[0] * w, side[1] * w, side[2] * w];
+                const A = add(p, o, 1), B = add(p, o, -1);
+                if (prevA && prevB) quad(prevA, prevB, B, A, colour, prevF * opacity, colour, f * opacity);
+                prevA = A; prevB = B; prevF = f;
+            }
         }
         for (const q of this.particles)
         {

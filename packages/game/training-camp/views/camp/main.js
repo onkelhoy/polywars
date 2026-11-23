@@ -512,7 +512,7 @@ function enter(c) {
     else if (c.spec.kind === 'tank' || c.spec.kind === 'plane') { if (player.held && !player.down) player.stow(c.car.matrix(Matrix4.create()).multiply(Matrix4.create([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...c.spec.seat, 1]))); }
     else if (player.held && !player.down) { player.stow(Matrix4.create()); stowGun(); taking = 1; placing = true; }
     c.hands?.reset(c.car.wheelTurn);
-    if (c.spec.kind === 'plane') { const p = planes.of(c); p.air.engine(true); p.air.controls.throttle = 0; p.air.controls.flaps = 1; seatCam = false; planes.reset(c); }
+    if (c.spec.kind === 'plane') { const p = planes.of(c); p.air.engine(true); p.air.controls.throttle = 0; p.air.controls.flaps = 1; seatCam = false; planes.reset(); }
     else c.engine ??= c.spec.kind === 'tank' ? new TankSound(player.feel.mixer, TANK_SOUND) : new EngineSound({ mixer: player.feel.mixer, ...(ENGINES[c.spec.kind] ?? {}) });
     chase.yaw = forward(c.car);
     // tank: the look is the gun's aim (world yaw / pitch), starts along the turret
@@ -599,11 +599,12 @@ function driveCamera(camera, dt) {
     let eye, yaw, pitch;
     if (spec.kind === 'plane')
     {
-        // mouse aim: the camera looks where the mouse points (the crosshair), the plane flies there by itself.
-        // Chase: behind and above along the aim, horizon level (steady); cockpit: the pilot's head turned to the aim
-        planes.mouse(dx, dy);
-        const d = planes.aimDir(), p = car.body.position;
-        yaw = planes.aim.yaw; pitch = planes.aim.pitch;
+        // chase behind the nose (horizon level); the mouse looks round off it and springs back
+        planes.mouse(dx, dy); planes.look(dt);
+        const f0 = car.toWorld([0, 0, -1], undefined, 0), p = car.body.position;
+        yaw = Math.atan2(-f0[0], -f0[2]) + planes.aim.yaw;
+        pitch = Math.max(-1.45, Math.min(1.45, Math.asin(Math.max(-1, Math.min(1, f0[1]))) * .8 + planes.aim.pitch));
+        const cp0 = Math.cos(pitch), d = [-Math.sin(yaw) * cp0, Math.sin(pitch), -Math.cos(yaw) * cp0];
         if (seatCam) eye = car.toWorld(spec.eye);
         else
         {
