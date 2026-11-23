@@ -20,6 +20,9 @@ export type WeatherOptions = {
 };
 
 export type WeatherSample = {
+    /** m/s along x / z near the ground: the base wind turned / scaled slowly over time and space, stronger under
+     *  cloud and in storms */
+    wind: [number, number];
     /** 0..1 water in the air */
     humidity: number;
     /** 0..1 sky covered by cloud */

@@ -30,7 +30,7 @@ export function campWeather({ layer, renderer, mixer, ground, blast, cover }) {
     };
     setMode(mode ?? 'auto');
     let eye = [0, 0, 0], right = [1, 0, 0];
-    const slant = [weather.o.wind[0] * .4, weather.o.wind[1] * .4];
+    let slant;
     bolts.onstrike = b => {
         const dx = b.position[0] - eye[0], dz = b.position[2] - eye[2], d = Math.hypot(dx, b.position[1] - eye[1], dz);
         sound.thunder(d, (dx * right[0] + dz * right[2]) / (Math.hypot(dx, dz) || 1));
@@ -59,9 +59,10 @@ export function campWeather({ layer, renderer, mixer, ground, blast, cover }) {
             sky.light(clear, renderer.light);
             const k = Math.max(w.precipitation, storm * .7);
             // the rain's slant follows the wind slowly (~20 s): a steady direction that drifts, no jumps
-            // a storm blows it harder (up to ~1.6x the wind)
-            const f = Math.min(1, dt / 20), blow = .4 + storm * 1.2;
-            slant[0] += (weather.o.wind[0] * blow - slant[0]) * f; slant[1] += (weather.o.wind[1] * blow - slant[1]) * f;
+            // the wind here (weather: turns / strengthens slowly, more in storms), eased so a jump never shows
+            slant ??= [w.wind[0] * .4, w.wind[1] * .4];
+            const f = Math.min(1, dt / 20);
+            slant[0] += (w.wind[0] * .4 - slant[0]) * f; slant[1] += (w.wind[1] * .4 - slant[1]) * f;
             Object.assign(rain.state, { intensity: k, snow: w.snow, wind: [...slant], temperature: climate.temperature });
             rain.update(dt);
             // sound only for rain you can see (the beds rise with √rain: a trace was loud)
