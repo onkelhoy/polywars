@@ -2,6 +2,9 @@ import '@polywar/viewport';
 import { MeshBuilder, upload } from '@papit/game-mesh';
 import { Renderer, Model } from '@polywar/renderer';
 import { Matrix4 } from '@papit/matrix';
+import { Camera } from '@papit/game-engine';
+import { nearest, castGround, castCylinder } from '@polywar/ballistics';
+import { Daze, Knockdown } from '@polywar/explosion';
 import { MAPS, Terrain } from '@polywar/terrain';
 import { linear } from '@polywar/terrain-material';
 import { Animals, PRESETS, STATES, TRAITS, ABILITIES } from '@polywar/animal';
@@ -24,7 +27,7 @@ const tree = upload(layer.gl, new MeshBuilder()
 // ---- real meshes per preset (cube when none); clips picked from what the model has ----
 const MODELS = {
     cattle: a => a.sex === 'male' && !a.young ? 'ultimate/Bull' : 'ultimate/Cow', sheep: () => 'farm/Sheep', pig: () => 'farm/Pig', horse: () => 'ultimate/Horse',
-    deer: a => a.sex === 'male' && !a.young ? 'ultimate/Stag' : 'ultimate/Deer', wolf: () => 'ultimate/Wolf', fox: () => 'ultimate/Fox', dog: () => 'ultimate/Husky',
+    deer: a => a.sex === 'male' && !a.young ? 'ultimate/Stag' : 'ultimate/Deer', wolf: () => 'ultimate/Wolf', fox: () => 'ultimate/Fox', dog: () => 'ultimate/Husky', goat: () => 'ultimate/Alpaca',
     fish: () => 'fish/Fish1', dolphin: () => 'fish/Dolphin', shark: () => 'fish/Shark', trex: () => 'dinosaurs/Trex',
 };
 const models = {};
@@ -106,8 +109,8 @@ world.drink = (x, z, r) => {
     return pen && t && Math.hypot(t.x - x, t.z - z) < r ? { x: t.x + 1.2, y: terrain.groundAt(t.x + 1.2, t.z), z: t.z } : null;
 };
 
-const you = { id: 'you', kind: 'human', x: 0, y: 0, z: 0, danger: ui.danger };
-sim.entities.push(you);
+const you = { id: 'you', kind: 'human', x: 0, y: 0, z: 0, danger: .7 };
+let playing = false;
 
 // ---- where the camera looks (ground under the screen centre) ----
 const groundHit = (o, d) => {
@@ -134,15 +137,15 @@ const okFor = (p, x, z) => {
     if (wat !== null) return false;
     return true;
 };
-const spawnAt = (id, x, z) => {
+const spawnAt = (id, x, z, extra = {}) => {
     const p = PRESETS[id];
     // fish / dolphins: find water near; land animals: land near
     for (let i = 0; i < 300; i++) {
         const r = i * 2, a = i * 2.4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-        if (okFor(p, px, pz)) return sim.spawn(p, px, pz, { owner: id === 'dog' ? 'you' : undefined });
+        if (okFor(p, px, pz)) return sim.spawn(p, px, pz, { owner: id === 'dog' ? 'you' : undefined, ...extra });
     }
 };
-const HOW_MANY = { cattle: 1, sheep: 1, deer: 3, wolf: 2, fox: 3, bear: 1, cat: 1, fish: 8, dolphin: 2, shark: 1, crow: 3 };
+const HOW_MANY = { cattle: 1, sheep: 1, goat: 2, deer: 3, wolf: 2, fox: 3, bear: 1, cat: 1, fish: 8, dolphin: 2, shark: 1, crow: 3 };
 const populate = () => {
     for (const p of pens) sim.spawn(PRESETS[p.id], p.x, p.z, { count: p.count });
     for (const [id, n] of Object.entries(HOW_MANY)) {
@@ -159,11 +162,22 @@ const populate = () => {
         }
     }
 };
-for (const id of Object.keys(PRESETS)) {
-    const b = Object.assign(document.createElement('button'), { textContent: id, type: 'button' });
-    b.onclick = () => { const c = centre(); if (c) spawnAt(id, c[0], c[2]); };
-    $('#spawn').append(b);
-}
+// ---- spawner: animal, count, pinned sex / age / hunger / traits ----
+$('#kind').innerHTML = Object.keys(PRESETS).map(id => `<option>${id}</option>`).join('');
+$('#kind').value = 'cattle';
+$('#pins').innerHTML = TRAITS.map(k => `<label><input class="pin" data-for="t-${k}" type="checkbox" /> ${k} <input id="t-${k}" type="range" min="0" max="1" step=".01" value=".5" /><span></span></label>`).join('');
+for (const el of document.querySelectorAll('#pins input[type=range], #age, #hunger')) { const f = () => el.nextElementSibling.textContent = (+el.value).toFixed(2); el.addEventListener('input', f); f(); }
+const pinned = id => document.querySelector(`.pin[data-for="${id}"]`)?.checked;
+const spawnOptions = () => {
+    const traits = {};
+    for (const k of TRAITS) if (pinned('t-' + k)) traits[k] = +$('#t-' + k).value;
+    return {
+        count: Math.max(1, +$('#count').value || 1), traits, sex: $('#sex').value || undefined,
+        age: pinned('age') ? +$('#age').value : undefined, state: pinned('hunger') ? { hunger: +$('#hunger').value } : undefined,
+    };
+};
+const placeAt = (x, z) => { const g = spawnAt($('#kind').value, x, z, spawnOptions()); if (g?.members.length === 1) selectAnimal(g.members[0]); };
+$('#place').onclick = () => { const c = centre(); if (c) placeAt(c[0], c[2]); };
 $('#populate').onclick = populate;
 $('#clear').onclick = () => { for (const a of [...sim.animals]) sim.remove(a); };
 
@@ -183,7 +197,6 @@ bind('pace', v => sim.o.hours = v);
 bind('scale', v => scale = v);
 bind('near', v => sim.o.near = v);
 bind('mid', v => sim.o.mid = v);
-bind('danger', v => you.danger = v);
 
 // ---- picking ----
 const pick = (cx, cy) => {
@@ -207,12 +220,23 @@ canvas.addEventListener('pointermove', e => { hover = pick(e.clientX, e.clientY)
 canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
 canvas.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || e.button !== 0) return;
-    const a = pick(e.clientX, e.clientY), mode = $('#click').value;
-    if (mode !== 'select') sim.emit({ kind: 'gunshot', x: you.x, y: you.y + 1.6, z: you.z, loud: 900, source: 'you' });
-    if (a && mode === 'shoot') sim.hurt(a, .45, 'you');
-    if (a) selected = a;
+    if (playing) return;
+    if (e.shiftKey) { const r = demo.ray(e.clientX, e.clientY), h = r && groundHit(r.origin, r.direction); if (h) placeAt(h[0], h[2]); return; }
+    const a = pick(e.clientX, e.clientY), mode = $('#click').value, cam = demo.camera.position;
+    if (mode !== 'select') sim.emit({ kind: 'gunshot', x: cam[0], y: cam[1], z: cam[2], loud: 900, source: 'observer' });
+    if (a && mode === 'shoot') sim.hurt(a, .45, 'observer');
+    if (a) selectAnimal(a);
 });
-addEventListener('keydown', e => { if (e.key === 'Escape') selected = null; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !playing) selectAnimal(null); });
+// selected: live sliders on its base traits
+function selectAnimal(a) {
+    selected = a;
+    $('#tune').hidden = !a;
+    if (!a) return;
+    $('#tune legend').textContent = `${a.name} #${a.id}: base traits (live)`;
+    $('#tuneRows').innerHTML = TRAITS.map(k => `<label>${k} <input data-k="${k}" type="range" min="0" max="1" step=".01" value="${a.base[k]}" /><span>${a.base[k].toFixed(2)}</span></label>`).join('');
+    for (const el of $('#tuneRows').querySelectorAll('input')) el.oninput = () => { a.base[el.dataset.k] = +el.value; el.nextElementSibling.textContent = (+el.value).toFixed(2); a.next = 0; };
+}
 
 // ---- card ----
 const bar = (label, v, base, tip = '') => `<div class="row" title="${tip}"><span style="text-align:left">${label}</span><div class="bar"><b style="width:${v * 100}%"></b>${base !== undefined ? `<s style="left:${base * 100}%"></s>` : ''}</div><span>${v.toFixed(2)}</span></div>`;
@@ -239,9 +263,11 @@ const ICON = { eat: '🌿', hunt: '🎯', drink: '💧', sleep: '💤', rest: '�
 
 // ---- loop ----
 let cardClock = 0, frames = 0, fpsClock = 0, fps = 0, ms = 0;
-demo.tick = dt => {
-    const c = centre();
-    if (c) { you.x = c[0]; you.z = c[2]; you.y = terrain.groundAt(c[0], c[2]); }
+let reported = false;
+const report = e => { if (!reported) { reported = true; console.error(e.stack); } };
+demo.tick = dt => { try { tick(dt); } catch (e) { report(e); } };
+const tick = dt => {
+    if (playing && player) playTick(dt);
     sim.focus = demo.camera ? { x: demo.camera.position[0], y: demo.camera.position[1], z: demo.camera.position[2] } : you;
     ui.hour = (ui.hour + dt * daySpeed) % 24;
     hourEl.value = ui.hour; hourEl.nextElementSibling.textContent = ui.hour.toFixed(1);
@@ -285,7 +311,8 @@ const place = (a, sx, sy, sz, lift = 0, fwd = 0) => {
     return m;
 };
 
-demo.draw = camera => {
+demo.draw = camera => { try { draw(camera); } catch (e) { report(e); } };
+const draw = camera => {
     const sun = sunHeight(), day = Math.max(0, Math.min(1, sun * 3 + .3)), wet = 1 - ui.rain * .45;
     const az = (ui.hour / 24) * Math.PI * 2;
     renderer.light.sunDirection = [Math.cos(az) * .6, Math.max(.05, sun), Math.sin(az) * .6];
@@ -329,11 +356,8 @@ demo.draw = camera => {
         renderer.draw(box, place(a, w, hgt, sz), { tint: a.alive ? col : [.25, .2, .2, 1] });
         if (sz > .3) renderer.draw(box, place(a, w * .6, hgt * .6, sz * .3, hgt * .5, sz * .5), { tint: col.map((v, i) => i < 3 ? v * .55 : 1) });
     }
-    // you
-    m.set([.5, 0, 0, 0, 0, 1.8, 0, 0, 0, 0, .5, 0, you.x, you.y + .9, you.z, 1]);
-    renderer.draw(box, m, { tint: [1, .85, .1, 1], unlit: true });
     // labels
-    const on = $('#showlabels').checked;
+    const on = $('#showlabels').checked && !playing;
     let n = 0;
     if (on) for (const a of sim.animals) {
         if (n >= 160) break;
@@ -350,6 +374,92 @@ demo.draw = camera => {
         n++;
     }
     for (let i = n; i < pool.length; i++) pool[i].style.display = 'none';
+    if (playing && player) { player.draw(camera); daze.draw(); }
+};
+
+// ---- play: walk + shoot in the sandbox; the animals see you, may charge you ----
+let player, menuCamera, health = 1, deadFor = 0, shots = 0;
+const daze = new Daze(layer), knock = new Knockdown({ eye: 1.7 });
+knock.onblink = () => daze.clear(.3);
+const colliders = [
+    ...trees.map(t => { const y = terrain.groundAt(t.x, t.z); return { kind: 'cylinder', x: t.x, z: t.z, radius: t.r, bottom: y - 1, top: y + t.h }; }),
+    ...segments.map(sg => { const y0 = Math.min(terrain.groundAt(sg.ax, sg.az), terrain.groundAt(sg.bx, sg.bz)), y1 = Math.max(terrain.groundAt(sg.ax, sg.az), terrain.groundAt(sg.bx, sg.bz));
+        return { kind: 'box', min: [Math.min(sg.ax, sg.bx) - .08, y0 - .5, Math.min(sg.az, sg.bz) - .08], max: [Math.max(sg.ax, sg.bx) + .08, y1 + 1.15, Math.max(sg.az, sg.bz) + .08] }; }),
+];
+const height = a => Math.max(.3, a.body.size * (a.preset.medium === 'water' ? .3 : .6));
+const cast = nearest(
+    (f, t) => castGround((x, z) => terrain.groundAt(x, z), f, t, 1.5, 'ground'),
+    (f, t) => {
+        let best = null;
+        const minX = Math.min(f[0], t[0]) - 5, maxX = Math.max(f[0], t[0]) + 5, minZ = Math.min(f[2], t[2]) - 5, maxZ = Math.max(f[2], t[2]) + 5;
+        for (const a of sim.animals) {
+            if (a.x < minX || a.x > maxX || a.z < minZ || a.z > maxZ) continue;
+            const h = castCylinder(a.x, a.z, Math.max(.12, a.body.size * .25), a.y, a.y + height(a), f, t);
+            if (h && (!best || h.t < best.t)) { h.target = a; h.surface = 'flesh'; best = h; }
+        }
+        return best;
+    },
+    ...trees.map(tr => (f, t) => { const y = terrain.groundAt(tr.x, tr.z), h = castCylinder(tr.x, tr.z, tr.r, y, y + tr.h * .45, f, t); if (h) h.surface = 'wood'; return h; }),
+);
+async function loadPlayer() {
+    const { Player } = await import('@polywar/player');
+    const { CHARACTERS } = await import('@polywar/characters');
+    const at = [farm[0] - 40, 0, farm[1] + 10];
+    at[1] = terrain.groundAt(at[0], at[2]);
+    player = new Player(layer, renderer, {
+        ground: (x, z) => terrain.groundAt(x, z), colliders: () => colliders, cast,
+        character: CHARACTERS['ww2-soldier-us'].url, worldDrawn: () => demo.endOcclusion?.(),
+        surface: () => 'dirt', guns: ['kar98k', 'stg-44', 'm1911'],
+    }, {
+        hit: (bullet, hit) => {
+            const a = hit.target;
+            if (!a?.preset) return;
+            // a rifle round: small animals drop in one, a cow takes a few, a t-rex many
+            sim.hurt(a, Math.min(1, 7 / (Math.sqrt(a.body.mass) + 4)), 'you');
+        },
+        exit: stop,
+    }, at);
+    player.setting.pose = () => knock.active ? knock : undefined;
+    await player.ready;
+}
+async function play() {
+    if (!player) { $('#play').textContent = 'loading…'; await loadPlayer(); $('#play').textContent = 'play (walk + shoot)'; }
+    playing = true; health = 1;
+    document.body.classList.add('playing'); $('#hud').hidden = false;
+    sim.entities = [you];
+    menuCamera ??= layer.camera;
+    layer.camera = new Camera({ near: .1, far: 6000, controllers: [player.controller] });
+}
+function stop() {
+    playing = false; sim.entities = [];
+    document.body.classList.remove('playing'); $('#hud').hidden = true;
+    if (menuCamera) layer.camera = menuCamera;
+}
+$('#play').onclick = play;
+window.play = play;
+// an animal reached you: hurt, pushed, dazed; a heavy charge knocks you down
+sim.onstrike = (a, e, hit) => {
+    if (!playing || deadFor > 0) return;
+    const push = Math.min(12, a.body.mass * (hit.speed + 1.5) / 80 * .12);
+    const v = [hit.direction[0] * push, .4 + push * .25, hit.direction[1] * push];
+    health = Math.max(0, health - hit.damage * .35);
+    daze.hit(Math.min(1, .15 + push / 10));
+    player.hit(v, 8 + push * 6);
+    const r = layer.camera.rotation;
+    if ((push > 3.5 || health <= 0) && knock.hit(Math.min(1, .25 + push / 10), v, r.y, r.x, health <= 0 ? 5 : 0)) player.limp(v);
+    if (health <= 0) deadFor = 8;
+};
+const playTick = dt => {
+    const f = player.mover.feet;
+    you.x = f[0]; you.y = f[1]; you.z = f[2];
+    if (player.shots > shots) { shots = player.shots; sim.emit({ kind: 'gunshot', x: f[0], y: f[1] + 1.6, z: f[2], loud: 900, source: 'you' }); }
+    knock.update(dt, layer.camera ? layer.camera.rotation.x - knock.pitch : 0);
+    if (player.ragdoll && knock.phase !== 'fall' && knock.phase !== 'down') player.rise();
+    daze.blink = knock.blink;
+    daze.update(dt);
+    if (deadFor > 0 && (deadFor -= dt) <= 0) health = 1;
+    else if (deadFor <= 0) health = Math.min(1, health + dt * .01);
+    $('#hp b').style.width = health * 100 + '%';
 };
 
 populate();

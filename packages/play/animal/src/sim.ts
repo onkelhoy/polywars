@@ -45,6 +45,8 @@ export class Animals {
     time = 0;
     o: Required<SimOptions>;
     stats = { near: 0, mid: 0, far: 0, thinks: 0 };
+    /** an animal reached an entity it attacks: `speed` closing m/s, `damage` 0..1 of a grown human (the game knocks / hurts) */
+    onstrike?: (a: Animal, e: Entity, hit: { speed: number; damage: number; direction: [number, number] }) => void;
     /** every event, for drawing / audio */
     onevent?: (e: Event) => void;
     private byId = new Map<number, Animal>();
@@ -52,6 +54,7 @@ export class Animals {
     private meat = new Map<number, number>();
     private distress = new Map<number, { about: number; source?: number | string; x: number; z: number; at: number }>();
     private lastCall = new Map<number, number>();
+    private lastStrike = new Map<number, number>();
     private rnd: () => number;
     private groupIds = 0;
     private thinkCount = 0;
@@ -76,7 +79,7 @@ export class Animals {
     }
 
     /** a group the size the preset says (young linked to mothers, a grown male first if `leaderMale`) */
-    spawn(preset: Preset, x: number, z: number, o: { count?: number; owner?: string } = {}) {
+    spawn(preset: Preset, x: number, z: number, o: { count?: number; owner?: string; traits?: AnimalOptions["traits"]; sex?: AnimalOptions["sex"]; age?: number; state?: Partial<Animal["state"]> } = {}) {
         const g: Group = { id: ++this.groupIds, preset, members: [], home: { x, z } };
         this.groups.set(g.id, g);
         const [lo, hi] = preset.group ?? [1, 1];
@@ -86,13 +89,15 @@ export class Animals {
         const young = Math.floor(count * (preset.young ?? 0));
         const adultAge = (typeof preset.body.adult === "number" ? preset.body.adult : preset.body.adult[0]);
         for (let i = 0; i < count; i++) {
-            const isYoung = i >= count - young && count > 1;
+            const isYoung = o.age === undefined && i >= count - young && count > 1;
             const ang = this.rnd() * Math.PI * 2, r = spread * Math.sqrt(this.rnd());
             const a = this.add({
                 preset, x: x + Math.cos(ang) * r, z: z + Math.sin(ang) * r, owner: o.owner,
                 sex: i === 0 && preset.leaderMale ? "male" : i > 0 && i < count - young && preset.leaderMale ? "female" : undefined,
-                age: isYoung ? adultAge * (.1 + .7 * this.rnd()) : undefined,
+                age: o.age ?? (isYoung ? adultAge * (.1 + .7 * this.rnd()) : undefined), traits: o.traits,
+                ...(o.sex ? { sex: o.sex } : {}),
             }, g);
+            if (o.state) Object.assign(a.state, o.state);
             if (isYoung) {
                 const mothers = g.members.filter(m => !m.young && m.sex === "female");
                 const m = mothers[Math.floor(this.rnd() * mothers.length)];
@@ -722,6 +727,8 @@ export class Animals {
             dx += Math.cos(a.heading) * back; dz -= Math.sin(a.heading) * back;
             if (a.target && !this.medium(a, a.target.x, a.target.z)) a.target = undefined;
         }
+        // tiny wishes = stand still (settles a herd instead of shuffling)
+        if (Math.hypot(dx, dz) < a.body.walk * .15) { dx = 0; dz = 0; }
         // limited push + turn, heavier = slower to change
         const acc = (3 + 15 / (1 + Math.cbrt(a.body.mass) / 3)) * dt;
         let ex = dx - a.vx, ez = dz - a.vz;
@@ -741,11 +748,12 @@ export class Animals {
         const wantV = Math.hypot(dx, dz);
         a.stuck = wantV > .5 && Math.hypot(a.vx, a.vz) < wantV * .25 ? a.stuck + dt : Math.max(0, a.stuck - dt);
         if (a.stuck > 2.5) { a.stuck = 0; a.target = undefined; a.next = Math.min(a.next, this.time + .1); }
-        if (v > .08) {
+        // face where it really goes (no twitching from small shoves while standing)
+        if (v > Math.max(.1, a.body.walk * .3)) {
             const want = Math.atan2(a.vx, a.vz), turn = 8 / (1 + Math.cbrt(a.body.mass) / 4) * dt;
             let dh = want - a.heading;
             dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-            a.heading += clamp(dh, -turn, turn);
+            a.heading += clamp(dh * Math.min(1, dt * 5), -turn, turn);
         }
         a.y = this.groundY(a, undefined, dt);
         // contact: bites / kicks, eating, drinking
@@ -753,6 +761,18 @@ export class Animals {
         if (tg && (act === "hunt" || act === "attack" || act === "defend") && tg.alive) {
             const d = Math.hypot(tg.x - a.x, tg.z - a.z);
             if (d < a.body.reach + tg.body.size * .5 + .3) this.hurt(tg, a.body.damage * Math.sqrt(a.body.mass / tg.body.mass) * dt * (.5 + t.aggression), a.id);
+        }
+        const te = a.target?.entity ? this.entities.find(e => e.id === a.target!.entity) : undefined;
+        if (te && (act === "attack" || act === "defend" || act === "hunt")) {
+            const ox = te.x - a.x, oz = te.z - a.z, d = Math.hypot(ox, oz) || .01;
+            const last = this.lastStrike.get(a.id) ?? -9;
+            if (d < a.body.reach + .4 && this.time - last > 1.1) {
+                this.lastStrike.set(a.id, this.time);
+                const closing = Math.max(0, (a.vx * ox + a.vz * oz) / d);
+                this.onstrike?.(a, te, { speed: closing, damage: clamp(a.body.damage * Math.sqrt(a.body.mass / 80) * (.6 + t.aggression) * (1 + closing * .15)), direction: [ox / d, oz / d] });
+                // butted: back off a step, then come again
+                a.vx -= ox / d * 2; a.vz -= oz / d * 2;
+            }
         }
         if (tg && act === "hunt" && !tg.alive) { const pk = a.group ? this.groups.get(a.group) : undefined; if (pk) { pk.feast = tg.id; pk.hunt = undefined; for (const m of pk.members) m.next = Math.min(m.next, this.time + .3); } a.action = "eat"; a.phase = "carcass"; a.since = 0; this.emit({ kind: "call", x: a.x, y: a.y, z: a.z, loud: 120, source: a.id }); }
         if (act === "eat") {

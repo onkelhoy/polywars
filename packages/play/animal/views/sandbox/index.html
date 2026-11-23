@@ -12,6 +12,11 @@
 <body>
     <pw-viewport near=".2" far="6000" speed="30" max-distance="2500"></pw-viewport>
     <div id="labels"></div>
+    <div id="hud" hidden>
+        <div id="cross">+</div>
+        <div id="hp"><b></b></div>
+        <output id="hint">WASD walk · shift run · mouse fire / aim · R reload · 1-3 guns · Esc back to the sandbox</output>
+    </div>
     <aside>
         <h1>animals</h1>
         <output id="info"></output>
@@ -33,15 +38,25 @@
             <label><input id="showlabels" type="checkbox" checked /> labels</label>
         </fieldset>
         <fieldset>
-            <legend>spawn (at the view centre)</legend>
-            <div id="spawn" class="grid"></div>
-            <div class="buttons"><button id="populate">populate by biome</button><button id="clear">clear</button></div>
+            <legend>spawn</legend>
+            <label>animal <select id="kind"></select></label>
+            <label>count <input id="count" type="number" min="1" max="200" value="1" /></label>
+            <label>sex <select id="sex"><option value="">rolled</option><option>male</option><option>female</option></select></label>
+            <label><input class="pin" data-for="age" type="checkbox" /> age (years) <input id="age" type="range" min="0" max="30" step=".1" value="1" /><span></span></label>
+            <label><input class="pin" data-for="hunger" type="checkbox" /> hunger <input id="hunger" type="range" min="0" max="1" step=".01" value=".8" /><span></span></label>
+            <details><summary>traits (ticked = pinned, else rolled)</summary><div id="pins"></div></details>
+            <div class="buttons"><button id="place" type="button">place at view centre</button><button id="populate">populate</button><button id="clear">clear</button></div>
+            <p class="hint">Or shift click the ground to place.</p>
+        </fieldset>
+        <fieldset id="tune" hidden>
+            <legend>selected: base traits (live)</legend>
+            <div id="tuneRows"></div>
         </fieldset>
         <fieldset>
-            <legend>you</legend>
-            <label>danger <input id="danger" type="range" min="0" max="1" step=".01" value=".7" /><span></span></label>
-            <label>click <select id="click"><option value="shoot">shoot (gunshot + hit)</option><option value="bang">bang (gunshot only)</option><option value="select">select</option></select></label>
-            <p class="hint">"you" stands where the camera looks (yellow). Dogs belong to you. Hover a cube for its state, click per the mode.</p>
+            <legend>click</legend>
+            <label>click <select id="click"><option value="select">select</option><option value="bang">bang (gunshot only)</option><option value="shoot">shoot (gunshot + hit)</option></select></label>
+            <p class="hint">Hover an animal for its state, Esc lets go. The observer camera is invisible to animals; play to be there.</p>
+            <button id="play" type="button">play (walk + shoot)</button>
         </fieldset>
     </aside>
     <section id="card" hidden></section>

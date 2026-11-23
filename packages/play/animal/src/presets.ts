@@ -29,6 +29,14 @@ export const PRESETS: Record<string, Preset> = {
         traits: { aggression: [0, .1], flock: [.9, 1], curiosity: [.1, .3], fear: [.6, .8], empathy: [.1, .3], playful: [.1, .3], intelligence: [.2, .3], wary: [.4, .6], wild: [.05, .2], pet: [.1, .2], loyal: [.2, .3], focus: [.3, .5], patience: .8, risk: [0, .1] },
         rules: [{ from: "male", to: "aggression", amount: .3 }],
     },
+    goat: {
+        id: "goat", names: { young: "kid", male: "billy", female: "nanny" }, tags: ["livestock", "grazer", "small"], color: "#d8cfc0",
+        medium: "land", diet: "grass", social: "herd", group: [4, 10], young: .3, males: .2, leaderMale: true, activity: "day", biomes: { hills: 1, mountain: .9, plateau: .7, grassland: .5 },
+        pace: { hunger: 4, thirst: 10, awake: 14, sleep: 4, digest: 2 },
+        body: body({ size: [1, 1.3], mass: [35, 80], walk: [.9, 1.2], run: [7, 9], sight: [60, 80], fov: 330, fur: [.5, .7], heat: [.4, .6], lifespan: 15, adult: 1, reach: 1, damage: .18 }),
+        traits: { aggression: [.25, .45], flock: [.6, .8], curiosity: [.7, .95], fear: [.3, .5], empathy: [.3, .5], playful: [.4, .7], intelligence: [.5, .7], territorial: [.4, .6], berserk: [.1, .3], wary: [.3, .5], wild: [.2, .35], pet: [.2, .4], loyal: [.2, .4], focus: [.3, .5], patience: [.2, .4], risk: [.4, .6] },
+        rules: [{ from: "male", to: "aggression", amount: .4 }, { from: "male", to: "territorial", amount: .4 }, { from: "young", to: "playful", amount: .6 }],
+    },
     pig: {
         id: "pig", names: { young: "piglet", male: "boar", female: "sow" }, tags: ["livestock", "medium"], color: "#e7a7a0",
         medium: "land", diet: "omni", social: "herd", group: [3, 8], young: .4, males: .2, activity: "day", biomes: { grassland: 1, forest: .8 },

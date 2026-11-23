@@ -31,3 +31,10 @@ output { display: block; white-space: pre; font-variant-numeric: tabular-nums; c
 #card .bar s { position: absolute; top: -1px; bottom: -1px; width: 2px; background: #fff8; }
 #card .row span { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 #card .meta { color: var(--text-secondary); }
+
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+#cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; font: 20px monospace; text-shadow: 0 0 3px #000; }
+#hp { position: absolute; left: 50%; bottom: 24px; width: 260px; height: 10px; transform: translateX(-50%); background: #0007; border-radius: 5px; overflow: hidden; }
+#hp b { display: block; height: 100%; background: #e2463b; width: 100%; }
+#hint { position: absolute; left: 12px; bottom: 12px; color: #fff; text-shadow: 0 0 3px #000; font-size: 12px; }
+body.playing aside, body.playing #card, body.playing pw-viewport::part(bar) { display: none; }
