@@ -3,20 +3,21 @@
   "description": "Breakable structures: pieces (planks, posts, walls) linked by contact, hp per piece, wood splits at the hit, pieces cut off from the ground fall as clusters.",
   "keywords": [
     "papit",
-    "node",
+    "web-component",
     "typescript",
     "destruction"
   ],
   "version": "0.0.1",
   "scripts": {
-    "build": "npx @papit/build --error",
+    "build": "npx @papit/build -- --error --ancestors",
     "watch": "tsc -w",
-    "start": "npm run build -- --dev && node ./lib/bundle.js",
-    "test": "node --test tests/**/*.test.js",
-    "test:only": "node --test --test-only tests/**/*.test.js",
+    "start": "npx @papit/server --info --live",
+    "test": "npx playwright test -c tests/playwright.config.ts",
     "preversion": "papit-version",
     "postversion": "papit-version",
-    "component": "npm create @papit -- --component"
+    "component": "npm create @papit -- --component",
+    "test:update-snapshots": "npx playwright test --update-snapshots -c tests/playwright.config.ts",
+    "test:chrome": "npm test -- --project=chromium"
   },
   "main": "./lib/bundle.js",
   "types": "./lib/bundle.d.ts",
@@ -53,8 +54,12 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@types/node": "22.10.2",
-    "typescript": "5.9.3"
+    "@playwright/test": "1.64.1",
+    "playwright": "1.64.1",
+    "typescript": "5.9.3",
+    "@papit/theme": "*",
+    "@papit/translator": "*",
+    "@papit/codeblock": "*"
   },
   "browserslist": [
     "defaults",
@@ -63,8 +68,9 @@
   ],
   "papit": {
     "publish": true,
-    "type": "node",
+    "type": "browser",
     "main": "destruction",
+    "htmlprefix": "",
     "components": {
       "destruction": {
         "className": "Destruction"
