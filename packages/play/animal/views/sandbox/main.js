@@ -37,8 +37,8 @@ const box = upload(layer.gl, new MeshBuilder().box([1, 1, 1, 1]).build());
 // ---- real meshes per preset (cube when none); clips picked from what the model has ----
 const MODELS = {
     cattle: a => a.sex === 'male' && !a.young ? 'ultimate/Bull' : 'ultimate/Cow', sheep: () => 'farm/Sheep', pig: () => 'farm/Pig', horse: () => 'ultimate/Horse',
-    deer: a => a.sex === 'male' && !a.young ? 'ultimate/Stag' : 'ultimate/Deer', wolf: () => 'ultimate/Wolf', fox: () => 'ultimate/Fox', dog: () => 'ultimate/Husky', goat: () => 'ultimate/Alpaca',
-    fish: () => 'fish/Fish1', dolphin: () => 'fish/Dolphin', shark: () => 'fish/Shark', trex: () => 'dinosaurs/Trex',
+    deer: a => a.sex === 'male' && !a.young ? 'ultimate/Stag' : 'ultimate/Deer', wolf: () => 'ultimate/Wolf', fox: () => 'ultimate/Fox', dog: () => 'ultimate/Husky', chicken: () => 'birds/Goose', goose: () => 'birds/Goose', goat: () => 'ultimate/Alpaca',
+    fish: () => 'fish/Fish1', dolphin: () => 'fish/Dolphin', shark: () => 'fish/Shark', trex: () => 'dinosaurs/Trex', velociraptor: () => 'dinosaurs/Velociraptor', triceratops: () => 'dinosaurs/Triceratops', stegosaurus: () => 'dinosaurs/Stegosaurus', apatosaurus: () => 'dinosaurs/Apatosaurus', parasaurolophus: () => 'dinosaurs/Parasaurolophus',
 };
 const models = {};
 await Promise.all([...new Set(Object.values(MODELS).flatMap(f => [f({ sex: 'male' }), f({ sex: 'female' })]))].map(async name => {
@@ -48,12 +48,13 @@ const CLIPS = {
     run: ['Gallop', 'Run', 'Swim'], walk: ['Walk', 'WalkSlow', 'Swim'], slow: ['WalkSlow', 'Walk', 'Swim'], eat: ['Eating', 'Idle_Headlow', 'Idle_2_HeadLow', 'Idle', 'Swim'],
     rest: ['Idle_Headlow', 'Idle_2_HeadLow', 'Idle_2', 'Idle', 'Swim'], idle: ['Idle', 'Swim'], attack: ['Attack_Headbutt', 'Attack', 'Attack_Kick', 'Gallop', 'Run', 'Swim'], dead: ['Death'],
 };
-const clipOf = (model, kind) => { for (const n of CLIPS[kind]) { const c = model.animation(n); if (c) return c; } return model.animations?.[0]; };
+const clipOf = (model, kind) => { for (const n of CLIPS[kind]) { const c = model.animation(n) ?? model.animations?.find(a => a.name.endsWith('_' + n) && !(kind !== 'dead' && a.name.endsWith('_Death'))); if (c) return c; } return model.animations?.find(a => /idle/i.test(a.name)) ?? model.animations?.[0]; };
 const anim = new Map();
 /** id -> { doll, k } ragdoll of a dead one (null: no four legs found) */
 const dolls = new Map();
 window.dolls = dolls;
 window.models = models;
+window.PRESETS = PRESETS;
 
 // ---- world for the animals ----
 const ui = { hour: 10, rain: 0, season: .4, danger: .7 };
@@ -113,8 +114,12 @@ for (const bd of farmLayout?.buildings ?? []) {
 }
 const cellOf = id => farmLayout.cells[id];
 const inQuad = (q, x, z) => { let inside = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) { const [xi, zi] = q[i], [xj, zj] = q[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; } return inside; };
-const ANIMAL = { cow: 'cattle', sheep: 'sheep', horse: 'horse', pig: 'pig' };
-const pens = (farmLayout?.pastures ?? []).filter(p => ANIMAL[p.animal] && p.cells.length).map(p => ({ id: ANIMAL[p.animal], cells: p.cells.map(cellOf), count: Math.min(14, 3 + p.cells.length * 2) }));
+const ANIMAL = { cow: 'cattle', sheep: 'sheep', horse: 'horse', pig: 'pig', chicken: 'chicken' };
+// a fenced run (chickens) has no cells: its line is the pen (one cell made of it)
+const pens = (farmLayout?.pastures ?? []).filter(p => ANIMAL[p.animal] && (p.cells.length || p.run?.length > 2)).map(p => {
+    const cells = p.cells.length ? p.cells.map(cellOf) : [{ corners: p.run, x: p.run.reduce((s, q) => s + q[0], 0) / p.run.length, z: p.run.reduce((s, q) => s + q[1], 0) / p.run.length }];
+    return { id: ANIMAL[p.animal], cells, count: p.cells.length ? Math.min(14, 3 + p.cells.length * 2) : 10 };
+});
 for (const p of pens) { const c = p.cells[Math.floor(p.cells.length / 2)]; troughs.push({ x: c.x, z: c.z, r: .5, pen: p }); p.x = p.cells[0].x; p.z = p.cells[0].z; }
 const inPen = (x, z) => pens.find(p => p.cells.some(c => inQuad(c.corners, x, z)));
 sim.setObstacles({ segments, circles: [...trees, ...troughs] });
@@ -161,7 +166,7 @@ const spawnAt = (id, x, z, extra = {}, preset) => {
         if (okFor(p, px, pz)) return sim.spawn(p, px, pz, { owner: id === 'dog' ? 'you' : undefined, ...extra });
     }
 };
-const HOW_MANY = { cattle: 2, sheep: 1, horse: 1, pig: 1, goat: 2, deer: 3, wolf: 2, fox: 3, bear: 1, cat: 1, fish: 8, dolphin: 2, shark: 1, crow: 3 };
+const HOW_MANY = { goose: 2, cattle: 2, sheep: 1, horse: 1, pig: 1, goat: 2, deer: 3, wolf: 2, fox: 3, bear: 1, cat: 1, fish: 8, dolphin: 2, shark: 1, crow: 3 };
 const populate = () => {
     for (const p of pens) { const c = p.cells[Math.floor(p.cells.length / 2)]; sim.spawn(PRESETS[p.id], c.x, c.z, { count: p.count }); }
     for (const [id, n] of Object.entries(HOW_MANY)) {
@@ -388,7 +393,19 @@ const draw = camera => {
             const rate = kind === 'run' ? v / (a.body.run * .7) : kind === 'walk' || kind === 'slow' ? Math.max(.4, v / a.body.walk) : 1;
             st.t += dt * rate;
             if (d < 200 || kind === 'dead') model.pose(st.clip, kind === 'dead' ? Math.min(st.t, (st.clip?.duration ?? 1) - .01) : st.t, kind !== 'dead');
-            model.draw(renderer, Matrix4.create(root), tint ? { tint } : {});
+            // no clips (the goose): waddle when walking, head down when eating, on its side dead
+            if (!model.animations?.length) {
+                const wob = Math.sin(st.t * 14) * .12 * Math.min(1, v / a.body.walk), pitch = !a.alive ? 0 : act === 'eat' ? .45 : act === 'sleep' ? -.1 : 0, roll = a.alive ? wob : 1.4;
+                const cr = Math.cos(roll), sr = Math.sin(roll), cp = Math.cos(pitch), sp = Math.sin(pitch);
+                // yaw * pitch(x) * roll(z), scaled
+                const R = [cr, sr, 0, -sr * cp, cr * cp, sp, sr * sp, -cr * sp, cp];
+                const Y = [c, 0, -sn, 0, 1, 0, sn, 0, c];
+                const m3 = (A, B) => [0, 1, 2].flatMap(j => [0, 1, 2].map(i => A[i] * B[j * 3] + A[3 + i] * B[j * 3 + 1] + A[6 + i] * B[j * 3 + 2]));
+                const M = m3(Y, R), bob = a.alive ? Math.abs(Math.sin(st.t * 14)) * .03 * a.body.size * Math.min(1, v) : 0;
+                root.splice(0, 16, M[0] * k, M[1] * k, M[2] * k, 0, M[3] * k, M[4] * k, M[5] * k, 0, M[6] * k, M[7] * k, M[8] * k, 0, a.x, a.y + bob, a.z, 1);
+            }
+            const birdTint = a.preset.id === 'chicken' ? [1, .92, .78, 1] : undefined;
+            model.draw(renderer, Matrix4.create(root), tint ? { tint } : birdTint ? { tint: birdTint } : {});
             continue;
         }
         const sz = Math.max(a.body.size, .12), w = sz * .42, hgt = sz * (a.action === 'sleep' || a.action === 'rest' ? .3 : .5);
