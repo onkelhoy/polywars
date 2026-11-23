@@ -445,6 +445,24 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     }
     const yawQ = h => { const a = Math.atan2(-h[2], h[0]); return [0, Math.sin(a / 2), 0, Math.cos(a / 2)]; };
     const hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+    /** cells with no surface point of the piece (within the wall's thickness) are gone from the start */
+    function carve(w, { pts, at, q, k }) {
+        const X = rot(w.rotation, [1, 0, 0]), Y = rot(w.rotation, [0, 1, 0]), Z = rot(w.rotation, [0, 0, 1]);
+        const cw = w.size[0] / w.cols, ch = w.size[1] / w.rows, live = new Uint8Array(w.hp.length);
+        let n = 0;
+        for (let i = 0; i + 2 < pts.length; i += 3) {
+            const v = rot(q, [pts[i] * k, pts[i + 1] * k, pts[i + 2] * k]), d = [v[0] + at[0] - w.at[0], v[1] + at[1] - w.at[1], v[2] + at[2] - w.at[2]];
+            const lz = d[0] * Z[0] + d[1] * Z[1] + d[2] * Z[2];
+            if (Math.abs(lz) > w.size[2] / 2 + .12) continue;
+            const ci = Math.floor((d[0] * X[0] + d[1] * X[1] + d[2] * X[2] + w.size[0] / 2) / cw), cj = Math.floor((d[0] * Y[0] + d[1] * Y[1] + d[2] * Y[2] + w.size[1] / 2) / ch);
+            if (ci < 0 || cj < 0 || ci >= w.cols || cj >= w.rows) continue;
+            if (!live[cj * w.cols + ci]) { live[cj * w.cols + ci] = 1; n++; }
+        }
+        // too few points to tell (an unbaked piece): leave it whole
+        if (n < w.hp.length * .2) return;
+        for (let c = 0; c < w.hp.length; c++) if (!live[c]) w.hp[c] = 0;
+        w.version++;
+    }
     /** a flat piece lying in a wall's face (within 15 cm of its plane, inside its span) */
     function onWall(w, p) {
         const n = rot(w.rotation, [0, 0, 1]), xa = rot(w.rotation, [1, 0, 0]), d = p.at.map((v, k) => v - w.at[k]);
@@ -476,7 +494,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             if (boxy && v >= 0 && (!b.copy || (p.fill ?? 1) > .85)) {
                 const [h1, h2] = [0, 1, 2].filter(k => k !== v).sort((a, c) => p.size[c] - p.size[a]);
                 const H = p.size[v], A = p.size[h1], B = p.size[h2];
-                const wall = (at, size, h) => walls.push({ wall: new Wall({ at, size, rotation: yawQ(h), material: p.material, cell: cellOf(size[0], size[1]), onloose, grounded: onGround }), look, version: -1, mesh: null, ground: onGround });
+                const wall = (at, size, h) => walls.push({ shape: p.shape && { pts: p.shape, at: p.at, q: p.rotation, k: p.k ?? 1 }, wall: new Wall({ at, size, rotation: yawQ(h), material: p.material, cell: cellOf(size[0], size[1]), onloose, grounded: onGround }), look, version: -1, mesh: null, ground: onGround });
                 if (H > (b.copy ? .8 : 1.5) && A > 1.2 && B < 1) { wall(p.at, [A, H, Math.max(B, t)], ax[h1]); continue; }
                 // a solid block on the ground: its four sides as walls, hollow inside (a roof block up top stays a piece)
                 if (H > 1.5 && A > 1.2 && B > 1.2 && onGround) {
@@ -490,12 +508,14 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             // any other big thin slab (a roof, a hangar's arched rib, a slanted panel): a wall in its own frame
             // (long x, middle y, thin z), held by what's under it rather than the ground
             if (!p.hull && !b.copy && p.size[2] < 1 && p.size[1] > 1.2 && p.size[0] > 1.2) {
-                walls.push({ wall: new Wall({ at: p.at, size: [p.size[0], p.size[1], Math.max(p.size[2], t)], rotation: p.rotation, material: p.material, cell: cellOf(p.size[0], p.size[1]), onloose, grounded: false }), look, version: -1, mesh: null, ground: false });
+                walls.push({ shape: p.shape && { pts: p.shape, at: p.at, q: p.rotation, k: p.k ?? 1 }, wall: new Wall({ at: p.at, size: [p.size[0], p.size[1], Math.max(p.size[2], t)], rotation: p.rotation, material: p.material, cell: cellOf(p.size[0], p.size[1]), onloose, grounded: false }), look, version: -1, mesh: null, ground: false });
                 continue;
             }
             rest.push({ at: p.at, size: p.size.map(x => Math.max(x, .02)), rotation: p.rotation, material: p.material, data: { mesh: b.copy ? p.mesh : [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part] }], scale: p.k ?? 1 } });
         }
         b.walls = walls;
+        // a wall keeps only the cells its piece's surface covers (a gable stays a triangle, a bunker's slits open)
+        for (const w of walls) if (w.shape) carve(w.wall, w.shape);
         // skins seen before the walls existed (pieces come in any order): drop those on a wall too
         if (b.copy) for (let i = rest.length - 1; i >= 0; i--) if ((Math.min(...rest[i].size) < .03 || Math.max(...rest[i].size) < 1.2) && walls.some(w => onWall(w.wall, rest[i]))) rest.splice(i, 1);
         b.st = new Structure(rest, { ground: (x, z, y) => range.ground(x, z, y === undefined ? (b.floor ?? Infinity) + .3 : y + .3), holds: q => walls.some(w => w.wall.holds(q)), onloose, link: .06 });
