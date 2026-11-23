@@ -168,7 +168,8 @@ export class Structure {
         if (material === "wood" && length > Math.max(.35, thick * 3) && piece.hp > -piece.maxHp * 1.5)
         {
             const u = Math.max(-.35, Math.min(.35, dot(sub(at, piece.at), ax) / length)) * length;
-            const zone = Math.min(length * .45, Math.max(thick * 4, .3));
+            // a clean-ish snap: a short torn zone, a couple of splinters (not a cloud of bits)
+            const zone = Math.min(length * .25, Math.max(thick * 2, .15));
             const halves: Piece[] = [];
             for (const side of [-1, 1])
             {
@@ -183,11 +184,12 @@ export class Structure {
                 this.snapped.add(half);
             }
             const zs = [...size] as Vec3; zs[long] = zone;
-            this.shards(piece, add(piece.at, scale(ax, u)), zs, long, stretch, 7, push, halves);
+            this.shards(piece, add(piece.at, scale(ax, u)), zs, long, stretch, 3, push, halves);
             return;
         }
         // short wood / overkill: all shards (grain stretched); concrete / metal: chunky Voronoi rubble
-        this.shards(piece, piece.at, size, long, material === "wood" ? stretch : [1, 1, 1], material === "wood" ? 5 : 6, push, []);
+        // thick wood: a few big splinters; concrete / stone: chunky rubble
+        this.shards(piece, piece.at, size, long, material === "wood" ? stretch : [1, 1, 1], material === "wood" ? 3 : 6, push, []);
     }
 
     /**
