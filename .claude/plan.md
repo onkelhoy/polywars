@@ -4,7 +4,7 @@
 Everything is on `main` (farm, smoke, explosion, knockdown, grenades, camp upgrade, gun drop, fx fixes). Smoke 4 done, jeep 7 was already done. Open: arms-grip 5 (grab animation: owner designs). Vehicles round: motorbike + ragdoll + close-dark merged to main (needs check below). Next: fighter round 1 check, then bomber.
 
 ## Animals round 1 (feature/animals): needs check (owner)
-`@polywar/animal` (packages/play): presets with ranges + per animal roll, live traits = base + rules (state / age / sex / weather / social -> traits, abilities), needs (digest -> sleepy), senses, herd / pack / school / swarm, scored actions, steering, gunshot / distress / death events, near / mid / far detail. View `animal/views/sandbox` (cubes + labels + state card, shoot).
+`@polywar/animal` (packages/play): presets with ranges + per animal roll, live traits = base + rules (state / age / sex / weather / social -> traits, abilities), needs (digest -> sleepy), senses, herd / pack / school / swarm, scored actions, steering, gunshot / distress / death events, near / mid / far detail. View `animal/views/sandbox` (meshes + labels + state card, shoot, pens, trees). Round 2: no insects, pack hunts / feasts together, `setObstacles` (fences / trees), `world.drink` troughs.
 Next: owner tunes presets / rules, then models + clips, quadruped ragdoll (weight), animals in camp / farm.
 
 ## Needs in-game check (owner)

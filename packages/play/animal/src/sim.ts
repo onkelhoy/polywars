@@ -1,6 +1,6 @@
 import { Animal, random, type AnimalOptions } from "./animal";
 import { ramp } from "./rules";
-import type { Action, Entity, Event, Point, Preset, Tier, World } from "./types";
+import type { Action, Circle, Entity, Event, Obstacles, Point, Preset, Segment, Tier, World } from "./types";
 
 export interface Group {
     id: number;
@@ -8,6 +8,8 @@ export interface Group {
     members: Animal[];
     /** prey the pack works on */
     hunt?: number;
+    /** carcass the pack eats */
+    feast?: number;
     /** swarm / herd home spot */
     home: { x: number; z: number };
     /** shared wander goal */
@@ -389,14 +391,27 @@ export class Animals {
         const memThreat = a.memory.threat && this.time - a.memory.threat.at < 25 ? a.memory.threat : undefined;
         sc.flee = s.fear > .12 && memThreat ? s.fear * 1.3 * (1 - s.rage) * (1.15 - t.risk * .5) : 0;
         sc.scan = memThreat ? t.wary * ramp(s.fear, 0, .2) * (1 - ramp(s.fear, .2, .6)) * .9 + .05 : 0;
+        // pack: one hunts -> all join the same prey; a kill -> all eat it together
+        let feast = false;
+        if (g && g.members.length > 1) {
+            const h = g.hunt ? this.byId.get(g.hunt) : undefined;
+            if (g.hunt && (!h || (h.alive && Math.hypot(h.x - a.x, h.z - a.z) > 400))) g.hunt = undefined;
+            else if (h && !h.alive) { g.feast = h.id; g.hunt = undefined; }
+            else if (h && this.eats(a, h)) { prey = h; preyScore = Math.max(preyScore, 1); }
+            const f = g.feast ? this.byId.get(g.feast) : undefined;
+            if (g.feast && (!f || (this.meat.get(f.id) ?? 0) <= 0)) g.feast = undefined;
+            else if (f) { carcass = f; feast = true; }
+        }
         const grazer = a.preset.diet === "grass" || a.preset.diet === "plankton" || a.preset.diet === "nectar" || a.preset.diet === "omni" || a.preset.diet === "insect";
         const foodHere = grazer ? (w.food?.(a.x, a.z, a.preset.diet) ?? .6) : 0;
         sc.eat = Math.max(
             grazer && s.hunger > .2 ? s.hunger * (.6 + .5 * t.focus) * calm * (.3 + .7 * Math.max(foodHere, a.memory.food ? .6 : .2)) : 0,
-            carcass && s.hunger > .15 ? s.hunger * 1.3 * calm : 0,
+            carcass && (s.hunger > .15 || feast) ? (s.hunger * 1.3 + (feast ? .45 + t.flock * .3 : 0)) * calm : 0,
         );
         sc.hunt = prey && a.preset.eats && (s.hunger > .35 || s.desperation > .2) && a.growth > .6
             ? (s.hunger * (.4 + .6 * t.aggression) * (.5 + t.risk) + s.desperation * .5) * clamp(preyScore) * (1 - s.fear * .8) * (carcass ? .3 : 1) : 0;
+        // the pack's prey: join in even when not that hungry
+        if (prey && g?.hunt === prey.id && a.growth > .6) sc.hunt = Math.max(sc.hunt, (.6 + t.loyal * .4 + t.flock * .2) * (1 - s.fear * .7));
         sc.drink = a.preset.medium !== "water" && s.thirst > .25 ? s.thirst * 1.1 * calm : 0;
         const circ = a.preset.activity === "day" ? .4 + night * .9 : a.preset.activity === "night" ? .4 + (1 - night) * .9 : a.preset.activity === "dusk" ? .5 + Math.abs(night - .5) * 1.2 : .8;
         sc.sleep = s.tired > .3 ? (s.tired * circ + (s.tired > .85 ? .3 : 0)) * calm * calm * (1 - s.hunger * .5) * (1 - threat) : 0;
@@ -494,7 +509,7 @@ export class Animals {
             }
             case "drink": {
                 const m = a.memory.water;
-                if (m && w.water?.(m.x, m.z) !== null) { spot(m.x, m.z); a.phase = Math.hypot(m.x - a.x, m.z - a.z) < 3 ? "drinking" : "to water"; break; }
+                if (m) { spot(m.x, m.z); a.phase = Math.hypot(m.x - a.x, m.z - a.z) < 3 ? "drinking" : "to water"; break; }
                 const found = this.findWater(a);
                 if (found) { a.memory.water = found; spot(found.x, found.z); a.phase = "to water"; }
                 else { if (!keep(4)) spot(a.x + (r() - .5) * 120, a.z + (r() - .5) * 120); a.phase = "search water"; }
@@ -571,6 +586,8 @@ export class Animals {
 
     private findWater(a: Animal) {
         const w = this.world;
+        const tr = w.drink?.(a.x, a.z, 300);
+        if (tr) return { x: tr.x, z: tr.z };
         if (!w.water) return null;
         for (let r = 10; r < 400; r *= 1.5) for (let i = 0; i < 12; i++) {
             const ang = i / 12 * Math.PI * 2, x = a.x + Math.sin(ang) * r, z = a.z + Math.cos(ang) * r;
@@ -592,13 +609,60 @@ export class Animals {
     }
 
     // ---------------------------------------------------------------- move
+    // ---------------------------------------------------------------- obstacles
+    private obs = new Map<number, { c: Circle[]; s: Segment[] }>();
+    /** trees, rocks (circles) and fences, walls (segments) the animals walk round and never through */
+    setObstacles(o: Obstacles) {
+        this.obs.clear();
+        const cell = (i: number, j: number) => { const k = (i + 4096) * 8192 + j + 4096; let c = this.obs.get(k); if (!c) this.obs.set(k, c = { c: [], s: [] }); return c; };
+        const cover = (x0: number, z0: number, x1: number, z1: number, f: (c: { c: Circle[]; s: Segment[] }) => void) => {
+            for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) f(cell(i, j));
+        };
+        for (const c of o.circles ?? []) cover(c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r, k => k.c.push(c));
+        for (const s of o.segments ?? []) cover(Math.min(s.ax, s.bx) - 1, Math.min(s.az, s.bz) - 1, Math.max(s.ax, s.bx) + 1, Math.max(s.az, s.bz) + 1, k => k.s.push(s));
+    }
+    private stamp = 0;
+    private seen = new WeakMap<object, number>();
+    /** each obstacle near x / z once: f(nx, nz, gap) with the push direction and the distance to its surface */
+    private obstacles(x: number, z: number, r: number, f: (nx: number, nz: number, gap: number, seg?: Segment) => void) {
+        if (!this.obs.size) return;
+        const st = ++this.stamp, n = Math.ceil(r / CELL), ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
+        for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+            const c = this.obs.get((ci + i + 4096) * 8192 + cj + j + 4096);
+            if (!c) continue;
+            for (const o of c.c) {
+                if (this.seen.get(o) === st) continue; this.seen.set(o, st);
+                const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz) || .001;
+                if (d - o.r < r) f(dx / d, dz / d, d - o.r);
+            }
+            for (const s of c.s) {
+                if (this.seen.get(s) === st) continue; this.seen.set(s, st);
+                const ex = s.bx - s.ax, ez = s.bz - s.az, l2 = ex * ex + ez * ez || 1;
+                const t = clamp(((x - s.ax) * ex + (z - s.az) * ez) / l2);
+                const px = s.ax + ex * t, pz = s.az + ez * t, dx = x - px, dz = z - pz, d = Math.hypot(dx, dz) || .001;
+                if (d < r) f(dx / d, dz / d, d, s);
+            }
+        }
+    }
+    /** true when the step a -> b crosses a fence */
+    private crosses(ax: number, az: number, bx: number, bz: number) {
+        let hit = false;
+        this.obstacles(bx, bz, Math.hypot(bx - ax, bz - az) + 1, (_x, _z, _g, s) => {
+            if (!s || hit) return;
+            const side = (px: number, pz: number) => Math.sign((s.bx - s.ax) * (pz - s.az) - (s.bz - s.az) * (px - s.ax));
+            const other = (px: number, pz: number) => Math.sign((bx - ax) * (pz - az) - (bz - az) * (px - ax));
+            if (side(ax, az) !== side(bx, bz) && other(s.ax, s.az) !== other(s.bx, s.bz)) hit = true;
+        });
+        return hit;
+    }
+
     private around: Animal[] = [];
     private move(a: Animal, dt: number) {
         const w = this.world, t = a.traits, act = a.action;
         // follow a moving target
         if (a.target?.animal) { const b = this.byId.get(a.target.animal); if (b) { a.target.x = b.x; a.target.z = b.z; } }
         if (a.target?.entity) { const e = this.entities.find(e => e.id === a.target!.entity); if (e) { a.target.x = e.x; a.target.z = e.z; } }
-        const run = act === "flee" || act === "defend" || act === "attack" || (act === "hunt" && a.phase !== "stalk" && a.phase !== "flank") || (act === "play" && a.phase === "chase");
+        const run = act === "flee" || act === "defend" || act === "attack" || (act === "hunt" && a.phase !== "stalk") || (act === "play" && a.phase === "chase");
         let speed = a.speed(run);
         if (act === "eat" && a.phase === "graze") speed *= .35;
         if (act === "hunt" && a.phase === "stalk") speed *= .6;
@@ -639,6 +703,16 @@ export class Animals {
             }
             if (social === "swarm") { dx += (a.rnd() - .5) * a.body.run; dz += (a.rnd() - .5) * a.body.run; }
         }
+        // walk round trees / along fences
+        if (a.preset.medium === "land") {
+            const reach = 1.5 + Math.hypot(a.vx, a.vz) * .7 + a.body.size * .5, walk = Math.max(a.speed(false), speed * .7);
+            this.obstacles(a.x, a.z, reach, (nx, nz, gap) => {
+                const k = 1 - Math.max(0, gap) / reach;
+                // push off + slide along (to the side the animal already leans to)
+                const side = Math.sign(nx * a.vz - nz * a.vx) || 1;
+                dx += (nx * 1.6 - nz * side * .8) * walk * k; dz += (nz * 1.6 + nx * side * .8) * walk * k;
+            });
+        }
         // stay in its medium + the map
         const look = 2 + Math.hypot(a.vx, a.vz) * .8;
         const hx = a.x + Math.sin(a.heading) * look, hz = a.z + Math.cos(a.heading) * look;
@@ -657,7 +731,16 @@ export class Animals {
         const v = Math.hypot(a.vx, a.vz), top = Math.max(a.body.run * a.ability.speed * 1.1, .3);
         if (v > top) { a.vx *= top / v; a.vz *= top / v; }
         const nx = a.x + a.vx * dt, nz = a.z + a.vz * dt;
-        if (this.medium(a, nx, nz) || !this.medium(a, a.x, a.z)) { a.x = nx; a.z = nz; } else { a.vx *= -.3; a.vz *= -.3; }
+        const solid = a.preset.medium === "land" && this.crosses(a.x, a.z, nx, nz);
+        if (!solid && (this.medium(a, nx, nz) || !this.medium(a, a.x, a.z))) { a.x = nx; a.z = nz; } else { a.vx *= -.3; a.vz *= -.3; }
+        if (a.preset.medium === "land") {
+            const rad = Math.max(.15, a.body.size * .3);
+            this.obstacles(a.x, a.z, rad, (nx, nz, gap) => { if (gap < rad) { a.x += nx * (rad - gap); a.z += nz * (rad - gap); } });
+        }
+        // pressing on a fence / tree for long: give the spot up
+        const wantV = Math.hypot(dx, dz);
+        a.stuck = wantV > .5 && Math.hypot(a.vx, a.vz) < wantV * .25 ? a.stuck + dt : Math.max(0, a.stuck - dt);
+        if (a.stuck > 2.5) { a.stuck = 0; a.target = undefined; a.next = Math.min(a.next, this.time + .1); }
         if (v > .08) {
             const want = Math.atan2(a.vx, a.vz), turn = 8 / (1 + Math.cbrt(a.body.mass) / 4) * dt;
             let dh = want - a.heading;
@@ -671,7 +754,7 @@ export class Animals {
             const d = Math.hypot(tg.x - a.x, tg.z - a.z);
             if (d < a.body.reach + tg.body.size * .5 + .3) this.hurt(tg, a.body.damage * Math.sqrt(a.body.mass / tg.body.mass) * dt * (.5 + t.aggression), a.id);
         }
-        if (tg && act === "hunt" && !tg.alive) { a.action = "eat"; a.phase = "carcass"; a.since = 0; this.emit({ kind: "call", x: a.x, y: a.y, z: a.z, loud: 120, source: a.id }); }
+        if (tg && act === "hunt" && !tg.alive) { const pk = a.group ? this.groups.get(a.group) : undefined; if (pk) { pk.feast = tg.id; pk.hunt = undefined; for (const m of pk.members) m.next = Math.min(m.next, this.time + .3); } a.action = "eat"; a.phase = "carcass"; a.since = 0; this.emit({ kind: "call", x: a.x, y: a.y, z: a.z, loud: 120, source: a.id }); }
         if (act === "eat") {
             const h = dt * this.o.hours;
             if (a.phase === "graze") { const k = h * 6 * (w.food?.(a.x, a.z, a.preset.diet) ?? .6); a.state.hunger = clamp(a.state.hunger - k); a.state.full = clamp(a.state.full + k * 1.2); }

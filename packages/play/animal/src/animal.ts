@@ -75,6 +75,8 @@ export class Animal {
     memory: { water?: { x: number; z: number }; food?: { x: number; z: number }; shelter?: { x: number; y: number; z: number }; threat?: { x: number; z: number; id?: number | string; at: number } } = {};
     /** got used to loud things 0..1 */
     used = 0;
+    /** seconds pushing without getting anywhere (drops the target) */
+    stuck = 0;
     /** sim seconds of the next think */
     next = 0;
     /** offset from the group's centre (far tier) */

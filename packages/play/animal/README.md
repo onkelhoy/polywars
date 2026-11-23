@@ -15,6 +15,7 @@ sim.focus = camera;                                     // detail centre
 sim.update(dt);
 sim.emit({ kind: "gunshot", x, y, z, loud: 900, source: "you" });
 sim.hurt(animal, .4, "you");
+sim.setObstacles({ circles: trees, segments: fences });  // walked round, never crossed
 animal.action; animal.phase; animal.describe();
 ```
 
@@ -29,10 +30,14 @@ animal.action; animal.phase; animal.describe();
 
 Actions (scored each think, the current one sticks a little): eat, hunt, drink, sleep, rest, shelter, flee, defend, attack, play, follow, investigate, scan, wander, wait. `phase` tells the detail (graze, stalk / flank / chase / bite, to cover, perched, charge, wander off, ...).
 
+## Groups
+
+Packs: one member hunts -> the group's `hunt` (all join, spread round the prey, close in); a kill -> `feast` (all eat it). Herds: young follow mothers, kin defend on distress. `world.drink` = troughs (penned animals).
+
 ## Detail
 
 A group shares a tier by its closest member to `focus`: `near` thinks every .2 s, `mid` every .7 s, `far`: only the leader thinks and moves, the rest ride on their offsets (needs still tick). Options `near`, `mid`, `think`.
 
 ## View
 
-`views/sandbox`: small island, cubes with labels, hover / click for the state card, hour / rain / season / pace, spawn per preset, click to shoot.
+`views/sandbox`: small island, farm pens (fences, troughs), trees, real meshes + clips by speed / action (cube when no model), hover / click for the state card, hour / rain / season / pace, spawn per preset, click to shoot.

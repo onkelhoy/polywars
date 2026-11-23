@@ -143,6 +143,8 @@ export interface World {
     food?(x: number, z: number, diet: Diet): number;
     /** closest cover (trees, barn) within radius */
     shelter?(x: number, z: number, radius: number): Point | null;
+    /** closest drinking spot that is not open water (trough, puddle) within radius */
+    drink?(x: number, z: number, radius: number): Point | null;
     /** closest branch / high spot within radius */
     perch?(x: number, z: number, radius: number): Point | null;
     /** in the play area */
@@ -171,3 +173,8 @@ export interface Event extends Point {
     /** for distress / death: who it is about (group + species respond) */
     about?: number;
 }
+
+/** solid things on the ground: trees / rocks as circles, fences / walls as segments */
+export interface Circle { x: number; z: number; r: number }
+export interface Segment { ax: number; az: number; bx: number; bz: number }
+export interface Obstacles { circles?: Circle[]; segments?: Segment[] }

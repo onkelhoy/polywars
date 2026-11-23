@@ -1,6 +1,7 @@
 import '@polywar/viewport';
 import { MeshBuilder, upload } from '@papit/game-mesh';
-import { Renderer } from '@polywar/renderer';
+import { Renderer, Model } from '@polywar/renderer';
+import { Matrix4 } from '@papit/matrix';
 import { MAPS, Terrain } from '@polywar/terrain';
 import { linear } from '@polywar/terrain-material';
 import { Animals, PRESETS, STATES, TRAITS, ABILITIES } from '@polywar/animal';
@@ -15,6 +16,27 @@ const terrain = new Terrain(layer, { ...MAPS['small island'], seed: 11 });
 await terrain.ready;
 const SIZE = terrain.options.size;
 const box = upload(layer.gl, new MeshBuilder().box([1, 1, 1, 1]).build());
+const tree = upload(layer.gl, new MeshBuilder()
+    .cylinder('#5a4030', { scale: [.35, .45, .35] }, 6)
+    .cone('#3f6b35', { at: [0, .3, 0], scale: [2.2, .75, 2.2] }, 7)
+    .build());
+
+// ---- real meshes per preset (cube when none); clips picked from what the model has ----
+const MODELS = {
+    cattle: a => a.sex === 'male' && !a.young ? 'ultimate/Bull' : 'ultimate/Cow', sheep: () => 'farm/Sheep', pig: () => 'farm/Pig', horse: () => 'ultimate/Horse',
+    deer: a => a.sex === 'male' && !a.young ? 'ultimate/Stag' : 'ultimate/Deer', wolf: () => 'ultimate/Wolf', fox: () => 'ultimate/Fox', dog: () => 'ultimate/Husky',
+    fish: () => 'fish/Fish1', dolphin: () => 'fish/Dolphin', shark: () => 'fish/Shark', trex: () => 'dinosaurs/Trex',
+};
+const models = {};
+await Promise.all([...new Set(Object.values(MODELS).flatMap(f => [f({ sex: 'male' }), f({ sex: 'female' })]))].map(async name => {
+    try { models[name] = await Model.load(layer.gl, `/assets/models/animals/${name}.glb`); } catch (e) { console.warn('no model', name, e); }
+}));
+const CLIPS = {
+    run: ['Gallop', 'Run', 'Swim'], walk: ['Walk', 'WalkSlow', 'Swim'], slow: ['WalkSlow', 'Walk', 'Swim'], eat: ['Eating', 'Idle_Headlow', 'Idle_2_HeadLow', 'Idle', 'Swim'],
+    rest: ['Idle_Headlow', 'Idle_2_HeadLow', 'Idle_2', 'Idle', 'Swim'], idle: ['Idle', 'Swim'], attack: ['Attack_Headbutt', 'Attack', 'Attack_Kick', 'Gallop', 'Run', 'Swim'], dead: ['Death'],
+};
+const clipOf = (model, kind) => { for (const n of CLIPS[kind]) { const c = model.animation(n); if (c) return c; } return model.animations?.[0]; };
+const anim = new Map();
 
 // ---- world for the animals ----
 const ui = { hour: 10, rain: 0, season: .4, danger: .7 };
@@ -52,6 +74,38 @@ const world = {
 };
 const sim = new Animals(world, { hours: .05 });
 window.sim = sim;
+// ---- farm pens (fences + troughs) and trees: obstacles for the animals ----
+const flat = (x, z, r) => { const h = terrain.groundAt(x, z); for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r]]) { if (terrain.surfaceAt(x + a, z + b) !== null || Math.abs(terrain.groundAt(x + a, z + b) - h) > r * .12) return false; } return terrain.biomeAt(x, z) === 'grassland'; };
+let farm = null;
+for (let i = 0; i < 4000 && !farm; i++) { const r = i * .15, a = i * 2.4, x = Math.cos(a) * r * 1.5, z = Math.sin(a) * r * 1.5; if (flat(x, z, 50) && flat(x + 80, z, 30)) farm = [x, z]; }
+farm ??= [0, 0];
+const pens = [
+    { id: 'cattle', x: farm[0], z: farm[1], w: 64, d: 48, count: 10 },
+    { id: 'sheep', x: farm[0] + 62, z: farm[1], w: 40, d: 32, count: 14 },
+    { id: 'pig', x: farm[0] + 62, z: farm[1] + 34, w: 24, d: 18, count: 5 },
+    { id: 'horse', x: farm[0], z: farm[1] - 52, w: 56, d: 36, count: 5 },
+];
+const segments = [], troughs = [];
+for (const p of pens) {
+    const x0 = p.x - p.w / 2, x1 = p.x + p.w / 2, z0 = p.z - p.d / 2, z1 = p.z + p.d / 2;
+    segments.push({ ax: x0, az: z0, bx: x1, bz: z0 }, { ax: x1, az: z0, bx: x1, bz: z1 }, { ax: x1, az: z1, bx: x0, bz: z1 }, { ax: x0, az: z1, bx: x0, bz: z0 });
+    troughs.push({ x: x0 + 3, z: p.z, r: .5, pen: p });
+}
+const inPen = (x, z) => pens.find(p => Math.abs(x - p.x) < p.w / 2 && Math.abs(z - p.z) < p.d / 2);
+const trees = [];
+for (const c of cover) {
+    if (Math.random() > .45) continue;
+    const x = c.x + (Math.random() - .5) * 8, z = c.z + (Math.random() - .5) * 8;
+    if (pens.some(p => Math.abs(x - p.x) < p.w / 2 + 4 && Math.abs(z - p.z) < p.d / 2 + 4)) continue;
+    trees.push({ x, z, r: .35 + Math.random() * .2, h: 6 + Math.random() * 6 });
+}
+sim.setObstacles({ segments, circles: [...trees, ...troughs] });
+world.drink = (x, z, r) => {
+    const pen = inPen(x, z);
+    const t = troughs.find(t => t.pen === pen);
+    return pen && t && Math.hypot(t.x - x, t.z - z) < r ? { x: t.x + 1.2, y: terrain.groundAt(t.x + 1.2, t.z), z: t.z } : null;
+};
+
 const you = { id: 'you', kind: 'human', x: 0, y: 0, z: 0, danger: ui.danger };
 sim.entities.push(you);
 
@@ -75,6 +129,7 @@ const centre = () => {
 // ---- spawning ----
 const okFor = (p, x, z) => {
     const wat = terrain.surfaceAt(x, z), g = terrain.groundAt(x, z);
+    if (p.medium !== 'water' && inPen(x, z)) return false;
     if (p.medium === 'water') return wat !== null && wat - g > 3;
     if (wat !== null) return false;
     return true;
@@ -87,8 +142,9 @@ const spawnAt = (id, x, z) => {
         if (okFor(p, px, pz)) return sim.spawn(p, px, pz, { owner: id === 'dog' ? 'you' : undefined });
     }
 };
-const HOW_MANY = { cattle: 3, sheep: 3, pig: 2, horse: 2, deer: 3, wolf: 2, fox: 3, bear: 1, cat: 1, fish: 8, dolphin: 2, shark: 1, crow: 3, midges: 5 };
+const HOW_MANY = { cattle: 1, sheep: 1, deer: 3, wolf: 2, fox: 3, bear: 1, cat: 1, fish: 8, dolphin: 2, shark: 1, crow: 3 };
 const populate = () => {
+    for (const p of pens) sim.spawn(PRESETS[p.id], p.x, p.z, { count: p.count });
     for (const [id, n] of Object.entries(HOW_MANY)) {
         const p = PRESETS[id];
         for (let k = 0; k < n; k++) {
@@ -202,6 +258,21 @@ demo.tick = dt => {
     if (shown && cardClock > .15) { cardClock = 0; card(shown); }
 };
 
+// fence posts every 2.5 m + two rails per side, troughs: static matrices
+let lastDraw;
+const fenceParts = [], troughParts = [];
+for (const sg of segments) {
+    const len = Math.hypot(sg.bx - sg.ax, sg.bz - sg.az), n = Math.ceil(len / 2.5), yaw = Math.atan2(sg.bx - sg.ax, sg.bz - sg.az);
+    for (let i = 0; i <= n; i++) { const x = sg.ax + (sg.bx - sg.ax) * i / n, z = sg.az + (sg.bz - sg.az) * i / n; fenceParts.push(new Float32Array([.12, 0, 0, 0, 0, 1.3, 0, 0, 0, 0, .12, 0, x, terrain.groundAt(x, z) + .55, z, 1])); }
+    for (let i = 0; i < n; i++) {
+        const x0 = sg.ax + (sg.bx - sg.ax) * i / n, z0 = sg.az + (sg.bz - sg.az) * i / n, x1 = sg.ax + (sg.bx - sg.ax) * (i + 1) / n, z1 = sg.az + (sg.bz - sg.az) * (i + 1) / n;
+        const y0 = terrain.groundAt(x0, z0), y1 = terrain.groundAt(x1, z1), l = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
+        const fx = (x1 - x0), fy = (y1 - y0), fz = (z1 - z0), c = Math.cos(yaw), s = Math.sin(yaw);
+        for (const hgt of [.5, 1]) fenceParts.push(new Float32Array([c * .06, 0, -s * .06, 0, 0, .1, 0, 0, fx, fy, fz, 0, (x0 + x1) / 2, (y0 + y1) / 2 + hgt, (z0 + z1) / 2, 1]));
+    }
+}
+for (const t of troughs) troughParts.push(new Float32Array([.8, 0, 0, 0, 0, .5, 0, 0, 0, 0, 2.2, 0, t.x, terrain.groundAt(t.x, t.z) + .25, t.z, 1]));
+
 const TIER = { near: [.3, 1, .3, 1], mid: [1, .85, .2, 1], far: [1, .3, .25, 1] };
 const colors = {};
 const colour = p => colors[p.id] ??= [...linear(p.color ?? '#999'), 1];
@@ -224,12 +295,39 @@ demo.draw = camera => {
     renderer.light.fogColor = sky;
     renderer.begin(camera, [...sky.map(v => Math.pow(v, 1 / 2.2)), 1]);
     terrain.draw(camera, renderer.light, demo.time);
-    const tiers = $('#tiers').checked;
+    // fences (posts + 2 rails), troughs, trees near the camera
+    for (const f of fenceParts) renderer.draw(box, f, { tint: [.45, .33, .22, 1] });
+    for (const t of troughParts) renderer.draw(box, t, { tint: [.35, .38, .42, 1] });
+    const cx = camera.position[0], cz = camera.position[2];
+    for (const t of trees) {
+        if (Math.abs(t.x - cx) > 400 || Math.abs(t.z - cz) > 400) continue;
+        m.set([t.h * .16, 0, 0, 0, 0, t.h, 0, 0, 0, 0, t.h * .16, 0, t.x, terrain.groundAt(t.x, t.z) - .2, t.z, 1]);
+        renderer.draw(tree, m);
+    }
+    const now = demo.time, dt = Math.min(.1, now - (lastDraw ?? now)); lastDraw = now;
+    const meshes = $('#meshes').checked, tiers = $('#tiers').checked;
     for (const a of sim.animals) {
+        const name = meshes && MODELS[a.preset.id]?.(a), model = name && models[name];
+        const tint = tiers ? TIER[a.tier] : a === (selected ?? hover) ? [1.6, 1.6, 1.6, 1] : undefined;
+        const d = Math.hypot(a.x - cx, a.z - cz);
+        if (model && d < 600) {
+            // clip from what it does + how fast it goes
+            const v = Math.hypot(a.vx, a.vz), act = a.action;
+            const kind = !a.alive ? 'dead' : (act === 'attack' || act === 'defend' || (act === 'hunt' && a.phase === 'bite')) && v < a.body.walk * 2 ? 'attack'
+                : v > a.body.walk * 2.2 ? 'run' : v > a.body.walk * .6 ? 'walk' : v > .12 ? 'slow' : act === 'eat' ? 'eat' : act === 'sleep' || act === 'rest' ? 'rest' : 'idle';
+            let st = anim.get(a.id);
+            if (!st || st.kind !== kind) anim.set(a.id, st = { kind, clip: clipOf(model, kind), t: a.rnd() * 2 });
+            const rate = kind === 'run' ? v / (a.body.run * .7) : kind === 'walk' || kind === 'slow' ? Math.max(.4, v / a.body.walk) : 1;
+            st.t += dt * rate;
+            if (d < 200 || kind === 'dead') model.pose(st.clip, kind === 'dead' ? Math.min(st.t, (st.clip?.duration ?? 1) - .01) : st.t, kind !== 'dead');
+            const k = a.body.size / (model.size[2] || 1), h = a.heading, c = Math.cos(h), sn = Math.sin(h);
+            model.draw(renderer, Matrix4.create([c * k, 0, -sn * k, 0, 0, k, 0, 0, sn * k, 0, c * k, 0, a.x, a.y, a.z, 1]), tint ? { tint } : {});
+            continue;
+        }
         const sz = Math.max(a.body.size, .12), w = sz * .42, hgt = sz * (a.action === 'sleep' || a.action === 'rest' ? .3 : .5);
-        const tint = tiers ? TIER[a.tier] : a === (selected ?? hover) ? [1, 1, 1, 1] : colour(a.preset);
-        renderer.draw(box, place(a, w, hgt, sz), { tint: a.alive ? tint : [.25, .2, .2, 1] });
-        if (sz > .3) renderer.draw(box, place(a, w * .6, hgt * .6, sz * .3, hgt * .5, sz * .5), { tint: tint.map((v, i) => i < 3 ? v * .55 : 1) });
+        const col = tint ?? colour(a.preset);
+        renderer.draw(box, place(a, w, hgt, sz), { tint: a.alive ? col : [.25, .2, .2, 1] });
+        if (sz > .3) renderer.draw(box, place(a, w * .6, hgt * .6, sz * .3, hgt * .5, sz * .5), { tint: col.map((v, i) => i < 3 ? v * .55 : 1) });
     }
     // you
     m.set([.5, 0, 0, 0, 0, 1.8, 0, 0, 0, 0, .5, 0, you.x, you.y + .9, you.z, 1]);

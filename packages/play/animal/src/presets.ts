@@ -116,14 +116,6 @@ export const PRESETS: Record<string, Preset> = {
         body: body({ size: [.4, .5], mass: [.4, .6], walk: [.6, .8], run: [12, 15], sight: [80, 120], fov: 320, hearing: 80, smell: 5, fur: .7, lifespan: 10, adult: 1, reach: .3, damage: 0 }),
         traits: { aggression: [.1, .3], flock: [.6, .8], curiosity: [.6, .9], fear: [.5, .7], empathy: [.3, .5], playful: [.3, .5], intelligence: [.8, .95], territorial: .2, wary: [.7, .9], wild: 1, focus: .4, patience: .5, risk: .2 },
     },
-    midges: {
-        id: "midges", name: "midges", tags: ["insect"], color: "#3a3a2a",
-        medium: "air", fly: { low: .8, high: 2.5, perch: 0 }, diet: "nectar", social: "swarm", group: [30, 60], activity: "dusk", biomes: { lake: 1, river: 1, forest: .5, grassland: .4 },
-        pace: { hunger: .5, thirst: 1, awake: 6, sleep: 6, digest: .2 },
-        body: body({ size: [.04, .06], mass: [.0001, .0002], walk: .3, run: [2, 3], sight: [2, 4], fov: 360, hearing: 3, smell: 5, fur: .1, heat: .5, lifespan: .1, adult: .01, reach: 0, damage: 0 }),
-        traits: { aggression: 0, flock: 1, curiosity: .2, fear: [.2, .4], empathy: 0, playful: 0, intelligence: 0, wary: .1, wild: 1, focus: .1, patience: 1, risk: .5 },
-        rules: [{ from: "alone", to: "flock", amount: .5 }],
-    },
     trex: {
         id: "trex", name: "t-rex", names: { young: "hatchling" }, tags: ["predator", "huge"], color: "#4d6b3a",
         medium: "land", diet: "meat", eats: ["large", "medium", "livestock", "grazer"], social: "solo", activity: "day", biomes: { forest: 1, savanna: .8, grassland: .6 },
