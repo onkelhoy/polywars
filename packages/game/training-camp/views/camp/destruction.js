@@ -5,7 +5,7 @@
 // the ground (no rigid bodies: a tower's worth of hulls cost ~90 ms a frame).
 import { Model } from '@polywar/renderer';
 import { MeshBuilder, upload } from '@papit/game-mesh';
-import { Structure, MATERIALS, castBox, split, modelParts, Trunk } from '@polywar/destruction';
+import { Structure, MATERIALS, castBox, split, modelParts, Trunk, Wall } from '@polywar/destruction';
 
 // prop -> the range solids (by name prefix) that stand for it now, and what its grey parts are
 const BREAKABLE = {
@@ -327,16 +327,112 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         range.addSolid(tree.solid);
         onloose(chunk);
     }
+    // ---- buildings: the camp model's barracks / hall / hangar nodes (a node each); on first hurt each is split, its upright blocks
+    // become 4 walls round a hollow inside and its thin upright panels walls (@polywar/destruction Wall: holes), the
+    // rest (roofs, windows, beams) Structure pieces the walls hold up ----
+    const BUILDING = /^(Barracks \d+(\.\d+)?|Hall A|Hangar)$/;
+    const buildings = [];
+    {
+        const by = new Map();
+        for (const pt of model?.parts ?? []) {
+            const m = pt.name.match(BUILDING);
+            if (!m) continue;
+            if (!by.has(m[1])) by.set(m[1], []);
+            by.get(m[1]).push(pt);
+        }
+        for (const [base, parts] of by) {
+            const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+            for (const g of modelParts(parts)) for (let v = 0; v < g.positions.length; v += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], g.positions[v + k]); hi[k] = Math.max(hi[k], g.positions[v + k]); }
+            buildings.push({ base, parts, lo, hi, id: buildings.length, walls: null, st: null, solids: [], version: '' });
+        }
+    }
+    const yawQ = h => { const a = Math.atan2(-h[2], h[0]); return [0, Math.sin(a / 2), 0, Math.cos(a / 2)]; };
+    const hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+    function wakeB(b) {
+        if (b.st) return b;
+        const pieces = split(modelParts(b.parts), { grey: 'concrete' });
+        const maps = b.parts.map(p => p.maps);
+        const walls = [], rest = [];
+        for (const p of pieces) {
+            const ax = [rot(p.rotation, [1, 0, 0]), rot(p.rotation, [0, 1, 0]), rot(p.rotation, [0, 0, 1])];
+            const v = ax.findIndex(a => Math.abs(a[1]) > .95);
+            // its colour (the mean of its vertex colours) for the wall's face
+            const C = p.mesh.colors, col = [0, 0, 0];
+            if (C) { for (let i = 0; i < C.length; i += 4) for (let k = 0; k < 3; k++) col[k] += C[i + k] * 4 / C.length; } else col.splice(0, 3, .6, .55, .5);
+            const look = { face: hex(col), inner: p.material === 'wood' ? COLOURS.fresh : '#c8c2b4' };
+            const cell = p.material === 'wood' ? .35 : .3, t = p.material === 'wood' ? .06 : .2;
+            if (!p.hull && v >= 0) {
+                const [h1, h2] = [0, 1, 2].filter(k => k !== v).sort((a, c) => p.size[c] - p.size[a]);
+                const H = p.size[v], A = p.size[h1], B = p.size[h2];
+                const wall = (at, size, h) => walls.push({ wall: new Wall({ at, size, rotation: yawQ(h), material: p.material, cell, onloose }), look, version: -1, mesh: null });
+                if (H > 1.5 && A > 1.2 && B < .35) { wall(p.at, [A, H, Math.max(B, t)], ax[h1]); continue; }
+                // (on the ground: a roof block up top stays a piece)
+                if (H > 1.5 && A > 1.2 && B > 1.2 && p.at[1] - H / 2 < range.ground(p.at[0], p.at[2]) + 1) {
+                    // a solid block: its four sides as walls, hollow inside
+                    for (const sgn of [-1, 1]) {
+                        wall(p.at.map((x, k) => x + ax[h2][k] * sgn * (B / 2 - t / 2)), [A, H, t], ax[h1]);
+                        wall(p.at.map((x, k) => x + ax[h1][k] * sgn * (A / 2 - t / 2)), [B - 2 * t, H, t], ax[h2]);
+                    }
+                    continue;
+                }
+            }
+            rest.push({ at: p.at, size: p.size.map(x => Math.max(x, .02)), rotation: p.rotation, material: p.material, data: { mesh: [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part] }], scale: 1 } });
+        }
+        b.walls = walls;
+        b.st = new Structure(rest, { ground: range.ground, holds: q => walls.some(w => w.wall.holds(q)), onloose, link: .06 });
+        for (const q of b.st.pieces) whole.add(q);
+        for (const pt of b.parts) hide?.(pt.name);
+        range.removeSolids(s => s.name.startsWith(b.base.replace(/\.\d+$/, '')) && s.max[0] > b.lo[0] - .5 && s.min[0] < b.hi[0] + .5 && s.max[2] > b.lo[2] - .5 && s.min[2] < b.hi[2] + .5);
+        resolidB(b);
+        return b;
+    }
+    /** the walls' live runs and the pieces as range solids */
+    function resolidB(b) {
+        const v = b.walls.map(w => w.wall.version).join() + '/' + b.st.version;
+        if (v === b.version) return;
+        b.version = v;
+        const mine = new Set(b.solids);
+        range.removeSolids(s => mine.has(s));
+        b.solids = [];
+        const add = (at, size, rotation) => {
+            const corners = [];
+            for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) { const d = rot(rotation, [x * size[0], y * size[1], z * size[2]]); corners.push([d[0] + at[0], d[1] + at[1], d[2] + at[2]]); }
+            const s = { name: `bld ${b.id}`, min: [0, 1, 2].map(i => Math.min(...corners.map(c => c[i]))), max: [0, 1, 2].map(i => Math.max(...corners.map(c => c[i]))), surface: 'wood' };
+            b.solids.push(s);
+            range.addSolid(s);
+        };
+        for (const w of b.walls) for (const q of w.wall.boxes()) add(q.at, q.size, q.rotation);
+        for (const p of b.st.pieces) if (Math.max(...p.size) > .3) add(p.at, p.size, p.rotation);
+    }
+    const buildingOf = (name, at) => name.startsWith('bld ') ? buildings[+name.slice(4)] :
+        buildings.find(b => name.startsWith(b.base.replace(/\.\d+$/, '')) && at[0] > b.lo[0] - 1 && at[0] < b.hi[0] + 1 && at[2] > b.lo[2] - 1 && at[2] < b.hi[2] + 1);
+    function hitB(b, from, to, damage, push) {
+        wakeB(b);
+        let best = null;
+        for (const w of b.walls) { const h = w.wall.cast(from, to); if (h && (!best || h.t < best.t)) best = { t: h.t, go: () => w.wall.hit(h.point, damage, push) }; }
+        const h = b.st.cast(from, to);
+        if (h && (!best || h.t < best.t)) best = { t: h.t, go: () => b.st.hit(h.piece, damage, h.point, push) };
+        best?.go();
+        b.st.recheck();
+    }
+    const buildingsNear = (at, r) => buildings.filter(b => at[0] > b.lo[0] - r && at[0] < b.hi[0] + r && at[2] > b.lo[2] - r && at[2] < b.hi[2] + r && at[1] < b.hi[1] + r);
+
     const treesNear = (at, r) => trees.filter(t => t.trunk.standing && Math.hypot(t.at[0] - at[0], t.at[2] - at[2]) < r);
 
     return {
-        trees,
+        trees, buildings, wakeB,
         get debris() { return { pieces: [...falls, ...chips] }; },
         /** debug: every breakable copy (`st` once woken), `wake(copy)` */
         copies, wake,
         /** a round landed: on a breakable prop's solid (or a woken copy's box) -> the piece there takes it */
         hit(bullet, hit) {
             const name = hit.solid ?? '';
+            const bld = buildingOf(name, hit.point);
+            if (bld) {
+                const v = bullet.velocity, speed = Math.hypot(...v), mass = bullet.data?.mass ?? .0115, d = v.map(x => x / Math.max(speed, 1));
+                hitB(bld, hit.point.map((x, k) => x - d[k] * .5), hit.point.map((x, k) => x + d[k] * 1.5), .5 * mass * speed * speed * PER_JOULE, d.map(x => x * mass * speed));
+                return;
+            }
             if (name.startsWith('Tree trunk ')) {
                 const t = trees[+name.slice(11)], v = bullet.velocity, speed = Math.hypot(...v), mass = bullet.data?.mass ?? .0115;
                 t?.trunk.hit([...hit.point], .5 * mass * speed * speed * PER_JOULE, v.map(x => x / Math.max(speed, 1) * mass * speed));
@@ -375,11 +471,13 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         blast(at, power) {
             for (const c of near(at, Math.cbrt(Math.max(power, 1e-3)) * 6)) wake(c).blast(at, power);
             for (const t of treesNear(at, Math.cbrt(Math.max(power, 1e-3)) * 6)) t.trunk.blast(at, power);
+            for (const b of buildingsNear(at, Math.cbrt(Math.max(power, 1e-3)) * 4)) { wakeB(b); for (const w of b.walls) w.wall.blast(at, power); b.st.blast(at, power); b.st.recheck(); }
         },
         update(dt) {
             chipsUpdate(dt);
             fallsUpdate(dt);
             for (const c of hidden) resolid(c);
+            for (const b of buildings) if (b.st) resolidB(b);
             if (replace) {
                 replace = false;
                 // the woken copies out of the instanced props
@@ -405,6 +503,20 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             // (the props are planks / posts: a box is what they are), a shard as itself
             const bakeable = p => !p.data?.keep;
             for (const s of stumps) renderer.draw(s.mesh, IDENTITY, { maps: s.maps });
+            for (const b of buildings) {
+                if (!b.st) continue;
+                for (const w of b.walls) {
+                    if (w.version !== w.wall.version) {
+                        const mb = new MeshBuilder();
+                        for (const q of w.wall.quads()) mb.quad(...q.corners, q.inner ? w.look.inner : w.look.face);
+                        w.mesh?.destroy();
+                        w.mesh = upload(gl, mb.build());
+                        w.version = w.wall.version;
+                    }
+                    renderer.draw(w.mesh, IDENTITY);
+                }
+                for (const p of b.st.pieces) { const [l, mx] = piece(p, p.at, p.rotation, m); draw(l, mx); }
+            }
             for (const c of hidden) for (const p of c.st.pieces) { const [l, mx] = piece(p, p.at, p.rotation, m); draw(l, mx); }
             for (const c of chips) {
                 if (c.baked) continue;

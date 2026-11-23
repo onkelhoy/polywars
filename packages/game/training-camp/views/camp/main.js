@@ -54,6 +54,7 @@ const model = await Model.load(gl, range.model), identity = Matrix4.create();
 const EARTH = name => name === 'Ground' || /earth/i.test(name) || name.startsWith('Berm');
 const NO_TERRAIN = { skip: model.gltf.nodes.map(n => n.name ?? '').filter(EARTH) };
 window.range = range;
+window.campModel = model;
 // ---- props (range.json `props`): each model loaded once, all copies instanced (@polywar/scatter) ----
 const props = new Scatter(renderer, (name, lod) => lod ? undefined : range.propUrl(name), { lods: [], distance: { prop: 2500 }, fade: .05, surface: { bands: 0, soft: 0, grit: 0 } });
 await props.place(range.propBatches());
