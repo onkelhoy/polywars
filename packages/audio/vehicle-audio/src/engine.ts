@@ -10,8 +10,6 @@ export type EngineSoundSetting = {
     cylinders?: number;
     /** overall volume. Default .6 */
     volume?: number;
-    /** exhaust rasp (noise) loudness, 1 = default */
-    rasp?: number;
     /** low pass cut-off at idle / redline, Hz: the muffler. Defaults 500 / 2600 */
     muffle?: [number, number];
     /** rpm span for the brightness: [idle, top]. Default [700, 4000] */
@@ -51,7 +49,7 @@ export class EngineSound {
     private s: Required<Omit<EngineSoundSetting, "mixer">>;
 
     constructor(readonly setting: EngineSoundSetting) {
-        this.s = { bus: "sfx", cylinders: 4, volume: .6, rasp: 1, muffle: [500, 2600], revs: [700, 4000], ...setting };
+        this.s = { bus: "sfx", cylinders: 4, volume: .6, muffle: [500, 2600], revs: [700, 4000], ...setting };
         const ctx = this.ctx = setting.mixer.context;
         const keep = <T extends AudioNode>(n: T) => (this.nodes.push(n), n);
 
@@ -100,7 +98,7 @@ export class EngineSound {
         this.pulse.frequency.setTargetAtTime(firing, t, k);
         this.pulseDepth.gain.setTargetAtTime(.25 + .2 * (1 - rev), t, k);
         this.rasp.frequency.setTargetAtTime(firing * 3, t, k);
-        this.raspGain.gain.setTargetAtTime((.05 + .45 * load * (.4 + rev)) * this.s.rasp, t, k);
+        this.raspGain.gain.setTargetAtTime(.05 + .45 * load * (.4 + rev), t, k);
         this.body.gain.setTargetAtTime(.35 + .35 * load + .15 * rev, t, k);
         const [lo, hi] = this.s.muffle;
         this.filter.frequency.setTargetAtTime(lo + (hi - lo) * (.25 * rev + .75 * rev * load + .1 * load), t, k);

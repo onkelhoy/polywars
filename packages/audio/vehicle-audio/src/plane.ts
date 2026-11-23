@@ -28,7 +28,7 @@ export class PlaneSound {
     private out: GainNode;
 
     constructor(mixer: AudioMixer, readonly volume = .8, bus = "sfx") {
-        this.engine = new EngineSound({ mixer, bus, cylinders: 12, muffle: [600, 4200], revs: [700, 3000], volume: .7 * volume, rasp: .15 });
+        this.engine = new EngineSound({ mixer, bus, cylinders: 12, muffle: [600, 4200], revs: [700, 3000], volume: .7 * volume });
         const ctx = this.ctx = mixer.context, keep = <T extends AudioNode>(n: T) => (this.nodes.push(n), n);
         this.out = keep(new GainNode(ctx, { gain: 0 }));
         this.out.connect(this.engine.panner);
