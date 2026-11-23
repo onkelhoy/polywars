@@ -25,10 +25,14 @@ export type PieceSpec = {
     data?: unknown;
     /** kg, default density x box volume (a hull piece's box is too big: give its real mass) */
     mass?: number;
+    /** breaks off whole (its own mesh), never split: a welded frame mostly air in its box, a bent sheet */
+    whole?: boolean;
 };
 
 export type Piece = {
     id: number;
+    /** comes off whole when broken (no halves / shards) */
+    whole?: boolean;
     at: Vec3;
     size: Vec3;
     rotation: Quat;

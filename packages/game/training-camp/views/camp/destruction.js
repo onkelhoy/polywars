@@ -34,9 +34,19 @@ function worldPointsQ(shape, at, q, k, out) {
     }
 }
 
+/** mean vertex colour as #rrggbb (undefined without colours) */
+function meanColour(C) {
+    if (!C?.length) return undefined;
+    const c = [0, 0, 0];
+    for (let i = 0; i < C.length; i += 4) for (let k = 0; k < 3; k++) c[k] += C[i + k] * 4 / C.length;
+    return '#' + c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+}
+
 export async function campDestruction({ gl, renderer, range, props, model, hide }) {
     const rotq = (q, v) => { const [x, y, z, w] = q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)]; };
     const turn = (yaw, v) => { const c = Math.cos(yaw), s = Math.sin(yaw); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
+    // a box per colour (halves / bits of a coloured piece)
+    const boxes = new Map(), boxOf = c => { if (!boxes.has(c)) boxes.set(c, upload(gl, new MeshBuilder().box(c).build())); return boxes.get(c); };
     const box = Object.fromEntries(Object.entries(COLOURS).map(([k, c]) => [k, upload(gl, new MeshBuilder().box(c).build())]));
     // each kind's pieces: baked offline (npm run destructible: <asset>.destructible.json + .bin), else split here
     const kindOf = (pieces, maps = []) => {
@@ -45,7 +55,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             const node = `piece${i}`;
             mesh.set(node, [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part], cpu: p.material === 'cloth' ? p.mesh : undefined }]);
             const { mesh: _, ...rest } = p;
-            return { node, ...rest };
+            return { node, ...rest, colour: meanColour(p.mesh.colors) };
         }) };
         // the pieces' reach round the prop's origin (finding which copy a hit / blast belongs to)
         const r = Math.max(...json.pieces.map(p => Math.hypot(p.at[0], p.at[2]) + Math.max(...p.size) / 2));
@@ -108,7 +118,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         const b = new MeshBuilder();
         const tf = (mx, v) => [mx[0] * v[0] + mx[4] * v[1] + mx[8] * v[2] + mx[12], mx[1] * v[0] + mx[5] * v[1] + mx[9] * v[2] + mx[13], mx[2] * v[0] + mx[6] * v[1] + mx[10] * v[2] + mx[14]];
         for (const { p, mx, colour } of resting) {
-            const outside = colour ?? COLOURS[p.material] ?? COLOURS.wood, inside = p.material === 'wood' ? COLOURS.fresh : '#b8b4aa';
+            const outside = colour ?? p.data?.colour ?? COLOURS[p.material] ?? COLOURS.wood, inside = p.material === 'wood' ? COLOURS.fresh : '#b8b4aa';
             for (const f of p.shape ?? UNIT) {
                 const w = f.points.map(v => tf(mx, v));
                 for (let k = 1; k + 1 < w.length; k++) b.triangle(w[0], w[k], w[k + 1], f.cut ? inside : outside);
@@ -247,8 +257,10 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
                 at: [at[0] + c.at[0], at[1] + c.at[1], at[2] + c.at[2]], size, rotation: mulq(q, p.rotation), material: p.material,
                 // a mesh panel resting on the ground holds nothing up: only posts / footings anchor
                 anchored: Math.min(...size) < .01 ? false : undefined,
+                // a frame mostly air in its box (welded rails, a lattice): off whole, its own mesh
+                whole: (p.fill ?? 1) < .6,
                 mass: p.hull ? MATERIALS[p.material].density * vol * (p.hull.length <= 5 ? .33 : .5) : undefined,
-                data: { mesh: c.kind.mesh.get(p.node), scale: k, shape: p.shape, size: size.join() },
+                data: { mesh: c.kind.mesh.get(p.node), scale: k, shape: p.shape, size: size.join(), colour: p.colour },
             };
         });
         c.st = new Structure(specs, { ground: range.ground, onloose });
@@ -679,7 +691,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             const piece = (p, at, rotation, out) => {
                 if (whole.has(p) && p.data.mesh) return [p.data.mesh, Structure.matrix(at, [p.data.scale, p.data.scale, p.data.scale], rotation, out)];
                 if (p.shape) return [[{ mesh: shard(p) }], Structure.matrix(at, [1, 1, 1], rotation, out)];
-                return [[{ mesh: box[p.material] ?? box.wood }], Structure.matrix(at, p.size, rotation, out)];
+                return [[{ mesh: p.data?.colour ? boxOf(p.data.colour) : box[p.material] ?? box.wood }], Structure.matrix(at, p.size, rotation, out)];
             };
             const draw = (list, mx) => { for (const q of list) renderer.draw(q.mesh, mx, { maps: q.maps }); };
             // a piece that came to rest goes into the one rubble mesh, drawn once: a model part as its fitted box

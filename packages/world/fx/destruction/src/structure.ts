@@ -46,6 +46,7 @@ export class Structure {
         const made = specs.map(s => {
             const p = this.make(s.at, s.size, s.rotation ?? IDENTITY, s.material ?? "wood", s.data, s.anchored);
             if (s.mass !== undefined) p.mass = s.mass;
+            if (s.whole) p.whole = true;
             return p;
         });
         for (let i = 0; i < made.length; i++) for (let j = i + 1; j < made.length; j++)
@@ -146,7 +147,7 @@ export class Structure {
             return;
         }
         // rope snaps, canvas tears off: it goes whole (its own mesh), no shards
-        if (piece.material === "rope" || piece.material === "cloth")
+        if (piece.material === "rope" || piece.material === "cloth" || piece.whole)
         {
             this.remove(piece);
             this.loose([piece], push, true);

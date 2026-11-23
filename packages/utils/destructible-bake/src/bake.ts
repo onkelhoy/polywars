@@ -7,6 +7,8 @@ export type BakeOptions = {
     grey?: Material;
     /** only these nodes (default every unskinned mesh node) */
     nodes?: (name: string) => boolean;
+    /** force a material on nodes by name (when the model doesn't say): [regex, material] */
+    as?: [RegExp, Material][];
 };
 
 /**
@@ -23,7 +25,7 @@ export function bake(glb: Uint8Array, options: BakeOptions = {}): { json: Destru
     const json: Destructible = { version: 1, nodes: {} };
     for (const [node, list] of byNode)
     {
-        const pieces = split(list.map((p, i) => ({ ...p, part: i, material: wordOf(MATERIAL_WORDS, p.material, node) })), { grey: options.grey });
+        const pieces = split(list.map((p, i) => ({ ...p, part: i, material: options.as?.find(([re]) => re.test(node))?.[1] ?? wordOf(MATERIAL_WORDS, p.material, node) })), { grey: options.grey });
         json.nodes[node] = pieces.map((piece): BakedPiece => {
             const src = list[piece.mesh.part ?? 0];
             const { mesh, ...rest } = piece;
