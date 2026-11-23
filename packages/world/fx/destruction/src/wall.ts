@@ -1,4 +1,4 @@
-import { IDENTITY, add, axes, castBox, dot, rotate, scale, sub } from "./math";
+import { IDENTITY, add, axes, blastDamage, blastReach, castBox, dot, rotate, scale, sub, touching } from "./math";
 import { MATERIALS } from "./structure";
 import type { Chunk, Material, Piece, Quat, Vec3 } from "./types";
 
@@ -89,7 +89,7 @@ export class Wall {
 
     /** a blast: a round bite by distance (kg TNT) */
     blast(at: Vec3, power: number) {
-        const reach = Math.sqrt(power * 1.2e5 / (this.cellHp * .5));
+        const reach = blastReach(power, this.cellHp * .5);
         const l = this.local(at);
         if (Math.abs(l[2]) > reach + this.size[2]) return;
         const gone: number[] = [];
@@ -98,7 +98,7 @@ export class Wall {
             const x = -this.size[0] / 2 + (i + .5) * this.cw, y = -this.size[1] / 2 + (j + .5) * this.ch;
             const d2 = (x - l[0]) ** 2 + (y - l[1]) ** 2 + Math.max(0, Math.abs(l[2]) - this.size[2] / 2) ** 2;
             if (d2 > reach * reach) continue;
-            this.wear(this.index(i, j), power * 1.2e5 / (d2 + .2), gone);
+            this.wear(this.index(i, j), blastDamage(power, d2), gone);
         }
         if (!gone.length) return;
         // rubble flies away from the blast, out the far side
@@ -137,6 +137,14 @@ export class Wall {
 
     /** cells as boxes (mover / bullet solids): a run of live cells per row as one box; centre, size, rotation */
     boxes(): { at: Vec3; size: Vec3; rotation: Quat }[] {
+        if (this.boxCache && this.boxVersion === this.version) return this.boxCache;
+        this.boxVersion = this.version;
+        return this.boxCache = this.runs();
+    }
+    private boxCache?: { at: Vec3; size: Vec3; rotation: Quat }[];
+    private boxVersion = -1;
+
+    private runs(): { at: Vec3; size: Vec3; rotation: Quat }[] {
         const out: { at: Vec3; size: Vec3; rotation: Quat }[] = [];
         for (let j = 0; j < this.rows; j++)
         {
@@ -154,6 +162,12 @@ export class Wall {
             }
         }
         return out;
+    }
+
+    /** a piece resting on / against the wall's live cells (within `gap`): roof slabs, beams, floors (`StructureOptions.holds`) */
+    holds(piece: { at: Vec3; size: Vec3; rotation: Quat }, gap = .05) {
+        for (const b of this.boxes()) if (touching(b, piece, gap)) return true;
+        return false;
     }
 
     private index(i: number, j: number) { return i < 0 || j < 0 || i >= this.cols || j >= this.rows ? -1 : j * this.cols + i; }

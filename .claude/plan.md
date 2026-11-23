@@ -15,8 +15,9 @@ Packages: `@polywar/destruction` (world/fx), `@polywar/fracture` (utils), `@poly
    - [x] Calmer: pushes are impulses (speed = impulse / mass, cap 9 m/s), falls tip over (spin round the foot, debris `roll` per piece).
    - [x] Metal bends (never shatters): a post at 0 hp lets go of the ground, the section topples whole. Barbed fence cut (`fence-metal-barbed-*.pieces.*`), tiny bits (< 8 cm) never break alone. In the tower view (5 sections in front).
    - [x] `Wall` (cell grid, .25 m default): `hit` wears a cell (+15% to neighbours), `blast` bites by distance, `quads()` remesh with ragged corners round holes, `boxes()` row runs for solids, rubble chip per 2 cells, parts cut from the ground fall as one chunk. View `destruction/views/wall` (concrete .3 / brick .2 / planks .05). Rough: .3 m concrete ignores rifles (by design: hp = strength x cell x thickness).
-   - [ ] Trees: trunk thickness = toughness, snap at the hit, top falls whole.
-   - [ ] Buildings: walls = cell grid, floors / roofs / posts = pieces, same load rules.
+   - [x] Trees: `Trunk` (hp per 25 cm band = wood x cross section; snap -> top falls whole off the stump, away from the hit). View `destruction/views/trees`: rifle 2 / 5 / 18 / 57 rounds for r 5 / 10 / 18 / 32 cm, oak 60 cm only big blasts.
+   - [x] Blasts scale by power^⅓ (`blastDamage` / `blastReach`): tank shell ~3.5x a grenade's reach.
+   - [x] Buildings: `StructureOptions.holds` (a `Wall` under a roof piece holds it, `Wall.holds`), `Structure.recheck()` after wall damage. View `destruction/views/building` (plank barn, concrete blockhouse). Rough: a 2.5 kg shell takes a whole plank wall; roofs are one slab per side.
    - [ ] Towers in camp (camp-props are instanced props: swap a tower for its Structure).
    - [ ] Ladder climb (mover mode, hands / feet on rungs), broken rungs end the climb.
 5. [ ] Barn / building collapse, concrete voronoi chunks.

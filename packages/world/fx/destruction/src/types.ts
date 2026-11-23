@@ -69,6 +69,8 @@ export type StructureOptions = {
     /** an upright piece gives way under the weight above it: hp share left below this x (its load / the load it was
      * built for). Default .35: an intact post holds; shot to a third, it buckles, and the rest take more */
     buckle?: number;
+    /** held by something outside (a `Wall` under it): counts like anchored; asked on every check */
+    holds?: (piece: Piece) => boolean;
     /** a piece broke (before its halves / splinters are made) */
     onbreak?: (piece: Piece, at: Vec3) => void;
     /** something came off: make a body of it */

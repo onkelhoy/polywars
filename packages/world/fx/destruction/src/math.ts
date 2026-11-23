@@ -68,3 +68,17 @@ export function closest(at: Vec3, size: Vec3, q: Quat, p: Vec3): Vec3 {
     for (let k = 0; k < 3; k++) l[k] = Math.max(-size[k] / 2, Math.min(size[k] / 2, l[k]));
     return add(at, rotate(q, l));
 }
+
+/** blast damage at distance² `d2` from `power` kg TNT: by scaled distance d / power^⅓ (Hopkinson), so a 2.5 kg shell
+ * reaches ~3.5x as far as a 60 g grenade, not 6.5x. Calibrated: a grenade snaps a 10 cm post within ~.5 m */
+export const BLAST = 74000;
+export function blastDamage(power: number, d2: number) {
+    const w = Math.cbrt(Math.max(power, 1e-6));
+    // x w: right at it a bigger charge still does more (enough power breaks anything)
+    return BLAST * w / (d2 / (w * w) + .2);
+}
+/** furthest a blast still does `hp` of damage */
+export function blastReach(power: number, hp: number) {
+    const w = Math.cbrt(Math.max(power, 1e-6));
+    return w * Math.sqrt(Math.max(0, BLAST * w / hp - .2));
+}

@@ -1,4 +1,5 @@
 import { MATERIALS } from "./structure";
+import { blastDamage } from "./math";
 import type { Chunk, Piece, Vec3 } from "./types";
 
 export type TrunkOptions = {
@@ -80,7 +81,7 @@ export class Trunk {
         {
             const y = (k + .5) * .25, dx = at[0] - o.at[0], dy = at[1] - (o.at[1] + y), dz = at[2] - o.at[2];
             const d2 = Math.max(0, Math.hypot(dx, dz) - this.radiusAt(y)) ** 2 + dy * dy;
-            this.damage[k] += power * 1.2e5 / (d2 + .2) * .5; // round: half the box's face takes it
+            this.damage[k] += blastDamage(power, d2);
             const over = this.damage[k] / this.hpAt(y);
             if (over >= 1 && over > by) { by = over; worst = k; }
         }

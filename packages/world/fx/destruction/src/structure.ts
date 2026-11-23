@@ -1,4 +1,4 @@
-import { IDENTITY, add, axes, castBox, closest, corners, dot, scale, sub, touching } from "./math";
+import { IDENTITY, add, axes, blastDamage, castBox, closest, corners, dot, scale, sub, touching } from "./math";
 import type { Chunk, Material, MaterialSpec, Piece, PieceSpec, Quat, StructureHit, StructureOptions, Vec3 } from "./types";
 
 export const MATERIALS: Record<Material, MaterialSpec> = {
@@ -7,8 +7,6 @@ export const MATERIALS: Record<Material, MaterialSpec> = {
     metal: { density: 7800, strength: 8e6 },
 };
 
-/** blast damage: power (kg TNT) * this / (d² + .2) */
-const BLAST = 1.2e5;
 /** blast impulse on what comes off, N s: power * this / (d² + .5); speed = impulse / mass (heavy things slump, chips fly) */
 const PUSH = 60;
 /** fastest anything leaves, m/s */
@@ -63,6 +61,11 @@ export class Structure {
         return best;
     }
 
+    /** something it rests on changed (a wall under the roof took a hole): drop what lost its hold */
+    recheck() {
+        this.settle([0, 0, 0]);
+    }
+
     /** damage one piece at a point; `push` (impulse, N s: a rifle round ~1-2) goes to what comes off, by its mass */
     hit(piece: Piece, damage: number, at: Vec3, push: Vec3 = [0, 0, 0]) {
         if (!this.pieces.has(piece)) return;
@@ -74,14 +77,14 @@ export class Structure {
 
     /** a blast: every piece near takes damage by distance, broken ones throw their bits away from it */
     blast(at: Vec3, power: number) {
-        const reach = Math.sqrt(power * BLAST / 50);
+        const reach = Math.cbrt(Math.max(power, 1e-6)) * 25;
         if (!this.near(at, reach)) return;
         const broke: { piece: Piece; point: Vec3; push: Vec3 }[] = [];
         for (const piece of this.pieces)
         {
             const point = closest(piece.at, piece.size, piece.rotation, at), d = sub(point, at), d2 = dot(d, d);
             if (d2 > reach * reach) continue;
-            piece.hp -= power * BLAST / (d2 + .2);
+            piece.hp -= blastDamage(power, d2);
             if (piece.hp > 0) continue;
             const l = Math.sqrt(d2) || 1, impulse = power * PUSH / (d2 + .5);
             broke.push({ piece, point, push: [d[0] / l * impulse, d[1] / l * impulse + impulse * .2, d[2] / l * impulse] });
@@ -210,7 +213,7 @@ export class Structure {
             for (const [p] of weak) if (this.pieces.has(p)) { last = p.at; this.break(p, add(p.at, [0, p.size[0] * .1, 0]), [0, 0, 0]); }
         }
         const held = new Set<Piece>(), stack: Piece[] = [];
-        for (const p of this.pieces) if (p.anchored) { held.add(p); stack.push(p); }
+        for (const p of this.pieces) if (p.anchored || this.options.holds?.(p)) { held.add(p); stack.push(p); }
         while (stack.length) for (const n of stack.pop()!.links) if (!held.has(n)) { held.add(n); stack.push(n); }
         const left = [...this.pieces].filter(p => !held.has(p)), seen = new Set<Piece>();
         for (const p of left)
