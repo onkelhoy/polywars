@@ -463,13 +463,13 @@ function drawCars() {
         if (sw) m.move(spec.steeringWheel.node, sw);
         const fork = car.fork(Matrix4.create());
         if (fork) m.move(spec.fork.node, fork);
-        m.draw(renderer, car.matrix(carMatrix), { tint: harm?.tint(c) }, { skip: GLASS });
+        m.draw(renderer, car.matrix(carMatrix), { tint: harm?.tint(c) }, { skip: c.lost ? GLASS.concat(c.lost) : GLASS });
     }
 }
 function drawGlass() {
     // after the SSAO pass / grass: blend + depth state back to the renderer's
     renderer.begin(layer.camera, null);
-    for (const { car, model: m } of cars) m.draw(renderer, car.matrix(carMatrix), {}, { only: GLASS });
+    for (const { car, model: m, lost } of cars) if (!lost?.includes('Window')) m.draw(renderer, car.matrix(carMatrix), {}, { only: GLASS });
     renderer.reset();
 }
 // the driver: hips on the seat, feet on the pedals, knees up, hands on the rim (car space offsets from the seat)
@@ -793,7 +793,7 @@ window.nades = nades;
 wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await campDestruction({ gl, renderer, range, props, model, hide: name => NO_TERRAIN.skip.push(name) });
 window.wreck = wreck;
 // vehicle damage: a wreck throws its driver out
-harm = vehicleDamage({ cars, nades, onwreck: c => {
+harm = vehicleDamage({ cars, nades, fling: (...a) => wreck?.fling(...a), onwreck: c => {
     if (driving !== c) return;
     const v = c.car.body.velocity;
     leave();

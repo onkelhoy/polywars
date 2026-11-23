@@ -578,6 +578,22 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             for (const sh of fallen) sh.cloth.blast(at, power);
             for (const b of buildingsNear(at, Math.cbrt(Math.max(power, 1e-3)) * 4)) { wakeB(b); for (const w of b.walls) w.wall.blast(at, power); b.st.blast(at, power); b.st.recheck(); }
         },
+        /**
+         * throw a part off (a wrecked vehicle's wheel, turret): `meshes` drawn with `matrix` (world, its node's), `size`
+         * its box, then it tumbles and rests like any chunk
+         */
+        fling(meshes, matrix, size, velocity, spin = [0, 0, 0], mass = 50) {
+            const M = matrix, X = [M[0], M[1], M[2]], Y = [M[4], M[5], M[6]], Z = [M[8], M[9], M[10]];
+            const sx = Math.hypot(...X), sy = Math.hypot(...Y), sz = Math.hypot(...Z);
+            const q = quatOf(X.map(v => v / sx), Y.map(v => v / sy), Z.map(v => v / sz));
+            const at = [M[12], M[13], M[14]];
+            const piece = { id: -1, at, size, rotation: q, material: 'metal', hp: 1, maxHp: 1, mass, anchored: false, links: new Set(), data: { mesh: meshes, scale: sx, keep: true }, design: 0 };
+            whole.add(piece);
+            const corners = [];
+            for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) corners.push(rotq(q, [x * size[0], y * size[1], z * size[2]]));
+            onloose({ parts: [{ piece, at: [0, 0, 0], rotation: q }], at, corners, mass, kind: 'fling', velocity, angularVelocity: spin });
+            // (the fall's own frame starts unturned: its part carries the turn; never baked: `keep`)
+        },
         touch() { },
         cast() { return null; },
         update(dt) {
@@ -652,7 +668,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
                 body.set([...X, 0, ...Y, 0, ...Z, 0, ...f.at, 1]);
                 const bake = f.done && f.chunk.parts.every(pt => bakeable(pt.piece));
                 for (const pt of f.chunk.parts) {
-                    if (bake) { rest(pt.piece, mul(body, pt.piece.shape ? Structure.matrix(pt.at, [1, 1, 1], pt.rotation, part) : Structure.matrix(pt.at, pt.piece.size, pt.rotation, part), m)); continue; }
+                    if (bake && bakeable(pt.piece)) { rest(pt.piece, mul(body, pt.piece.shape ? Structure.matrix(pt.at, [1, 1, 1], pt.rotation, part) : Structure.matrix(pt.at, pt.piece.size, pt.rotation, part), m)); continue; }
                     const [l, mx] = piece(pt.piece, pt.at, pt.rotation, part);
                     draw(l, mul(body, mx, m));
                 }
@@ -665,5 +681,16 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     };
 }
 
+/** a turn from its three axes (columns) */
+function quatOf(X, Y, Z) {
+    const tr = X[0] + Y[1] + Z[2];
+    let q;
+    if (tr > 0) { const s = Math.sqrt(tr + 1) * 2; q = [(Y[2] - Z[1]) / s, (Z[0] - X[2]) / s, (X[1] - Y[0]) / s, s / 4]; }
+    else if (X[0] > Y[1] && X[0] > Z[2]) { const s = Math.sqrt(1 + X[0] - Y[1] - Z[2]) * 2; q = [s / 4, (Y[0] + X[1]) / s, (Z[0] + X[2]) / s, (Y[2] - Z[1]) / s]; }
+    else if (Y[1] > Z[2]) { const s = Math.sqrt(1 + Y[1] - X[0] - Z[2]) * 2; q = [(Y[0] + X[1]) / s, s / 4, (Z[1] + Y[2]) / s, (Z[0] - X[2]) / s]; }
+    else { const s = Math.sqrt(1 + Z[2] - X[0] - Y[1]) * 2; q = [(Z[0] + X[2]) / s, (Z[1] + Y[2]) / s, s / 4, (X[1] - Y[0]) / s]; }
+    const l = Math.hypot(...q);
+    return q.map(v => v / l);
+}
 const mul = (a, c, o) => { for (let k = 0; k < 4; k++) for (let r = 0; r < 4; r++) o[k * 4 + r] = a[r] * c[k * 4] + a[4 + r] * c[k * 4 + 1] + a[8 + r] * c[k * 4 + 2] + a[12 + r] * c[k * 4 + 3]; return o; };
 

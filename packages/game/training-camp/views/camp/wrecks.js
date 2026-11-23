@@ -10,7 +10,7 @@ const ARMOUR = { tank: 2000 };
 /** bullet energy (J) to hull hp, blast damage (destruction's scale) to hull hp */
 const PER_JOULE = .03, PER_BLAST = .02;
 
-export function vehicleDamage({ cars, nades, onwreck }) {
+export function vehicleDamage({ cars, nades, onwreck, fling }) {
     const smoke = (at, colour, size, life, rise) => nades.smoke.burst({ layers: [{ count: 1, shape: 'sphere', radius: .15, direction: [0, 1, 0], spread: .3, speed: [rise * .7, rise], life: [life * .8, life * 1.2], size: [size * .7, size * 1.3], grow: 2.5, drag: 1.2, lift: .5, swirl: .5, stretch: .05, colour, bright: .6, dim: .3 }] }, at, { velocity: [0, rise, 0], colour, opacity: .9 });
     for (const c of cars) {
         const kind = c.spec.kind ?? 'car', s = c.spec.size ?? [2, 2, 4];
@@ -29,6 +29,21 @@ export function vehicleDamage({ cars, nades, onwreck }) {
         b.applyImpulse({ x: (Math.random() - .5) * m * 2, y: m * (c.spec.kind === 'tank' ? 2 : 6), z: (Math.random() - .5) * m * 2 });
         b.angularVelocity.x += (Math.random() - .5) * 3; b.angularVelocity.z += (Math.random() - .5) * 3;
         c.burnt = 0;
+        // its parts fly: every node but the body (the biggest): wheels, a turret, a fork, a propeller, the windscreen
+        const parts = c.model.parts, byNode = new Map();
+        for (const pt of parts) { if (!byNode.has(pt.name)) byNode.set(pt.name, []); byNode.get(pt.name).push(pt); }
+        const vol = list => list.reduce((a, pt) => { const b = pt.data.bounds; return a + (b ? [0, 1, 2].reduce((v, k) => v * (ax(b.max, k) - ax(b.min, k)), 1) : 0); }, 0);
+        const body = [...byNode.entries()].sort((a, b) => vol(b[1]) - vol(a[1]))[0]?.[0];
+        const world = c.car.matrix(new Float32Array(16)), v = b.velocity;
+        c.lost = [];
+        for (const [name, list] of byNode) {
+            if (name === body || /body|hull|track|base|truck(front|back)$/i.test(name)) continue;
+            const bd = list[0].data.bounds, size = bd ? [0, 1, 2].map(k => Math.max(.1, ax(bd.max, k) - ax(bd.min, k))) : [.5, .5, .5];
+            const turret = /turret/i.test(name), up = turret ? 9 : 4 + Math.random() * 4;
+            fling?.(list.map(pt => ({ mesh: pt.mesh, maps: pt.maps })), mul(world, list[0].matrix), size,
+                [v.x + (Math.random() - .5) * 6, up, v.z + (Math.random() - .5) * 6], [(Math.random() - .5) * 8, (Math.random() - .5) * 8, (Math.random() - .5) * 8], Math.max(20, m * .05));
+            c.lost.push(name);
+        }
         onwreck?.(c);
     }
     const engine = c => c.car.toWorld(c.engineAt);
@@ -70,3 +85,12 @@ export function vehicleDamage({ cars, nades, onwreck }) {
         tint(c) { return c.dead ? [.18, .16, .15, 1] : undefined; },
     };
 }
+
+/** a x b, column major 4x4 */
+function mul(a, b) {
+    const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+    return o;
+}
+
+const ax = (v, k) => v[k] ?? v['xyz'[k]];
