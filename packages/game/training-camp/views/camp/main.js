@@ -21,6 +21,7 @@ import { Grass } from '@polywar/grass';
 import { TerrainMaterial, coverMap } from '@polywar/terrain-material';
 import { Lights, Glow } from '@polywar/light';
 import { grenades } from './grenades.js';
+import { campDestruction } from './destruction.js';
 import { tankGun } from './tank.js';
 import { planes as planeSetup } from './plane.js';
 import { Shadows } from '@polywar/shadows';
@@ -61,7 +62,10 @@ const drawWorld = view => {
     model.draw(renderer, identity, {}, NO_TERRAIN);
     props.draw(view, performance.now() / 1000);
     for (const [m, at] of rigged) for (const a of at) m.draw(renderer, a);
+    wreck?.draw();
 };
+// breakable towers / fences (camp/destruction.js), made once the player's world exists
+let wreck;
 
 // ---- lamps: a point light per bulb (range.json `lights`); ?night dims the sun to see them ----
 renderer.lights = new Lights();
@@ -145,6 +149,7 @@ const player = new Player(layer, renderer, {
     guns: new URLSearchParams(location.search).get('guns')?.split(',') ?? Object.keys(GUNS),
 }, {
     hit: (bullet, hit) => {
+        wreck?.hit(bullet, hit);
         if (!hit.target) return;
         $('#marker').classList.add('on');
         requestAnimationFrame(() => requestAnimationFrame(() => $('#marker').classList.remove('on')));
@@ -746,6 +751,10 @@ const nades = await grenades({ layer, gl, renderer, range, player, playing: () =
     // in the tank the hull takes a blast: the crew gets 15% of the shock
     armour: () => driving?.spec.kind === 'tank' ? .15 : 1 });
 window.nades = nades;
+wreck = await campDestruction({ gl, renderer, range, props });
+window.wreck = wreck;
+// every blast (grenades, tank shells, planes, lightning) on the breakable props too (power: kg TNT)
+{ const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); wreck.blast([...b.position], b.power); }; }
 // ---- tank gun (left click while in the tank): tank.js ----
 gun = tankGun({ gl, renderer, nades, shots, dust: (at, v) => { at[1] = range.ground(at[0], at[2]) + .3; puffOut(at, v, { life: 3.5, size: 2.2, grow: 1.2, drag: 1.4, colour: DUST_GROUND.dirt.colour, opacity: .6 }); } });
 window.gun = gun;
@@ -761,6 +770,7 @@ addEventListener('mousedown', e => {
 });
 const walkTick = demo.tick;
 demo.tick = dt => {
+    wreck?.update(Math.min(dt, .05));
     if (driving)
     {
         if (!document.body.classList.contains('playing')) return;

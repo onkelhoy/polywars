@@ -11,6 +11,8 @@ export type Hit = {
     target?: unknown;
     /** a moving thing that was hit (a car): its model matrix, so marks can ride on it */
     carrier?: { matrix(out: Float32Array): ArrayLike<number> };
+    /** the host's name for the solid that was hit (which prop / wall) */
+    solid?: string;
 };
 
 /** finds the first hit on the segment from -> to, or null */

@@ -83,7 +83,9 @@
     "@polywar/sky": "*",
     "@polywar/precipitation": "*",
     "@polywar/lightning": "*",
-    "@polywar/weather-audio": "*"
+    "@polywar/weather-audio": "*",
+    "@polywar/destruction": "*",
+    "@polywar/debris": "*"
   },
   "browserslist": [
     "defaults",

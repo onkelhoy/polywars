@@ -28,7 +28,10 @@ export class Debris {
         this.options.world.add(body);
         const piece: Piece = { kind, body, local: o.local, data: o.data, roll: o.roll, age: 0, rolling: 0, settled: false, landed: false, scale: 1, fading: false };
         this.pieces.push(piece);
-        const over = this.pieces.length - (this.options.cap ?? 80);
+        // past the cap: the oldest still shown start fading (ones already fading don't count)
+        let shown = 0;
+        for (const q of this.pieces) if (!q.fading) shown++;
+        const over = shown - (this.options.cap ?? 80);
         for (let i = 0, n = 0; i < this.pieces.length && n < over; i++) if (!this.pieces[i].fading) { this.pieces[i].fading = true; n++; }
         return piece;
     }

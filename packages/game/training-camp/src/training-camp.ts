@@ -72,14 +72,35 @@ export class TrainingCamp {
                     this.groundGrid.get(k)!.push(tri);
                 }
         }
-        for (const s of this.solids)
-            if (!riding.has(s.name)) for (let i = Math.floor(s.min[0] / CELL); i <= Math.floor(s.max[0] / CELL); i++)
-                for (let j = Math.floor(s.min[2] / CELL); j <= Math.floor(s.max[2] / CELL); j++)
-                {
-                    const k = key(i, j);
-                    if (!this.grid.has(k)) this.grid.set(k, []);
-                    this.grid.get(k)!.push(s);
-                }
+        for (const s of this.solids) if (!riding.has(s.name)) this.file(s);
+    }
+
+    private file(s: Solid) {
+        for (let i = Math.floor(s.min[0] / CELL); i <= Math.floor(s.max[0] / CELL); i++)
+            for (let j = Math.floor(s.min[2] / CELL); j <= Math.floor(s.max[2] / CELL); j++)
+            {
+                const k = key(i, j);
+                if (!this.grid.has(k)) this.grid.set(k, []);
+                this.grid.get(k)!.push(s);
+            }
+    }
+
+    /** add a solid at runtime (a broken prop's pieces) */
+    addSolid(s: Solid) {
+        this.solids.push(s);
+        this.file(s);
+    }
+
+    /** take solids out at runtime (a prop that broke: its boxes go, its pieces come in) */
+    removeSolids(drop: (s: Solid) => boolean) {
+        const gone = new Set(this.solids.filter(drop));
+        if (!gone.size) return;
+        for (let i = this.solids.length - 1; i >= 0; i--) if (gone.has(this.solids[i])) this.solids.splice(i, 1);
+        for (const [k, list] of this.grid)
+        {
+            const kept = list.filter(s => !gone.has(s));
+            if (kept.length !== list.length) this.grid.set(k, kept);
+        }
     }
 
     /** the lane targets (desk buttons slide them between the stops) */
@@ -152,6 +173,7 @@ export class TrainingCamp {
                 if (!hit || (best && hit.t >= best.t)) continue;
                 hit.surface = s.surface;
                 hit.target = this.targetOf.get(s.name);
+                hit.solid = s.name;
                 best = hit;
             }
             return best;

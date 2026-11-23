@@ -18,7 +18,8 @@ Packages: `@polywar/destruction` (world/fx), `@polywar/fracture` (utils), `@poly
    - [x] Trees: `Trunk` (hp per 25 cm band = wood x cross section; snap -> top falls whole off the stump, away from the hit). View `destruction/views/trees`: rifle 2 / 5 / 18 / 57 rounds for r 5 / 10 / 18 / 32 cm, oak 60 cm only big blasts.
    - [x] Blasts scale by power^⅓ (`blastDamage` / `blastReach`): tank shell ~3.5x a grenade's reach.
    - [x] Buildings: `StructureOptions.holds` (a `Wall` under a roof piece holds it, `Wall.holds`), `Structure.recheck()` after wall damage. View `destruction/views/building` (plank barn, concrete blockhouse). Rough: a 2.5 kg shell takes a whole plank wall; roofs are one slab per side.
-   - [ ] Towers in camp (camp-props are instanced props: swap a tower for its Structure).
+   - [x] Camp (`views/camp/destruction.js`): watch towers + barbed fences break. A copy stays instanced until hurt (a round on its solids: `Hit.solid`, or a blast near), then wakes: its range solids out (`TrainingCamp.removeSolids` / `addSolid`), its pieces' boxes in (re-made on change), drawn piece by piece, hidden from the scatter (re-placed). Rounds: energy x .12 (a .30-06 ~440), to the first piece on the path (mesh panels let them through). Every `explosion.explode` blasts them too. Own physics world for the bits (cap 300). Debris cap fix (fading ones don't count).
+   - [ ] Camp: trees (model decor: need them as props / data) and buildings (model meshes: walls -> `Wall`).
    - [ ] Ladder climb (mover mode, hands / feet on rungs), broken rungs end the climb.
 5. [ ] Barn / building collapse, concrete voronoi chunks.
 6. [ ] Craters.
