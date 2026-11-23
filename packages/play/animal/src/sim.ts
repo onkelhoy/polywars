@@ -127,7 +127,7 @@ export class Animals {
             const t = a.traits, s = a.state;
             if (e.kind === "distress" || e.kind === "death") {
                 const victim = e.about ? this.byId.get(e.about) : undefined;
-                const kin = victim && (victim.group === a.group || victim.preset === a.preset);
+                const kin = victim && (victim.group === a.group || victim.preset.id === a.preset.id);
                 if (kin) {
                     this.distress.set(a.id, { about: e.about!, source: e.source, x: e.x, z: e.z, at: this.time });
                     s.fear = Math.max(s.fear, k * (.2 + t.fear * .6) * (1 - t.empathy * .5));
@@ -162,7 +162,7 @@ export class Animals {
         if (s.rage < .4) s.fear = clamp(s.fear + damage * 3);
         const src = typeof from === "number" ? this.byId.get(from) : this.entities.find(e => e.id === from);
         if (src) a.memory.threat = { x: src.x, z: src.z, id: from, at: this.time };
-        a.next = this.time;
+        if (damage > .02) a.next = this.time;
         if (!a.alive) {
             a.action = "dead"; a.phase = ""; a.vx = a.vz = a.vy = 0;
             a.y = this.world.height(a.x, a.z);
@@ -171,16 +171,33 @@ export class Animals {
             return;
         }
         const last = this.lastCall.get(a.id) ?? -9;
-        if (this.time - last > 1.5) {
+        if (this.time - last > 1.5 && damage > .02) {
             this.lastCall.set(a.id, this.time);
             this.emit({ kind: "distress", x: a.x, y: a.y, z: a.z, loud: 60 + a.body.size * 20, about: a.id, source: from });
         }
     }
 
+    /**
+     * A bullet hit `a` at `point` (world): head = almost always dead, heart / lungs (front of the chest) = hard + bleeds out,
+     * legs = half + slows it, body = plain. `power` 1 = a rifle round. Returns the zone.
+     */
+    shot(a: Animal, point: ArrayLike<number>, power = 1, from?: number | string): "head" | "vitals" | "body" | "leg" {
+        const s = a.body.size, h = Math.max(.2, s * (a.preset.medium === "land" ? .55 : .35));
+        const fx = Math.sin(a.heading), fz = Math.cos(a.heading);
+        const fwd = ((point[0] - a.x) * fx + (point[2] - a.z) * fz) / s, up = (point[1] - a.y) / h;
+        const zone = fwd > .3 && up > .45 ? "head" : up < .3 && a.preset.medium === "land" ? "leg" : fwd > .05 && up < .8 ? "vitals" : "body";
+        const base = power * 7 / (Math.sqrt(a.body.mass) + 4);
+        if (zone === "head") this.hurt(a, a.rnd() < .9 ? 1 : .6, from);
+        else if (zone === "vitals") { this.hurt(a, base * 2, from); if (a.alive) { a.bleed += .03 + base * .1; a.bleedFrom = from; } }
+        else if (zone === "leg") { this.hurt(a, base * .5, from); a.state.pain = clamp(a.state.pain + .3); }
+        else { this.hurt(a, base, from); if (a.alive) { a.bleed += base * .02; a.bleedFrom = from; } }
+        return zone;
+    }
+
     /** does `a` hunt `b` */
     eats(a: Animal, b: Animal) {
         const e = a.preset.eats;
-        if (!e || a.preset === b.preset) return false;
+        if (!e || a.preset.id === b.preset.id) return false;
         return e.includes(b.preset.id) || !!b.preset.tags?.some(t => e.includes(t));
     }
 
@@ -200,6 +217,7 @@ export class Animals {
                 if (this.time >= a.next) { this.needs(a, this.time - (a.next - this.o.think.far)); a.next = this.time + this.o.think.far; }
                 continue;
             }
+            if (a.bleed > 0) { this.hurt(a, a.bleed * dt, a.bleedFrom); if (!a.alive) continue; }
             if (this.time >= a.next) this.think(a);
             this.move(a, dt);
         }
@@ -348,9 +366,9 @@ export class Animals {
                 v *= 1 - d / range * .5;
                 if (g?.hunt === b.id) v += 1;
                 if (v > preyScore) { preyScore = v; prey = b; }
-            } else if (b.preset !== a.preset || d < 12) {
-                if (!novel && b.preset !== a.preset) novel = { x: b.x, z: b.z, id: b.id };
-                if (d < 14 + a.traits.territorial * 20 && d < intruderD && b.preset === a.preset && b.sex === a.sex && a.sex === "male") { intruder = b; intruderD = d; }
+            } else if (b.preset.id !== a.preset.id || d < 12) {
+                if (!novel && b.preset.id !== a.preset.id) novel = { x: b.x, z: b.z, id: b.id };
+                if (d < 14 + a.traits.territorial * 20 && d < intruderD && b.preset.id === a.preset.id && b.sex === a.sex && a.sex === "male") { intruder = b; intruderD = d; }
             }
         }
         let ownerD = Infinity, owner: Entity | undefined;

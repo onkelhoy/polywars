@@ -5,6 +5,7 @@ import { Matrix4 } from '@papit/matrix';
 import { Camera } from '@papit/game-engine';
 import { nearest, castGround, castCylinder } from '@polywar/ballistics';
 import { Daze, Knockdown } from '@polywar/explosion';
+import { QuadrupedRagdoll } from '@polywar/ragdoll';
 import { MAPS } from '@polywar/terrain';
 import { World } from '@polywar/world';
 import { loadNature } from '@polywar/nature-assets';
@@ -49,6 +50,10 @@ const CLIPS = {
 };
 const clipOf = (model, kind) => { for (const n of CLIPS[kind]) { const c = model.animation(n); if (c) return c; } return model.animations?.[0]; };
 const anim = new Map();
+/** id -> { doll, k } ragdoll of a dead one (null: no four legs found) */
+const dolls = new Map();
+window.dolls = dolls;
+window.models = models;
 
 // ---- world for the animals ----
 const ui = { hour: 10, rain: 0, season: .4, danger: .7 };
@@ -148,8 +153,8 @@ const okFor = (p, x, z) => {
     if (wat !== null) return false;
     return true;
 };
-const spawnAt = (id, x, z, extra = {}) => {
-    const p = PRESETS[id];
+const spawnAt = (id, x, z, extra = {}, preset) => {
+    const p = preset ?? PRESETS[id];
     // fish / dolphins: find water near; land animals: land near
     for (let i = 0; i < 300; i++) {
         const r = i * 2, a = i * 2.4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
@@ -176,18 +181,34 @@ const populate = () => {
 // ---- spawner: animal, count, pinned sex / age / hunger / traits ----
 $('#kind').innerHTML = Object.keys(PRESETS).map(id => `<option>${id}</option>`).join('');
 $('#kind').value = 'cattle';
-$('#pins').innerHTML = TRAITS.map(k => `<label><input class="pin" data-for="t-${k}" type="checkbox" /> ${k} <input id="t-${k}" type="range" min="0" max="1" step=".01" value=".5" /><span></span></label>`).join('');
-for (const el of document.querySelectorAll('#pins input[type=range], #age, #hunger')) { const f = () => el.nextElementSibling.textContent = (+el.value).toFixed(2); el.addEventListener('input', f); f(); }
-const pinned = id => document.querySelector(`.pin[data-for="${id}"]`)?.checked;
-const spawnOptions = () => {
-    const traits = {};
-    for (const k of TRAITS) if (pinned('t-' + k)) traits[k] = +$('#t-' + k).value;
-    return {
-        count: Math.max(1, +$('#count').value || 1), traits, sex: $('#sex').value || undefined,
-        age: pinned('age') ? +$('#age').value : undefined, state: pinned('hunger') ? { hunger: +$('#hunger').value } : undefined,
-    };
+// per trait two sliders: the range each spawned one rolls inside (filled from the picked preset)
+const range = r => r === undefined ? [.3, .3] : typeof r === 'number' ? [r, r] : r;
+const fillPins = () => {
+    const p = PRESETS[$('#kind').value];
+    $('#pins').innerHTML = TRAITS.map(k => { const [lo, hi] = range(p.traits[k]); return `<div class="mm">${k}<input data-k="${k}" data-e="0" type="range" min="0" max="1" step=".01" value="${lo}" /><input data-k="${k}" data-e="1" type="range" min="0" max="1" step=".01" value="${hi}" /><span>${lo.toFixed(2)}-${hi.toFixed(2)}</span></div>`; }).join('');
+    for (const row of $('#pins').children) {
+        const [a, b] = row.querySelectorAll('input'), span = row.querySelector('span');
+        const f = e => { if (+a.value > +b.value) (e?.target === a ? b : a).value = e?.target.value; span.textContent = `${(+a.value).toFixed(2)}-${(+b.value).toFixed(2)}`; };
+        a.oninput = b.oninput = f;
+    }
+    const age = range(p.body.lifespan);
+    $('#age').max = Math.ceil(age[1]);
 };
-const placeAt = (x, z) => { const g = spawnAt($('#kind').value, x, z, spawnOptions()); if (g?.members.length === 1) selectAnimal(g.members[0]); };
+$('#kind').onchange = () => { fillPins(); $('#click').value = 'place'; };
+$('#reset').onclick = fillPins;
+for (const el of document.querySelectorAll('#age, #hunger')) { const f = () => el.nextElementSibling.textContent = (+el.value).toFixed(2); el.addEventListener('input', f); f(); }
+fillPins();
+const pinned = id => document.querySelector(`.pin[data-for="${id}"]`)?.checked;
+const spawnPreset = () => {
+    const p = PRESETS[$('#kind').value], traits = {};
+    for (const k of TRAITS) traits[k] = [+$(`#pins input[data-k="${k}"][data-e="0"]`).value, +$(`#pins input[data-k="${k}"][data-e="1"]`).value];
+    return { ...p, traits };
+};
+const spawnOptions = () => ({
+    count: Math.max(1, +$('#count').value || 1), sex: $('#sex').value || undefined,
+    age: pinned('age') ? +$('#age').value : undefined, state: pinned('hunger') ? { hunger: +$('#hunger').value } : undefined,
+});
+const placeAt = (x, z) => { const g = spawnAt($('#kind').value, x, z, spawnOptions(), spawnPreset()); if (g?.members.length === 1) selectAnimal(g.members[0]); };
 $('#place').onclick = () => { const c = centre(); if (c) placeAt(c[0], c[2]); };
 $('#populate').onclick = populate;
 $('#clear').onclick = () => { for (const a of [...sim.animals]) sim.remove(a); };
@@ -213,15 +234,16 @@ bind('mid', v => sim.o.mid = v);
 const pick = (cx, cy) => {
     const r = demo.ray(cx, cy);
     if (!r) return null;
-    let best = null, bt = Infinity;
+    // the one closest to the ray, measured in its own size (big ones easy, small ones still hittable far off)
+    let best = null, bs = 1;
     for (const a of sim.animals) {
-        const s = Math.max(a.body.size, .3) * .7;
-        const px = a.x - r.origin[0], py = a.y + s * .5 - r.origin[1], pz = a.z - r.origin[2];
+        const h = Math.max(a.body.size * .5, .3);
+        const px = a.x - r.origin[0], py = a.y + h * .5 - r.origin[1], pz = a.z - r.origin[2];
         const t = px * r.direction[0] + py * r.direction[1] + pz * r.direction[2];
-        if (t < 0 || t > bt) continue;
-        const d2 = px * px + py * py + pz * pz - t * t;
-        const tol = Math.max(s, t * .006);
-        if (d2 < tol * tol) { bt = t; best = a; }
+        if (t < 0) continue;
+        const d2 = Math.max(0, px * px + py * py + pz * pz - t * t), tol = Math.max(a.body.size * .6, .5, t * .012);
+        const score = d2 / (tol * tol) + t * 1e-5;
+        if (score < bs) { bs = score; best = a; }
     }
     return best;
 };
@@ -232,13 +254,14 @@ canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
 canvas.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || e.button !== 0) return;
     if (playing) return;
-    if (e.shiftKey) { const r = demo.ray(e.clientX, e.clientY), h = r && groundHit(r.origin, r.direction); if (h) placeAt(h[0], h[2]); return; }
-    const a = pick(e.clientX, e.clientY), mode = $('#click').value, cam = demo.camera.position;
+    const mode = $('#click').value;
+    if (e.shiftKey || mode === 'place') { const r = demo.ray(e.clientX, e.clientY), h = r && groundHit(r.origin, r.direction); if (h) placeAt(h[0], h[2]); return; }
+    const a = pick(e.clientX, e.clientY), cam = demo.camera.position;
     if (mode !== 'select') sim.emit({ kind: 'gunshot', x: cam[0], y: cam[1], z: cam[2], loud: 900, source: 'observer' });
     if (a && mode === 'shoot') sim.hurt(a, .45, 'observer');
     if (a) selectAnimal(a);
 });
-addEventListener('keydown', e => { if (e.key === 'Escape' && !playing) selectAnimal(null); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !playing) { selectAnimal(null); if ($('#click').value === 'place') $('#click').value = 'select'; } });
 // selected: live sliders on its base traits
 function selectAnimal(a) {
     selected = a;
@@ -333,6 +356,29 @@ const draw = camera => {
         const tint = tiers ? TIER[a.tier] : a === (selected ?? hover) ? [1.6, 1.6, 1.6, 1] : undefined;
         const d = Math.hypot(a.x - cx, a.z - cz);
         if (model && d < 600) {
+            const k = a.body.size / (model.size[2] || 1), h = a.heading, c = Math.cos(h), sn = Math.sin(h);
+            const root = [c * k, 0, -sn * k, 0, 0, k, 0, 0, sn * k, 0, c * k, 0, a.x, a.y, a.z, 1];
+            const skin = model.rig && { bones: model.rig.bones, update: () => model.rig.update() };
+            // dead: a ragdoll from the pose it had (falls with its speed + the shot), else the death clip
+            if (!a.alive && skin && !dolls.has(a.id) && d < 250) {
+                const st0 = anim.get(a.id);
+                model.pose(st0?.clip, st0?.t ?? 0, true);
+                const doll = QuadrupedRagdoll.from(skin, root, model.skeletonMatrix, ground, a.body.size, { grip: .5 });
+                if (doll) {
+                    const hit = a.lastHit, side = a.rnd() < .5 ? 1 : -1, tip = Math.min(2.5, 1 + 3 / Math.cbrt(a.body.mass));
+                    doll.doll.moving([a.vx, 0, a.vz]);
+                    doll.doll.push('spine', [Math.cos(h) * side * tip + (hit ? hit.dir[0] * hit.kick : 0), 0, -sn * side * tip + (hit ? hit.dir[2] * hit.kick : 0)]);
+                    dolls.set(a.id, { doll, k });
+                } else dolls.set(a.id, null);
+            }
+            const rd = dolls.get(a.id);
+            if (rd) {
+                if (!rd.doll.resting) rd.doll.update(dt);
+                model.pose(undefined, 0);
+                rd.doll.pose(skin);
+                model.draw(renderer, Matrix4.create(rd.doll.body), tint ? { tint } : {});
+                continue;
+            }
             // clip from what it does + how fast it goes
             const v = Math.hypot(a.vx, a.vz), act = a.action;
             const kind = !a.alive ? 'dead' : (act === 'attack' || act === 'defend' || (act === 'hunt' && a.phase === 'bite')) && v < a.body.walk * 2 ? 'attack'
@@ -342,8 +388,7 @@ const draw = camera => {
             const rate = kind === 'run' ? v / (a.body.run * .7) : kind === 'walk' || kind === 'slow' ? Math.max(.4, v / a.body.walk) : 1;
             st.t += dt * rate;
             if (d < 200 || kind === 'dead') model.pose(st.clip, kind === 'dead' ? Math.min(st.t, (st.clip?.duration ?? 1) - .01) : st.t, kind !== 'dead');
-            const k = a.body.size / (model.size[2] || 1), h = a.heading, c = Math.cos(h), sn = Math.sin(h);
-            model.draw(renderer, Matrix4.create([c * k, 0, -sn * k, 0, 0, k, 0, 0, sn * k, 0, c * k, 0, a.x, a.y, a.z, 1]), tint ? { tint } : {});
+            model.draw(renderer, Matrix4.create(root), tint ? { tint } : {});
             continue;
         }
         const sz = Math.max(a.body.size, .12), w = sz * .42, hgt = sz * (a.action === 'sleep' || a.action === 'rest' ? .3 : .5);
@@ -376,12 +421,12 @@ const draw = camera => {
 };
 
 // ---- play: walk + shoot in the sandbox; the animals see you, may charge you ----
-let player, menuCamera, health = 1, deadFor = 0, shots = 0;
+let lastZone = '', player, menuCamera, health = 1, deadFor = 0, shots = 0;
 const daze = new Daze(layer), knock = new Knockdown({ eye: 1.7 });
 knock.onblink = () => daze.clear(.3);
 const colliders = [
     ...trees.map(t => { const y = ground(t.x, t.z); return { kind: 'cylinder', x: t.x, z: t.z, radius: t.r, bottom: y - 1, top: y + Math.max(1, t.h) }; }),
-    ...segments.flatMap(sg => {
+    ...segments.filter(sg => sg.wall).flatMap(sg => {
         // diagonal fences as 1 m pieces (boxes are axis aligned)
         const l = Math.hypot(sg.bx - sg.ax, sg.bz - sg.az), n = Math.max(1, Math.ceil(l)), out = [], th = sg.wall ? .3 : .08;
         for (let i = 0; i < n; i++) {
@@ -403,7 +448,15 @@ const cast = nearest(
         for (const a of sim.animals) {
             if (a.x < minX || a.x > maxX || a.z < minZ || a.z > maxZ) continue;
             const h = castCylinder(a.x, a.z, Math.max(.12, a.body.size * .25), a.y, a.y + height(a), f, t);
-            if (h && (!best || h.t < best.t)) { h.target = a; h.surface = 'flesh'; best = h; }
+            if (h && (!best || h.t < best.t)) {
+                h.target = a; h.surface = 'flesh'; best = h;
+                // the wound rides on the animal (its root: position + heading)
+                h.carrier = { matrix(out) {
+                    const rd = dolls.get(a.id);
+                    if (rd) { const b = rd.doll.body, k = 1 / rd.k; out.set([b[0] * k, b[1] * k, b[2] * k, 0, b[4] * k, b[5] * k, b[6] * k, 0, b[8] * k, b[9] * k, b[10] * k, 0, b[12], b[13], b[14], 1]); return out; }
+                    const c = Math.cos(a.heading), sn = Math.sin(a.heading); out.set([c, 0, -sn, 0, 0, 1, 0, 0, sn, 0, c, 0, a.x, a.y, a.z, 1]); return out;
+                } };
+            }
         }
         return best;
     },
@@ -422,8 +475,11 @@ async function loadPlayer() {
         hit: (bullet, hit) => {
             const a = hit.target;
             if (!a?.preset) return;
-            // a rifle round: small animals drop in one, a cow takes a few, a t-rex many
-            sim.hurt(a, Math.min(1, 7 / (Math.sqrt(a.body.mass) + 4)), 'you');
+            // where it hit counts: head kills, chest bleeds out, legs slow
+            const dv = bullet.velocity ?? [0, 0, 0], dl = Math.hypot(dv[0], dv[1], dv[2]) || 1;
+            // a rifle round's push (10 g at ~750 m/s) against the body's weight, a little more so small ones tumble
+            a.lastHit = { dir: [dv[0] / dl, dv[1] / dl, dv[2] / dl], kick: Math.min(4, 7.5 / a.body.mass * 20) };
+            lastZone = `${a.name}: ${sim.shot(a, hit.point, 1, 'you')}${a.alive ? '' : ' · dead'}`;
         },
         exit: stop,
     }, at);
@@ -468,6 +524,7 @@ const playTick = dt => {
     if (deadFor > 0 && (deadFor -= dt) <= 0) health = 1;
     else if (deadFor <= 0) health = Math.min(1, health + dt * .01);
     $('#hp b').style.width = health * 100 + '%';
+    $('#hint').value = (lastZone ? lastZone + '\n' : '') + 'WASD walk · shift run · mouse fire / aim · R reload · 1-3 guns · Esc back to the sandbox';
 };
 
 populate();

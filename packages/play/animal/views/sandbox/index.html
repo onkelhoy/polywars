@@ -44,9 +44,9 @@
             <label>sex <select id="sex"><option value="">rolled</option><option>male</option><option>female</option></select></label>
             <label><input class="pin" data-for="age" type="checkbox" /> age (years) <input id="age" type="range" min="0" max="30" step=".1" value="1" /><span></span></label>
             <label><input class="pin" data-for="hunger" type="checkbox" /> hunger <input id="hunger" type="range" min="0" max="1" step=".01" value=".8" /><span></span></label>
-            <details><summary>traits (ticked = pinned, else rolled)</summary><div id="pins"></div></details>
+            <details open><summary>traits: min / max (each one rolls inside)</summary><div id="pins"></div><button id="reset" type="button">preset values</button></details>
             <div class="buttons"><button id="place" type="button">place at view centre</button><button id="populate">populate</button><button id="clear">clear</button></div>
-            <p class="hint">Or shift click the ground to place.</p>
+            <p class="hint">Click mode "place": a click on the map spawns it there.</p>
         </fieldset>
         <fieldset id="tune" hidden>
             <legend>selected: base traits (live)</legend>
@@ -54,7 +54,7 @@
         </fieldset>
         <fieldset>
             <legend>click</legend>
-            <label>click <select id="click"><option value="select">select</option><option value="bang">bang (gunshot only)</option><option value="shoot">shoot (gunshot + hit)</option></select></label>
+            <label>click <select id="click"><option value="place">place (spawn here)</option><option value="select">select</option><option value="bang">bang (gunshot only)</option><option value="shoot">shoot (gunshot + hit)</option></select></label>
             <p class="hint">Hover an animal for its state, Esc lets go. The observer camera is invisible to animals; play to be there.</p>
             <button id="play" type="button">play (walk + shoot)</button>
         </fieldset>

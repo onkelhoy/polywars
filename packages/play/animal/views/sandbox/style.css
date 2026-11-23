@@ -36,5 +36,9 @@ output { display: block; white-space: pre; font-variant-numeric: tabular-nums; c
 #cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; font: 20px monospace; text-shadow: 0 0 3px #000; }
 #hp { position: absolute; left: 50%; bottom: 24px; width: 260px; height: 10px; transform: translateX(-50%); background: #0007; border-radius: 5px; overflow: hidden; }
 #hp b { display: block; height: 100%; background: #e2463b; width: 100%; }
-#hint { position: absolute; left: 12px; bottom: 12px; color: #fff; text-shadow: 0 0 3px #000; font-size: 12px; }
+#hint { white-space: pre; position: absolute; left: 12px; bottom: 12px; color: #fff; text-shadow: 0 0 3px #000; font-size: 12px; }
 body.playing aside, body.playing #card, body.playing pw-viewport::part(bar) { display: none; }
+
+#pins .mm { display: grid; grid-template-columns: 80px 1fr 1fr 64px; gap: 4px; align-items: center; margin: 1px 0; font-size: 12px; }
+#pins .mm input { width: 100%; margin: 0; }
+#pins .mm span { text-align: right; color: var(--text-secondary); font-variant-numeric: tabular-nums; }

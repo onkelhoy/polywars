@@ -65,7 +65,8 @@
     "@polywar/characters": "*",
     "@polywar/world": "*",
     "@polywar/nature-assets": "*",
-    "@polywar/water": "*"
+    "@polywar/water": "*",
+    "@polywar/ragdoll": "*"
   },
   "browserslist": [
     "defaults",

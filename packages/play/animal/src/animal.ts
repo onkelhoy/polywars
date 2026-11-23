@@ -75,6 +75,10 @@ export class Animal {
     memory: { water?: { x: number; z: number }; food?: { x: number; z: number }; shelter?: { x: number; y: number; z: number }; threat?: { x: number; z: number; id?: number | string; at: number } } = {};
     /** got used to loud things 0..1 */
     used = 0;
+    /** health lost per second (a lung / heart shot bleeds out) */
+    bleed = 0;
+    /** who made it bleed */
+    bleedFrom?: number | string;
     /** seconds pushing without getting anywhere (drops the target) */
     stuck = 0;
     /** sim seconds of the next think */
