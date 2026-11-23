@@ -64,10 +64,10 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     for (const [name, kind] of kinds) range.data.props[name].forEach(([x, y, z, yaw, scale], i) => copies.push({ name, kind, spec: BREAKABLE[name], i, at: [x, y, z], yaw, scale, st: null }));
     // the model's tents: each node a copy of its own kind (pieces about the node's middle)
     for (const [node, pieces] of modelBaked ?? []) {
-        if (!/^Tent /.test(node)) continue;
+        if (!/^(Tent |Fence square$)/.test(node)) continue;
         const c = [0, 2].map(k => pieces.reduce((a, p) => a + p.at[k], 0) / pieces.length);
         const moved = pieces.map(p => ({ ...p, at: [p.at[0] - c[0], p.at[1], p.at[2] - c[1]] }));
-        copies.push({ name: node, node, kind: kindOf(moved), spec: { solids: [], tent: true }, i: 0, at: [c[0], 0, c[1]], yaw: 0, scale: 1, st: null });
+        copies.push({ name: node, node, kind: kindOf(moved), spec: /^Tent /.test(node) ? { solids: [], tent: true } : { solids: [node] }, i: 0, at: [c[0], 0, c[1]], yaw: 0, scale: 1, st: null });
     }
     // tents stand solid before they're hurt: boxes fitted to their canvas / poles (the door stays open)
     for (const c of copies) {
@@ -398,7 +398,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     // ---- buildings: the camp model's barracks / hall / hangar nodes (a node each); on first hurt each is split, its upright blocks
     // become 4 walls round a hollow inside and its thin upright panels walls (@polywar/destruction Wall: holes), the
     // rest (roofs, windows, beams) Structure pieces the walls hold up ----
-    const BUILDING = /^(Barracks \d+(\.\d+)?|Hall A|Hangar|Armory walls|Fence square)$/;
+    const BUILDING = /^(Barracks \d+(\.\d+)?|Hall A|Hangar)$/;
     const buildings = [];
     {
         const by = new Map();
@@ -564,7 +564,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
                 t?.trunk.hit([...hit.point], .5 * mass * speed * speed * PER_JOULE, v.map(x => x / Math.max(speed, 1) * mass * speed));
                 return;
             }
-            if (!Object.values(BREAKABLE).flatMap(b => b.solids).concat(['Tent ']).some(p => name.startsWith(p)) && !name.startsWith('wreck ')) return;
+            if (!Object.values(BREAKABLE).flatMap(b => b.solids).concat(['Tent ', 'Fence square']).some(p => name.startsWith(p)) && !name.startsWith('wreck ')) return;
             const c = near(hit.point, .5).sort((a, b) => Math.hypot(a.at[0] - hit.point[0], a.at[2] - hit.point[2]) - Math.hypot(b.at[0] - hit.point[0], b.at[2] - hit.point[2]))[0];
             if (!c) return;
             const v = bullet.velocity, speed = Math.hypot(...v), mass = bullet.data?.mass ?? .0115;

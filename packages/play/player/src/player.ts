@@ -845,7 +845,15 @@ export class Player {
         this.feel.cue(cue, gun, { world, muzzle: point(cam, this.vm.muzzle.from), velocity: [m.velocity[0], m.velocity[1], m.velocity[2]], eject: carried.weapon?.points?.eject, ejectDir: carried.weapon?.points?.ejectDir });
     }
 
-    private fire(camera: Camera, gun: Gun) {
+    /** where the held gun's shot goes now (no scatter): muzzle (world), direction, speed, drag; null without a gun */
+    aimLine(): { from: number[]; direction: number[]; speed: number; drag: number } | null {
+        const gun = this.held?.gun;
+        if (!gun || !this.camera) return null;
+        const { from, d, c } = this.aimShot(this.camera, gun);
+        return { from: [from[0], from[1], from[2]], direction: [d[0], d[1], d[2]], speed: c.speed, drag: c.drag };
+    }
+
+    private aimShot(camera: Camera, gun: Gun) {
         const cam = camera.worldMatrix, c = gun.caliber, carried = this.held, hold = carried.hold, vm = this.vm.matrix;
         const zero = carried.zero ?? gun.spec.zero;
         // more barrels: the one that fired
@@ -862,7 +870,12 @@ export class Player {
         const at = [s[0] + line[0] * zero, s[1] + line[1] * zero, s[2] + line[2] * zero];
         const aimed = tip(unit([at[0] - muzzle[0], at[1] - muzzle[1], at[2] - muzzle[2]]), zeroAngle(c.speed, c.drag, zero, 0));
         const a = gun.aimed * (1 - this.vm.tucked);
-        let d = direction(cam, unit([hip[0] + (aimed[0] - hip[0]) * a, hip[1] + (aimed[1] - hip[1]) * a, hip[2] + (aimed[2] - hip[2]) * a]));
+        const d = direction(cam, unit([hip[0] + (aimed[0] - hip[0]) * a, hip[1] + (aimed[1] - hip[1]) * a, hip[2] + (aimed[2] - hip[2]) * a]));
+        return { cam, c, from, d, carried, bore };
+    }
+
+    private fire(camera: Camera, gun: Gun) {
+        const { cam, c, from, d, carried, bore } = this.aimShot(camera, gun);
         const up = direction(cam, [0, 1, 0]), right = direction(cam, [1, 0, 0]);
         const [sx, sy] = gun.scatter(this.mover.speed / 4.2);
         const tracer = !gun.spec.auto || this.tracerCount++ % 3 === 0;

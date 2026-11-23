@@ -21,11 +21,12 @@ import { Grass } from '@polywar/grass';
 import { TerrainMaterial, coverMap, BIOMES } from '@polywar/terrain-material';
 import { Craters } from '@polywar/craters';
 import { upload } from '@papit/game-mesh';
+import { aimLines } from './aimline.js';
 import { Lights, Glow } from '@polywar/light';
 import { grenades } from './grenades.js';
 import { vehicleDamage } from './wrecks.js';
 import { campDestruction } from './destruction.js';
-import { tankGun } from './tank.js';
+import { tankGun, GUN } from './tank.js';
 import { planes as planeSetup } from './plane.js';
 import { Shadows } from '@polywar/shadows';
 import { Scatter } from '@polywar/scatter';
@@ -67,6 +68,7 @@ const drawWorld = view => {
     props.draw(view, performance.now() / 1000);
     for (const [m, at] of rigged) for (const a of at) m.draw(renderer, a);
     wreck?.draw();
+    aims?.draw();
 };
 // breakable towers / fences (camp/destruction.js), made once the player's world exists
 let wreck, harm;
@@ -379,8 +381,10 @@ const TANK = { accel: 2.2, gears: [.22, .45, .72, 1], pull: [1.7, 1.25, 1, .8], 
 const PLANE = { travel: .3, frequency: 1.4, damping: .45, grip: 1, brake: 3.5, steer: 30, steerFade: 8, freeRoll: .005, roll: .6, antiRoll: 0 };
 // every vehicle comes from the camp layout (range.json `vehicles`: jeeps, bikes, the tank, fighters)
 // ?fast: quick test loads: no tank / planes / bomber, explosions without their effects (damage still lands)
-const FAST = new URLSearchParams(location.search).has('fast');
-const VEHICLES = (range.data.vehicles ?? []).filter(v => !FAST || !/tank|fighter|bomber/.test(v.kind));
+const FAST = new URLSearchParams(location.search).has('fast') || localStorage.getItem('camp.dev') === '1';
+window.DEV = FAST;
+{ const box = document.getElementById('dev'); if (box) { box.checked = FAST; box.onchange = () => { localStorage.setItem('camp.dev', box.checked ? '1' : '0'); location.reload(); }; } }
+const VEHICLES = (range.data.vehicles ?? []).filter(v => !FAST || !/fighter|bomber/.test(v.kind));
 const SETTINGS = { bike: BIKE, tank: TANK, plane: PLANE };
 const cars = await Promise.all(VEHICLES.map(async v => {
     const base = `/assets/models/vehicles/${v.kind}/`;
@@ -669,7 +673,7 @@ function driveCamera(camera, dt) {
     {
         // the mouse aims (world yaw / pitch); seat = the gunner's sight on the turret, chase = behind + over the turret
         chase.aim[0] -= dx * .0018;
-        chase.aim[1] = Math.max(-.3, Math.min(.5, chase.aim[1] - dy * .0018));
+        chase.aim[1] = Math.max(-.3, Math.min(.65, chase.aim[1] - dy * .0018));
         yaw = chase.aim[0]; pitch = chase.aim[1];
         const cp = Math.cos(pitch), d = [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
         const t = gun.turretOf(driving);
@@ -792,6 +796,7 @@ const nades = await grenades({ layer, gl, renderer, range, player, playing: () =
     // in the tank the hull takes a blast: the crew gets 15% of the shock
     armour: () => driving?.spec.kind === 'tank' ? .15 : 1 });
 window.nades = nades;
+var aims = FAST ? aimLines({ gl, renderer, cast: shots }) : null;
 if (FAST) nades.explosion.explode = (at, o = {}) => { const b = { position: [at[0], at[1], at[2]], power: Math.max(.01, o.power ?? 5), tag: o.tag }; nades.explosion.onexplode?.(b); return b; };
 wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await campDestruction({ gl, renderer, range, props, model, hide: name => NO_TERRAIN.skip.push(name) });
 window.wreck = wreck;
@@ -826,6 +831,7 @@ demo.tick = dt => {
     wreck?.update(Math.min(dt, .05));
     harm?.update(Math.min(dt, .05));
     if (!driving) wreck?.touch(player.mover.feet);
+    if (aims) { const t = driving && gun.turretOf(driving); aims.update(t ? { from: [...t.muzzle()], direction: [...t.direction()], speed: GUN.speed, drag: GUN.drag } : driving ? null : player.aimLine()); }
     if (driving)
     {
         if (!document.body.classList.contains('playing')) return;
