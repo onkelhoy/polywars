@@ -18,7 +18,9 @@ import { CloseDark } from '@polywar/close-dark';
 import '@polywar/gun-menu';
 import { thumbnail } from '@polywar/renderer';
 import { Grass } from '@polywar/grass';
-import { TerrainMaterial, coverMap } from '@polywar/terrain-material';
+import { TerrainMaterial, coverMap, BIOMES } from '@polywar/terrain-material';
+import { Craters } from '@polywar/craters';
+import { upload } from '@papit/game-mesh';
 import { Lights, Glow } from '@polywar/light';
 import { grenades } from './grenades.js';
 import { campDestruction } from './destruction.js';
@@ -86,6 +88,34 @@ const roofed = (x, z) => { const y = range.ground(x, z); return range.colliders(
 const covered = (x, z) => { const y = range.ground(x, z); return range.colliders(x, z).some(b => x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2] && b.max[1] > y - .1 && b.min[1] < y + 1); };
 // the ground: the model's earth parts with the terrain material, grassy all over (edge -1) in the grass look's colours
 const earth = model.parts.filter(p => EARTH(p.name));
+// ---- craters (@polywar/craters): the ground's earth (range.json `ground`) drawn as tiles, re-meshed where a blast dug ----
+// the model's own ground parts are not drawn (the tiles are them); other earth (a roof's turf as a solid) still is
+const GROUND_PART = n => n === 'Ground' || n.startsWith('Berm') || n.startsWith('Bunker earth bank');
+const earthKept = earth.filter(p => !GROUND_PART(p.name));
+const craters = new Craters(range.data.ground);
+range.dent = (x, z) => craters.dent(x, z);
+window.craters = craters;
+const tiles = new Map();
+const SCORCH = BIOMES.indexOf('mountain');
+function retile(list) {
+    for (const t of list) {
+        const old = tiles.get(t.key);
+        old?.grass?.destroy(); old?.scorch?.destroy();
+        tiles.set(t.key, {
+            grass: t.grass.positions.length ? upload(gl, t.grass) : null,
+            scorch: t.scorch.positions.length ? upload(gl, t.scorch) : null,
+        });
+    }
+}
+retile(craters.tiles());
+const IDENTITY = Matrix4.create();
+function drawEarth() {
+    for (const p of earthKept) ground.drawPart(p.mesh, p.matrix);
+    for (const t of tiles.values()) {
+        if (t.grass) ground.drawPart(t.grass, IDENTITY);
+        if (t.scorch) ground.drawPart(t.scorch, IDENTITY, SCORCH);
+    }
+}
 const ground = new TerrainMaterial(layer, {
     colors: { grassland: grassLook.color },
     grass: { color: grassLook.color, dry: grassLook.dry, patches: grassLook.patches, blend: 1, darken: .8, edge: -1 },
@@ -104,7 +134,7 @@ let bake = true;
     grass.plant({
         area: { x: lo[0], z: lo[1], width: hi[0] - lo[0], depth: hi[1] - lo[1] },
         height: (x, z) => range.ground(x, z),
-        grow: (x, z) => GROW[(inZone('none', x, z) && !roofed(x, z)) || covered(x, z) ? 'none' : inZone('short', x, z) ? 'short' : 'tall'],
+        grow: (x, z) => GROW[craters.inside(x, z) || (inZone('none', x, z) && !roofed(x, z)) || covered(x, z) ? 'none' : inZone('short', x, z) ? 'short' : 'tall'],
         window: 215,
     });
 }
@@ -113,14 +143,14 @@ function drawGrass(camera) {
     if (!e) return;
     grass.follow(e[0] ?? e.x, e[2] ?? e.z);
     if (bake) {
-        const a = ground.bakeAlbedo(ground.coverData.size, 2048, () => earth.forEach(p => ground.drawPart(p.mesh, p.matrix)), renderer.light);
+        const a = ground.bakeAlbedo(ground.coverData.size, 2048, drawEarth, renderer.light);
         if (a) { grass.ground(a); bake = false; }
     }
     if (!ground.useGround(camera, renderer.light)) return;
     // the earth: pushed back in depth steps, so roads / pads lying on it win (no z-fight)
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(2, 8);
-    for (const p of earth) ground.drawPart(p.mesh, p.matrix);
+    drawEarth();
     gl.disable(gl.POLYGON_OFFSET_FILL);
     renderer.reset();
 }
@@ -759,6 +789,8 @@ window.nades = nades;
 wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await campDestruction({ gl, renderer, range, props });
 window.wreck = wreck;
 // every blast (grenades, tank shells, planes, lightning) on the breakable props too (power: kg TNT)
+// every blast digs a crater (on the ground under it, not on a roof's turf higher up)
+{ const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); const p = b.position; if (!roofed(p[0], p[2]) && craters.blast([p[0], p[1], p[2]], b.power, range.groundBase(p[0], p[2], p[1] + .5))) retile(craters.dirty()); }; }
 if (wreck) { const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); wreck.blast([...b.position], b.power); }; }
 // ---- tank gun (left click while in the tank): tank.js ----
 gun = tankGun({ gl, renderer, nades, shots, dust: (at, v) => { at[1] = range.ground(at[0], at[2]) + .3; puffOut(at, v, { life: 3.5, size: 2.2, grow: 1.2, drag: 1.4, colour: DUST_GROUND.dirt.colour, opacity: .6 }); } });

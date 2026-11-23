@@ -53,7 +53,8 @@
     "@papit/vector": "*",
     "@polywar/explosion-audio": "*",
     "@polywar/close-dark": "*",
-    "@polywar/ragdoll": "*"
+    "@polywar/ragdoll": "*",
+    "@polywar/craters": "*"
   },
   "devDependencies": {
     "typescript": "5.9.3",

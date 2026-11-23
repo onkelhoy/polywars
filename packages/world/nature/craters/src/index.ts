@@ -1,3 +1,2 @@
-// exports
-export * from "./component";
+export * from "./craters";
 export * from "./types";
