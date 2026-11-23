@@ -180,9 +180,9 @@ export class Precipitation {
         const s = this.state, l = this.look, k = s.intensity;
         this.time += dt;
         // the field's drift, summed (box sized wraps keep the numbers small)
-        const fallSpeed = s.snow ? l.snowSpeed : l.rainSpeed, B = this.o.box, H = this.o.height * 100;
+        const fallSpeed = s.snow ? l.snowSpeed : l.rainSpeed, B = this.o.box;
         this.drift[0] = (this.drift[0] + s.wind[0] * dt) % B;
-        this.drift[1] = (this.drift[1] + fallSpeed * dt) % H;
+        this.drift[1] += fallSpeed * dt;
         this.drift[2] = (this.drift[2] + s.wind[1] * dt) % B;
         // where rain lands: a few casts a frame, near first (only while it falls)
         if (this.o.cover && k > 0)
