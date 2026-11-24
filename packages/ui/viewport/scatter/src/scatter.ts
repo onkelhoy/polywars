@@ -45,6 +45,7 @@ export class Scatter {
     /** per cell this frame: distance of its nearest ground point, -1 out of view */
     private near = new Float32Array(0);
     private packed = -1;
+    private turn = 0;
     /** props / draw calls / triangles last frame, props per lod */
     drawn = 0;
     calls = 0;
@@ -69,17 +70,24 @@ export class Scatter {
 
     /** Replace every prop. Models load on first use (cached); props draw once theirs is in. */
     async place(batches: ScatterBatch[]) {
+        // models first (cached after the first time), then swap in one go: the old props draw until then (no flash)
+        const turn = ++this.turn;
+        const live = batches.filter(b => b.count > 0), levels = this.o.lods.length + 1;
+        const models = await Promise.all(live.map(b => Promise.all(Array.from({ length: levels }, (_, lod) => this.load(b.model, lod)))));
+        if (turn !== this.turn) return; // a newer place() came in meanwhile
         this.packed = -1;
         this.cells = [];
         this.cellOf.clear();
-        this.groups = batches.filter(b => b.count > 0).map(b => this.group(b));
-        await Promise.all(this.groups.map(g => Promise.all(Array.from({ length: this.o.lods.length + 1 }, async (_, lod) => {
-            const model = await this.load(g.name, lod);
-            g.models[lod] = model;
-            // a flat model (no depth) is a card: drawn turned to the camera
-            g.cards[lod] = model && card(model);
-            if (lod === 0 && model) g.height = model.bounds.max[1] || 1;
-        }))));
+        this.groups = live.map((b, i) => {
+            const g = this.group(b);
+            models[i].forEach((model, lod) => {
+                g.models[lod] = model;
+                // a flat model (no depth) is a card: drawn turned to the camera
+                g.cards[lod] = model && card(model);
+                if (lod === 0 && model) g.height = model.bounds.max[1] || 1;
+            });
+            return g;
+        });
     }
 
     /**
