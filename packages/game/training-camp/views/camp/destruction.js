@@ -465,9 +465,8 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     }
     /** a flat piece lying in a wall's face (within 15 cm of its plane, inside its span) */
     function onWall(w, p) {
-        const n = rot(w.rotation, [0, 0, 1]), xa = rot(w.rotation, [1, 0, 0]), d = p.at.map((v, k) => v - w.at[k]);
-        const dn = Math.abs(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]), dx = Math.abs(d[0] * xa[0] + d[2] * xa[2]);
-        return dn < w.size[2] / 2 + .12 && dx < w.size[0] / 2 + .1 && Math.abs(d[1]) < w.size[1] / 2 + .1;
+        const d = p.at.map((v, k) => v - w.at[k]), l = a => { const u = rot(w.rotation, a); return Math.abs(d[0] * u[0] + d[1] * u[1] + d[2] * u[2]); };
+        return l([0, 0, 1]) < w.size[2] / 2 + .12 && l([1, 0, 0]) < w.size[0] / 2 + .1 && l([0, 1, 0]) < w.size[1] / 2 + .1;
     }
     function wakeB(b) {
         if (b.st) return b;
@@ -482,15 +481,16 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
             const C = p.mesh.colors, col = [0, 0, 0];
             if (C) { for (let i = 0; i < C.length; i += 4) for (let k = 0; k < 3; k++) col[k] += C[i + k] * 4 / C.length; } else col.splice(0, 3, .6, .55, .5);
             const look = { face: hex(col), inner: p.material === 'wood' ? COLOURS.fresh : '#c8c2b4' };
-            const cell = p.material === 'wood' ? .35 : .3, t = p.material === 'wood' ? .06 : b.copy ? .6 : .2;
+            const cell = p.material === 'wood' ? .35 : .3, t = p.material === 'wood' ? .06 : b.copy ? .6 : p.hull ? .5 : .2;
             const lowest = Math.min(...[-.5, .5].flatMap(x => [-.5, .5].flatMap(y => [-.5, .5].map(z => p.at[1] + rot(p.rotation, [x * p.size[0], y * p.size[1], z * p.size[2]])[1]))));
             const onGround = lowest < (b.floor ?? range.ground(p.at[0], p.at[2])) + 1;
             // big walls: coarser cells (a hangar wall 36 m wide)
             const cellOf = (a, b) => Math.max(cell, Math.min(.6, Math.max(a, b) / 45));
             // a skin (a face with no thickness) lying on a wall: the wall draws it
-            if (Math.min(...p.size) < .01 && b.copy && walls.some(w => onWall(w.wall, p))) continue;
+            if (Math.min(...p.size) < .01 && walls.some(w => onWall(w.wall, p))) continue;
             // a real box (or a hull that fills its box): walls; ramps / odd shapes stay pieces (they crumble)
-            const boxy = !p.hull || (p.fill ?? 0) > .85;
+            // (a model's concrete shell is hollow, low fill: still a block of walls)
+            const boxy = !p.hull || (p.fill ?? 0) > .85 || (!b.copy && p.material === 'concrete');
             if (boxy && v >= 0 && (!b.copy || (p.fill ?? 1) > .85)) {
                 const [h1, h2] = [0, 1, 2].filter(k => k !== v).sort((a, c) => p.size[c] - p.size[a]);
                 const H = p.size[v], A = p.size[h1], B = p.size[h2];
@@ -517,7 +517,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         // a wall keeps only the cells its piece's surface covers (a gable stays a triangle, a bunker's slits open)
         for (const w of walls) if (w.shape) carve(w.wall, w.shape);
         // skins seen before the walls existed (pieces come in any order): drop those on a wall too
-        if (b.copy) for (let i = rest.length - 1; i >= 0; i--) if ((Math.min(...rest[i].size) < .03 || Math.max(...rest[i].size) < 1.2) && walls.some(w => onWall(w.wall, rest[i]))) rest.splice(i, 1);
+        for (let i = rest.length - 1; i >= 0; i--) if ((Math.min(...rest[i].size) < .03 || (b.copy && Math.max(...rest[i].size) < 1.2)) && walls.some(w => onWall(w.wall, rest[i]))) rest.splice(i, 1);
         b.st = new Structure(rest, { ground: (x, z, y) => range.ground(x, z, y === undefined ? (b.floor ?? Infinity) + .3 : y + .3), holds: q => walls.some(w => w.wall.holds(q)), onloose, link: .06 });
         for (const q of b.st.pieces) whole.add(q);
         for (const pt of b.parts) hide?.(pt.name);
