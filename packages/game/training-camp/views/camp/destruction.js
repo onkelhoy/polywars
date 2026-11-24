@@ -42,7 +42,7 @@ function meanColour(C) {
     return '#' + c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
 }
 
-export async function campDestruction({ gl, renderer, range, props, model, hide }) {
+export async function campDestruction({ gl, renderer, range, props, model, hide, dig }) {
     const rotq = (q, v) => { const [x, y, z, w] = q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)]; };
     const turn = (yaw, v) => { const c = Math.cos(yaw), s = Math.sin(yaw); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
     // a box per colour (halves / bits of a coloured piece)
@@ -205,10 +205,38 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
                 if (touching >= 2) { f.v[0] *= 1 - 2 * h; f.v[2] *= 1 - 2 * h; }
                 f.q = spin(f.q, f.w, h);
             }
+            // a tree lying down on the ground breaks in a few big pieces (trunk, crown) where it hit
+            const tr = f.chunk.kind === 'fall' && f.chunk.parts[0].piece.data?.tree;
+            if (tr && touching && rot(f.q, [0, 1, 0])[1] < .45) { breakTree(f, tr); continue; }
             const slow = touching && !(f.chunk.kind === 'fall' && f.age < 2.5) && Math.hypot(...f.v) < .35 && Math.hypot(...f.w) < .6;
             f.still = slow ? f.still + dt : 0;
             // rests once slow on the ground a moment; never longer than 8 s moving
             if (f.still > .3 || f.age > 8) f.done = true;
+        }
+    }
+    /** a fallen tree in 2-3 pieces by height (from its cut: trunk, crown low, crown top), each tumbling on */
+    function breakTree(f, { tree, cut, origin }) {
+        const foot = tree.at[1], from = foot + Math.max(cut, -.6), to = foot + tree.pr.top * tree.k, len = to - from;
+        f.done = f.baked = true;
+        f.chunk.parts[0].piece.data.tree = null;
+        const cuts = len > 4 ? [from, from + len * .45, from + len * .75, to + 1] : [from, from + len * .5, to + 1];
+        const crown = tree.pr.crown * tree.k, r = tree.trunk.options.radius;
+        for (let i = 0; i + 1 < cuts.length; i++) {
+            const lo = i ? cuts[i] : -Infinity, hi = cuts[i + 1], mid = (cuts[i] + Math.min(hi, to)) / 2;
+            const c = [tree.at[0], mid, tree.at[2]], mesh = band(tree, lo, hi, c);
+            // the root plate goes with the foot piece
+            if (!i && cut < 0) mesh.push(clod([0, foot - mid, 0], Math.max(r * 4, .5)));
+            if (!mesh.length) continue;
+            const rel = [c[0] - origin[0], c[1] - origin[1], c[2] - origin[2]], d = rot(f.q, rel), at = [f.at[0] + d[0], f.at[1] + d[1], f.at[2] + d[2]];
+            const w = i ? Math.max(r * 2, crown * (i === 1 ? 1.4 : 1)) : Math.max(r * 2, cut < 0 ? Math.max(r * 4, .5) : r * 2), size = [w, Math.min(hi, to) - cuts[i], w];
+            const piece = { id: -1, at, size, rotation: f.q, material: 'wood', hp: 1, maxHp: 1, mass: 50, anchored: false, links: new Set(), data: { mesh, scale: 1, keep: true }, design: 0 };
+            whole.add(piece);
+            const corners = [];
+            for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) corners.push(rotq(f.q, [x * size[0] * .8, y * size[1], z * size[2] * .8]));
+            // its point's velocity (v + w x r), the landing knocks it about a bit
+            const v = [f.v[0] + f.w[1] * d[2] - f.w[2] * d[1], f.v[1] + f.w[2] * d[0] - f.w[0] * d[2] + 1 + Math.random(), f.v[2] + f.w[0] * d[1] - f.w[1] * d[0]];
+            const sp = [f.w[0] * .5 + (Math.random() - .5), f.w[1] * .5 + (Math.random() - .5), f.w[2] * .5 + (Math.random() - .5)];
+            onloose({ parts: [{ piece, at: [0, 0, 0], rotation: f.q }], at, corners, mass: 50, kind: 'fling', velocity: v, angularVelocity: sp });
         }
     }
     const spin = (q, w, dt) => {
@@ -373,21 +401,23 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
     for (const [name, pr] of protos) range.data.props[name].forEach(([x, y, z, yaw, k], i) => {
         const o = turn(yaw, [pr.ax * k, 0, pr.az * k]), at = [x + o[0], y + pr.foot * k, z + o[2]], r = pr.radius * k;
         const tree = { name, i, pr, x: [x, y, z], yaw, k, at, key: `${name}#${i}`, id: trees.length };
-        tree.trunk = new Trunk({ at, height: pr.height * k, radius: r, top: pr.top * k, crown: pr.crown * k, onsnap: (cut, chunk) => snapped(tree, cut, chunk) });
+        tree.trunk = new Trunk({ at, height: pr.height * k, radius: r, top: pr.top * k, crown: pr.crown * k, onsnap: (cut, chunk, up) => snapped(tree, cut, chunk, up) });
         tree.solid = { name: `Tree trunk ${tree.id}`, min: [at[0] - r, at[1], at[2] - r], max: [at[0] + r, at[1] + pr.height * k, at[2] + r], surface: 'wood' };
         range.addSolid(tree.solid);
         trees.push(tree);
     });
     /** the copy's triangles (world) whose middle is below / above y, moved by -origin */
-    function cutMesh(tree, y, above, origin = [0, 0, 0]) {
+    const cutMesh = (tree, y, above, origin = [0, 0, 0]) => above ? band(tree, y, Infinity, origin) : band(tree, -Infinity, y, origin);
+    /** the copy's triangles (world) whose middle is in lo..hi high, moved by -origin (`extra` meshes added: a root plate) */
+    function band(tree, lo, hi, origin = [0, 0, 0]) {
         const out = [], { k, yaw, x: X } = tree;
         for (const g of tree.pr.geo) {
             const idx = g.indices ?? Uint32Array.from({ length: g.positions.length / 3 }, (_, i) => i), P = g.positions, N = g.normals, C = g.colors;
             const w = v => { const t = turn(yaw, [P[v * 3] * k, P[v * 3 + 1] * k, P[v * 3 + 2] * k]); return [t[0] + X[0], t[1] + X[1], t[2] + X[2]]; };
             const pos = [], nor = [], col = [];
             for (let t = 0; t < idx.length; t += 3) {
-                const a = w(idx[t]), b = w(idx[t + 1]), c = w(idx[t + 2]);
-                if (((a[1] + b[1] + c[1]) / 3 > y) !== above) continue;
+                const a = w(idx[t]), b = w(idx[t + 1]), c = w(idx[t + 2]), m = (a[1] + b[1] + c[1]) / 3;
+                if (m < lo || m >= hi) continue;
                 [a, b, c].forEach((p, j) => {
                     const v = idx[t + j], n = turn(yaw, [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]]);
                     pos.push(p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]);
@@ -399,18 +429,41 @@ export async function campDestruction({ gl, renderer, range, props, model, hide 
         }
         return out;
     }
-    function snapped(tree, cut, chunk) {
+    /** a torn out root plate: a low ragged clod of earth, top at `at` (radius r), roots poking out under it */
+    function clod(at, r) {
+        const b = new MeshBuilder(), n = 7, top = [], bot = [], earth = '#4a3a2b', root = '#6b5238';
+        for (let i = 0; i < n; i++) {
+            const a = i / n * Math.PI * 2, rr = r * (.8 + Math.random() * .35);
+            top.push([at[0] + Math.cos(a) * rr, at[1] + (Math.random() - .5) * .08, at[2] + Math.sin(a) * rr]);
+            bot.push([at[0] + Math.cos(a) * rr * .55, at[1] - .3 - Math.random() * .15, at[2] + Math.sin(a) * rr * .55]);
+        }
+        const tip = [at[0], at[1] - .55, at[2]];
+        for (let i = 0; i < n; i++) {
+            const j = (i + 1) % n;
+            b.triangle(top[i], top[j], [at[0], at[1] + .03, at[2]], earth);
+            b.quad(top[j], top[i], bot[i], bot[j], earth);
+            b.triangle(bot[j], bot[i], tip, root);
+        }
+        return { mesh: upload(gl, b.build()) };
+    }
+    function snapped(tree, cut, chunk, uprooted) {
         const y = tree.at[1] + cut;
         gone.add(tree.key);
         replace = true;
-        stumps.push(...cutMesh(tree, y, false));
+        // torn out: no stump, a dent where it stood; else the stump stays
+        if (uprooted) dig?.(tree.at[0], tree.at[2], tree.at[1], Math.max(tree.trunk.options.radius * 4, .5));
+        else stumps.push(...cutMesh(tree, y, false));
         // the top: a falling body drawn with the tree's own triangles (kept, never baked into the rubble)
-        const piece = chunk.parts[0].piece;
-        piece.data = { mesh: cutMesh(tree, y, true, chunk.at), scale: 1, keep: true };
+        const piece = chunk.parts[0].piece, origin = chunk.at;
+        const mesh = cutMesh(tree, uprooted ? -Infinity : y, true, origin);
+        if (uprooted) mesh.push(clod([tree.at[0] - origin[0], tree.at[1] - origin[1], tree.at[2] - origin[2]], Math.max(tree.trunk.options.radius * 4, .5)));
+        piece.data = { mesh, scale: 1, keep: true, tree: { tree, cut: uprooted ? -1 : cut, origin } };
         whole.add(piece);
         range.removeSolids(s => s === tree.solid);
-        tree.solid = { ...tree.solid, max: [tree.solid.max[0], y, tree.solid.max[2]] };
-        range.addSolid(tree.solid);
+        if (!uprooted) {
+            tree.solid = { ...tree.solid, max: [tree.solid.max[0], y, tree.solid.max[2]] };
+            range.addSolid(tree.solid);
+        }
         onloose(chunk);
     }
     // ---- buildings: the camp model's barracks / hall / hangar nodes (a node each); on first hurt each is split, its upright blocks

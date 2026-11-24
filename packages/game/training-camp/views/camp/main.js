@@ -798,7 +798,9 @@ const nades = await grenades({ dev: FAST, layer, gl, renderer, range, player, pl
 window.nades = nades;
 var aims = FAST ? aimLines({ gl, renderer, cast: shots, eye: () => { const c = layer.camera.position; return [c[0] ?? c.x, c[1] ?? c.y, c[2] ?? c.z]; } }) : null;
 if (FAST) nades.explosion.explode = (at, o = {}) => { const b = { position: [at[0], at[1], at[2]], power: Math.max(.01, o.power ?? 5), tag: o.tag }; nades.explosion.onexplode?.(b); return b; };
-wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await campDestruction({ gl, renderer, range, props, model, hide: name => NO_TERRAIN.skip.push(name) });
+wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await campDestruction({ gl, renderer, range, props, model, hide: name => NO_TERRAIN.skip.push(name),
+    // a tree torn out: a dent where its roots were
+    dig: (x, z, y, r) => { if (craters.blast([x, y, z], (r / .8) ** 3, y)) retile(craters.dirty()); } });
 window.wreck = wreck;
 // vehicle damage: a wreck throws its driver out
 harm = vehicleDamage({ cars, nades, fling: (...a) => wreck?.fling(...a), onwreck: c => {

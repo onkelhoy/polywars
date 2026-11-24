@@ -19,8 +19,9 @@ export type TrunkOptions = {
     crown?: number;
     /** hp per m² of cross section (default wood) */
     strength?: number;
-    /** it snapped: `cut` the height of the break (the stump stays below), `chunk` the falling top (make a body of it) */
-    onsnap?: (cut: number, chunk: Chunk) => void;
+    /** it snapped: `cut` the height of the break (the stump stays below), `chunk` the falling top (make a body of it);
+     * `uprooted`: a blast at its foot tore it out whole (cut 0, no stump, its root plate at the chunk's foot) */
+    onsnap?: (cut: number, chunk: Chunk, uprooted: boolean) => void;
     data?: unknown;
 };
 
@@ -33,6 +34,7 @@ export class Trunk {
     /** damage per 25 cm band from the foot */
     readonly damage: Float32Array;
     cut = -1;
+    uprooted = false;
     constructor(readonly options: TrunkOptions) {
         this.damage = new Float32Array(Math.max(1, Math.ceil(options.height / .25)));
     }
@@ -87,12 +89,15 @@ export class Trunk {
         }
         if (worst < 0) return;
         const dx = o.at[0] - at[0], dz = o.at[2] - at[2], l = Math.hypot(dx, dz) || 1;
-        this.snap((worst + .5) * .25, [dx / l * power * 60, 0, dz / l * power * 60]);
+        // broke at the foot from a blast low by it: the roots tear out (the whole tree goes, a plate of earth with it)
+        const uproot = worst <= 1 && at[1] - o.at[1] < 1.5;
+        this.snap(uproot ? 0 : (worst + .5) * .25, [dx / l * power * 60, 0, dz / l * power * 60], uproot);
     }
 
-    private snap(y: number, push: Vec3) {
+    private snap(y: number, push: Vec3, uproot = false) {
         const o = this.options;
-        this.cut = Math.max(.05, y);
+        this.uprooted = uproot;
+        this.cut = uproot ? 0 : Math.max(.05, y);
         const top = o.top ?? o.height * 1.4, crown = o.crown ?? o.height * .25, r = o.radius;
         const mass = o.mass ?? MATERIALS.wood.density * Math.PI * r * r * o.height * .6 * 1.6;
         const len = top - this.cut, share = mass * Math.max(.2, len / top);
@@ -102,19 +107,22 @@ export class Trunk {
         const corners: Vec3[] = [];
         for (const [y0, w] of [[-len * .55, r], [len * .45 - Math.min(len * .6, crown * 2), crown], [len * .45, crown * .6]] as [number, number][])
             for (const sx of [-1, 1]) for (const sz of [-1, 1]) corners.push([sx * w, y0, sz * w]);
+        // the root plate: wide at the foot (it levers the tree over as it lifts)
+        const plate = Math.max(r * 4, .5);
+        if (uproot) for (const sx of [-1, 1]) for (const sz of [-1, 1]) corners.push([sx * plate, -len * .55, sz * plate]);
         // falls along the push (sideways part), a slow start: it leans, then goes
         let fx = push[0], fz = push[2];
         const l = Math.hypot(fx, fz);
         if (l < 1e-6) { const a = Math.random() * Math.PI * 2; fx = Math.cos(a); fz = Math.sin(a); } else { fx /= l; fz /= l; }
         const h = len * .55, spin = .5 + Math.min(1.5, l / Math.max(share, 1) * 4);
         // off the stump by a trunk's width (it can't balance on the cut), already leaning over
-        at[0] += fx * r * 1.3; at[2] += fz * r * 1.3;
+        if (!uproot) { at[0] += fx * r * 1.3; at[2] += fz * r * 1.3; }
         const piece: Piece = { id: -1, at, size: [r * 2, len, r * 2], rotation: [0, 0, 0, 1], material: "wood", hp: 1, maxHp: 1, mass: share, anchored: false, links: new Set(), data: o.data, design: 0 };
         const chunk: Chunk = {
             parts: [{ piece, at: [0, 0, 0], rotation: [0, 0, 0, 1] }], at, corners, mass: share, kind: "fall",
             velocity: [fx * spin * h * .3, 0, fz * spin * h * .3],
             angularVelocity: [fz * Math.max(.6, spin / Math.max(1, h) * 1.5), 0, -fx * Math.max(.6, spin / Math.max(1, h) * 1.5)],
         };
-        o.onsnap?.(this.cut, chunk);
+        o.onsnap?.(this.cut, chunk, uproot);
     }
 }
