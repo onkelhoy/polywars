@@ -174,7 +174,7 @@ export class Explosion {
     readonly lights: FlashLight[] = [];
     /** a mark left on the ground: clear grass there (`grass.clear(x, z, radius)`), later dig */
     onmark?: (x: number, z: number, radius: number) => void;
-    /** marks kept at most (oldest go) */
+    /** marks kept at most (oldest go); 0: none (the host dents the ground itself) */
     maxMarks = 200;
     private marks: number[][] = [];
     private markProgram?: { program: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
@@ -332,6 +332,7 @@ export class Explosion {
      * following the ground. Cheap: one buffer for all marks, rebuilt when one is added.
      */
     private mark(at: Vec3, s: number) {
+        if (this.maxMarks <= 0) return;
         const radius = 1.3 * s, n = 14, burn = this.look.char, soil = mix(this.look.dust, this.look.char, .55), tris: number[] = [];
         const y = (x: number, z: number) => this.ground(x, z) + .02 + radius * .002;
         const put = (x: number, z: number, c: Colour, lift = 0) => tris.push(x, y(x, z) + lift, z, c[0], c[1], c[2]);

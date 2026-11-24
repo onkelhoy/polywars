@@ -109,6 +109,7 @@ uniform vec3 wash; // rim, warmth, grain
 uniform float pixel; // metres per paint pixel (0: smooth)
 uniform vec2 range;
 uniform int debug;
+uniform float burn; // a scorched part (a crater's bowl, drawPart): towards burnt earth
 ${COMMON}
 out vec4 outColor;
 
@@ -217,6 +218,8 @@ void main() {
         lightShift = (fbm(cell / (paint.y * .4) + 23.1) - .5) * .35;
         if (wash.z > 0.0) c *= 1.0 + wash.z * .1 * (vnoise(cell * 3.1) * .6 + vnoise(cell * 9.7) * .4 - .5);
     }
+
+    c = mix(c, vec3(.06, .05, .04), burn);
 
     if (debug == 1) c = palette[biome];
     else if (debug == 2) c = ramp(clamp((vWorld.y - range.x) / max(range.y - range.x, 1e-3), 0.0, 1.0));

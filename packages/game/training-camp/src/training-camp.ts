@@ -131,11 +131,11 @@ export class TrainingCamp {
 
     /** the ground's height at x / z (highest triangle there, at or under `below`: inside a bunker the floor, not its earth roof), 0 off it */
     /** a host's change to the ground height (craters), added to the model's ground */
-    dent?: (x: number, z: number) => number;
+    dent?: (x: number, z: number, y: number) => number;
 
     ground = (x: number, z: number, below = Infinity) => {
         const base = this.groundBase(x, z, below);
-        return this.dent ? base + this.dent(x, z) : base;
+        return this.dent ? base + this.dent(x, z, base) : base;
     };
 
     /** the model's own ground (no dents) */

@@ -97,7 +97,7 @@ const earth = model.parts.filter(p => EARTH(p.name));
 const GROUND_PART = n => n === 'Ground' || n.startsWith('Berm') || n.startsWith('Bunker earth bank');
 const earthKept = earth.filter(p => !GROUND_PART(p.name));
 const craters = new Craters(range.data.ground);
-range.dent = (x, z) => craters.dent(x, z);
+range.dent = (x, z, y) => craters.dent(x, z, y);
 window.craters = craters;
 const tiles = new Map();
 const SCORCH = BIOMES.indexOf('mountain');
@@ -117,7 +117,7 @@ function drawEarth() {
     for (const p of earthKept) ground.drawPart(p.mesh, p.matrix);
     for (const t of tiles.values()) {
         if (t.grass) ground.drawPart(t.grass, IDENTITY);
-        if (t.scorch) ground.drawPart(t.scorch, IDENTITY, SCORCH);
+        if (t.scorch) ground.drawPart(t.scorch, IDENTITY, SCORCH, 1);
     }
 }
 const ground = new TerrainMaterial(layer, {
@@ -808,6 +808,8 @@ harm = vehicleDamage({ cars, nades, fling: (...a) => wreck?.fling(...a), onwreck
     nades.fling([v.x, 4, v.z], 10);
 } });
 window.harm = harm;
+// the ground's own dent (a scorched bowl) is the mark: no decal on top
+nades.explosion.maxMarks = 0;
 { const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); harm.blast([...b.position], b.power); }; }
 // every blast (grenades, tank shells, planes, lightning) on the breakable props too (power: kg TNT)
 // every blast digs a crater (on the ground under it, not on a roof's turf higher up)

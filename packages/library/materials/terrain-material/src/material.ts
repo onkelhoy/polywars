@@ -186,11 +186,13 @@ export class TerrainMaterial {
     /**
      * Draw any mesh as this ground (after `useGround`): e.g. a level model's earth, painted and grassed by the cover map,
      * no copy of it needed. `mesh` is a `@papit/game-mesh` `GPUMesh` (position 0, normal 1; its other attributes are
-     * ignored), `matrix` model to world (column major), `biome` the palette index it shows.
+     * ignored), `matrix` model to world (column major), `biome` the palette index it shows, `burn` 0..1 darkens it to
+     * burnt earth (a crater).
      */
-    drawPart(mesh: { vao: WebGLVertexArrayObject; draw(): void }, matrix: ArrayLike<number>, biome = BIOMES.indexOf("grassland")) {
+    drawPart(mesh: { vao: WebGLVertexArrayObject; draw(): void }, matrix: ArrayLike<number>, biome = BIOMES.indexOf("grassland"), burn = 0) {
         const gl = this.gl, p = this.groundProgram;
         if (!p) return;
+        if (burn) gl.uniform1f(p.u("burn"), burn);
         gl.uniformMatrix4fv(p.u("model"), false, Float32Array.from(matrix));
         gl.bindVertexArray(mesh.vao);
         // the mesh's own colour / uv / joints sit where the ground wants data, flow, surface: constants for this draw
@@ -204,6 +206,7 @@ export class TerrainMaterial {
         on.forEach((e, i) => e && gl.enableVertexAttribArray(2 + i));
         gl.bindVertexArray(null);
         gl.uniformMatrix4fv(p.u("model"), false, IDENTITY);
+        if (burn) gl.uniform1f(p.u("burn"), 0);
     }
 
     /** How far chunk walls (flow -2 vertices) hang down, metres, for the next ground draws. Call after `useGround`. */
