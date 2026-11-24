@@ -196,18 +196,60 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
         return m;
     };
     let hidden = new Set(), replace = false;
+    // CPU triangles of a box in a colour / a shard (merging a chunk's parts)
+    const boxSrcs = new Map(), boxSrc = c => { if (!boxSrcs.has(c)) boxSrcs.set(c, new MeshBuilder().box(c).build()); return boxSrcs.get(c); };
+    const shardSrc = p => {
+        const b = new MeshBuilder(), outside = COLOURS[p.material] ?? COLOURS.wood, inside = p.material === 'wood' ? COLOURS.fresh : '#b8b4aa';
+        for (const f of p.shape) for (let k = 1; k + 1 < f.points.length; k++) b.triangle(f.points[0], f.points[k], f.points[k + 1], f.cut ? inside : outside);
+        return b.build();
+    };
 
 
     // splinters / chips: no physics bodies (hundreds of them cost a frame), just thrown bits that land on the ground
     const chips = [];
     const CHIPS = 400;
     function onloose(chunk) {
+        // no piece flies off: a blast throws it a few m/s, up a little (a roof slab doesn't go to the sky)
+        {
+            const v = chunk.velocity, hs = Math.hypot(v[0], v[2]), H = 9;
+            if (hs > H) { v[0] *= H / hs; v[2] *= H / hs; }
+            v[1] = Math.min(v[1], 4);
+            const w = chunk.angularVelocity, ws = Math.hypot(...w);
+            if (ws > 5) for (let k = 0; k < 3; k++) w[k] *= 5 / ws;
+        }
         if (chunk.kind === 'splinter' && chunk.mass < 40) {
             for (const pt of chunk.parts) {
                 chips.push({ piece: pt.piece, at: [...pt.piece.at], v: [...chunk.velocity], q: [...pt.rotation], w: [...chunk.angularVelocity], still: false, age: 0 });
             }
             if (chips.length > CHIPS) chips.splice(0, chips.length - CHIPS);
             return;
+        }
+        // many whole parts (a fence panel: 32 posts, wires, a mesh): one part, one merged mesh per texture
+        if (chunk.parts.length > 4) {
+            const pm = new Float32Array(16), mm = new Map(), keep = [];
+            for (const pt of chunk.parts) {
+                const p = pt.piece;
+                // its look as CPU triangles: its own mesh, a shard, or its box in its colour
+                let list, mx;
+                if (whole.has(p) && p.data?.mesh) { if (!mergeable(p.data.mesh)) { keep.push(pt); continue; } list = p.data.mesh; mx = Structure.matrix(pt.at, [p.data.scale, p.data.scale, p.data.scale], pt.rotation, pm); }
+                else if (p.shape) { list = [{ src: shardSrc(p) }]; mx = Structure.matrix(pt.at, [1, 1, 1], pt.rotation, pm); }
+                else { list = [{ src: boxSrc(p.data?.colour ?? COLOURS[p.material] ?? COLOURS.wood) }]; mx = Structure.matrix(pt.at, p.size, pt.rotation, pm); }
+                for (const { maps, src } of list) {
+                    let g = mm.get(maps ?? null);
+                    if (!g) mm.set(maps ?? null, g = { maps, pos: [], nor: [], col: [], uv: [] });
+                    append(g, src, mx);
+                }
+            }
+            if (mm.size && keep.length < chunk.parts.length - 1) {
+                const mesh = [...mm.values()].map(g => {
+                    const src = { positions: new Float32Array(g.pos), normals: new Float32Array(g.nor), colors: new Float32Array(g.col), uvs: g.maps ? new Float32Array(g.uv) : undefined };
+                    return { mesh: upload(gl, src), maps: g.maps, src };
+                });
+                const first = chunk.parts.find(pt => !keep.includes(pt)).piece;
+                const piece = { ...first, id: -1, at: [...chunk.at], rotation: [0, 0, 0, 1], links: new Set(), data: { mesh, scale: 1, keep: true } };
+                whole.add(piece);
+                chunk.parts = [...keep, { piece, at: [0, 0, 0], rotation: [0, 0, 0, 1] }];
+            }
         }
         // a big chunk: a tumbling box on the ground (its 8 corners against the height, no body to body contacts)
         const lo = [0, 1, 2].map(k => Math.min(...chunk.corners.map(c => c[k]))), hi = [0, 1, 2].map(k => Math.max(...chunk.corners.map(c => c[k])));
@@ -228,7 +270,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
     };
     /** penalty springs at the corners in the ground, friction, sub stepped; asleep once slow */
     function fallsUpdate(dt) {
-        const n = Math.min(4, Math.ceil(dt / (1 / 120))), h = dt / n;
+        const n = Math.min(8, Math.ceil(Math.min(dt, 1 / 20) / (1 / 120))), h = Math.min(dt, 1 / 20) / n;
         for (const f of falls) {
             if (f.done) continue;
             f.age = (f.age ?? 0) + dt;
@@ -240,12 +282,14 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
                 touching = 0;
                 for (const c of f.corners) {
                     const r = rot(f.q, c), p = [f.at[0] + r[0], f.at[1] + r[1], f.at[2] + r[2]];
-                    const depth = range.ground(p[0], p[2], p[1] + .5) - p[1];
+                    // (a deep start, a piece born in the ground, pushes out gently: no launch)
+                    const depth = Math.min(.08, range.ground(p[0], p[2], p[1] + .5) - p[1]);
                     if (depth <= 0) continue;
                     touching++;
                     // the corner's velocity: v + w x r
                     const pv = [f.v[0] + f.w[1] * r[2] - f.w[2] * r[1], f.v[1] + f.w[2] * r[0] - f.w[0] * r[2], f.v[2] + f.w[0] * r[1] - f.w[1] * r[0]];
-                    const fy = Math.max(0, 900 * depth - 60 * pv[1]) / 8;
+                    // spring + strong damping into the ground only (no bounce back up)
+                    const fy = Math.max(0, 900 * depth - (pv[1] < 0 ? 90 : 20) * pv[1]) / f.corners.length;
                     const mu = Math.min(fy * .7, 40) / Math.max(Math.hypot(pv[0], pv[2]), .05);
                     const f3 = [-pv[0] * mu * .02, fy, -pv[2] * mu * .02];
                     F[0] += f3[0]; F[1] += f3[1]; F[2] += f3[2];
@@ -263,7 +307,8 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
             }
             // a tree lying down on the ground breaks in a few big pieces (trunk, crown) where it hit
             const tr = f.chunk.kind === 'fall' && f.chunk.parts[0].piece.data?.tree;
-            if (tr && touching && rot(f.q, [0, 1, 0])[1] < .45) { breakTree(f, tr); continue; }
+            // (split trees later: the owner splits them in pieces; until then it falls whole)
+            if (tr && SPLIT_TREES && touching && rot(f.q, [0, 1, 0])[1] < .45) { breakTree(f, tr); continue; }
             const slow = touching && !(f.chunk.kind === 'fall' && f.age < 2.5) && Math.hypot(...f.v) < .35 && Math.hypot(...f.w) < .6;
             f.still = slow ? f.still + dt : 0;
             // rests once slow on the ground a moment; never longer than 8 s moving
@@ -710,10 +755,35 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
             const C = cpu.colors, col = [0, 0, 0];
             if (C) for (let i = 0; i < C.length; i += 4) for (let k = 0; k < 3; k++) col[k] += C[i + k] * 4 / C.length;
             sh.colour = C ? col : [.29, .3, .17];
-            sh.cloth = new Cloth({ triangles: tri, ground: range.ground, detail: 1, weld: .03, shape: 0, sleep: .8, pinned: (v, lo) => v[1] < lo + .12 });
+            // its edge length: a fine sheet (a shade net, 10 cm triangles) is no cloth: it drops whole
+            let L = 0;
+            for (let i = 0; i < tri.length; i += 9) for (let k = 0; k < 3; k++) { const a = i + k * 3, b = i + (k + 1) % 3 * 3; L += Math.hypot(tri[a] - tri[b], tri[a + 1] - tri[b + 1], tri[a + 2] - tri[b + 2]); }
+            const edge = L / (tri.length / 3);
+            if (edge < .3) {
+                const size = [0, 1, 2].map(k => { let lo = Infinity, hi = -Infinity; for (let v = k; v < tri.length; v += 3) { lo = Math.min(lo, tri[v]); hi = Math.max(hi, tri[v]); } return Math.max(.05, hi - lo); });
+                const M = Structure.matrix(sh.at, [sh.k, sh.k, sh.k], sh.rotation, new Float32Array(16));
+                flingMesh(sh.mesh, M, size, [0, 0, 0]);
+                continue;
+            }
+            // ~.8 m cells: split only a coarse sheet
+            const detail = edge > 1.6 ? 1 : 0;
+            sh.cloth = new Cloth({ triangles: tri, ground: range.ground, detail, weld: .03, shape: 0, sleep: .8, pinned: (v, lo) => v[1] < lo + .12 });
             sh.cloth.collapse();
             fallen.push(sh);
         }
+    }
+    /** a mesh thrown off whole (a wreck's wheel, a shade net): tumbles and rests like any chunk */
+    function flingMesh(meshes, matrix, size, velocity, spin = [0, 0, 0], mass = 50) {
+        const M = matrix, X = [M[0], M[1], M[2]], Y = [M[4], M[5], M[6]], Z = [M[8], M[9], M[10]];
+        const sx = Math.hypot(...X), sy = Math.hypot(...Y), sz = Math.hypot(...Z);
+        const q = quatOf(X.map(v => v / sx), Y.map(v => v / sy), Z.map(v => v / sz));
+        const at = [M[12], M[13], M[14]];
+        const piece = { id: -1, at, size, rotation: q, material: 'metal', hp: 1, maxHp: 1, mass, anchored: false, links: new Set(), data: { mesh: meshes, scale: sx, keep: true }, design: 0 };
+        whole.add(piece);
+        const corners = [];
+        for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) corners.push(rotq(q, [x * size[0], y * size[1], z * size[2]]));
+        onloose({ parts: [{ piece, at: [0, 0, 0], rotation: q }], at, corners, mass, kind: 'fling', velocity, angularVelocity: spin });
+        // (the fall's own frame starts unturned: its part carries the turn; never baked: `keep`)
     }
     const isTent = c => c.spec?.tent;
 
@@ -783,18 +853,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
          * throw a part off (a wrecked vehicle's wheel, turret): `meshes` drawn with `matrix` (world, its node's), `size`
          * its box, then it tumbles and rests like any chunk
          */
-        fling(meshes, matrix, size, velocity, spin = [0, 0, 0], mass = 50) {
-            const M = matrix, X = [M[0], M[1], M[2]], Y = [M[4], M[5], M[6]], Z = [M[8], M[9], M[10]];
-            const sx = Math.hypot(...X), sy = Math.hypot(...Y), sz = Math.hypot(...Z);
-            const q = quatOf(X.map(v => v / sx), Y.map(v => v / sy), Z.map(v => v / sz));
-            const at = [M[12], M[13], M[14]];
-            const piece = { id: -1, at, size, rotation: q, material: 'metal', hp: 1, maxHp: 1, mass, anchored: false, links: new Set(), data: { mesh: meshes, scale: sx, keep: true }, design: 0 };
-            whole.add(piece);
-            const corners = [];
-            for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) corners.push(rotq(q, [x * size[0], y * size[1], z * size[2]]));
-            onloose({ parts: [{ piece, at: [0, 0, 0], rotation: q }], at, corners, mass, kind: 'fling', velocity, angularVelocity: spin });
-            // (the fall's own frame starts unturned: its part carries the turn; never baked: `keep`)
-        },
+        fling(meshes, matrix, size, velocity, spin = [0, 0, 0], mass = 50) { flingMesh(meshes, matrix, size, velocity, spin, mass); },
         touch() { },
         cast() { return null; },
         update(dt) {
@@ -903,5 +962,6 @@ function quatOf(X, Y, Z) {
     const l = Math.hypot(...q);
     return q.map(v => v / l);
 }
+const SPLIT_TREES = false;
 const mul = (a, c, o) => { for (let k = 0; k < 4; k++) for (let r = 0; r < 4; r++) o[k * 4 + r] = a[r] * c[k * 4] + a[4 + r] * c[k * 4 + 1] + a[8 + r] * c[k * 4 + 2] + a[12 + r] * c[k * 4 + 3]; return o; };
 
