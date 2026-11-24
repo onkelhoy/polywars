@@ -24,7 +24,8 @@ export class Craters {
     private readonly grid = new Map<number, Set<T>>();
     private readonly at = new Map<V, Set<T>>();
     private readonly changed = new Set<number>();
-    private dented = 0;
+    /** grid cells some crater reaches (dent() is 0 elsewhere, no lookup) */
+    private near = new Set<number>();
     constructor(ground: Tri[], readonly options: CratersOptions = {}) {
         this.tile = options.tile ?? 24;
         // shared vertices (the soup's copies welded), so a split edge splits both sides
@@ -102,7 +103,8 @@ export class Craters {
             this.insert(at[0] + Math.cos(a) * r, at[2] + Math.sin(a) * r, groundY, 0, false);
         }
         this.insert(at[0], at[2], groundY, -depth, true, radius * 1.2);
-        this.dented++;
+        for (let i = Math.floor((at[0] - radius * 1.3) / this.cell); i <= Math.floor((at[0] + radius * 1.3) / this.cell); i++)
+            for (let j = Math.floor((at[2] - radius * 1.3) / this.cell); j <= Math.floor((at[2] + radius * 1.3) / this.cell); j++) this.near.add(key(i, j));
         return c;
     }
 
@@ -177,7 +179,7 @@ export class Craters {
 
     /** how much the ground at x / z moved (negative: down); `y` the ground there (which layer) */
     dent(x: number, z: number, y = Infinity) {
-        if (!this.dented) return 0;
+        if (!this.near.has(key(Math.floor(x / this.cell), Math.floor(z / this.cell)))) return 0;
         const f = this.find(x, z, y);
         if (!f) return 0;
         const [a, b, c] = f.t.v;

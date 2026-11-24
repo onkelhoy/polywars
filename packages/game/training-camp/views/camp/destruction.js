@@ -53,7 +53,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
         const mesh = new Map();
         const json = { pieces: pieces.map((p, i) => {
             const node = `piece${i}`;
-            mesh.set(node, [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part], cpu: p.material === 'cloth' ? p.mesh : undefined }]);
+            mesh.set(node, [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part], cpu: p.material === 'cloth' ? p.mesh : undefined, src: p.mesh }]);
             const { mesh: _, ...rest } = p;
             return { node, ...rest, colour: meanColour(p.mesh.colors) };
         }) };
@@ -108,6 +108,62 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
     const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     const resting = [];
     let rubble = null, pending = 0, built = 0;
+    // whole pieces at rest (their own look) merged per texture: one draw each, not one per piece
+    const statics = new Map();
+    const mergeable = list => list?.length && list.every(q => q.src);
+    /** a mesh's triangles moved by mx into a batch's arrays (no colour: white, no uvs: 0) */
+    function append(s, src, mx) {
+        const P = src.positions, N = src.normals, C = src.colors, U = src.uvs, n = P.length / 3;
+        const sc = Math.hypot(mx[0], mx[1], mx[2]) || 1;
+        for (let v = 0; v < n; v++) {
+            const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
+            s.pos.push(mx[0] * x + mx[4] * y + mx[8] * z + mx[12], mx[1] * x + mx[5] * y + mx[9] * z + mx[13], mx[2] * x + mx[6] * y + mx[10] * z + mx[14]);
+            const a = N[v * 3], b = N[v * 3 + 1], c = N[v * 3 + 2];
+            s.nor.push((mx[0] * a + mx[4] * b + mx[8] * c) / sc, (mx[1] * a + mx[5] * b + mx[9] * c) / sc, (mx[2] * a + mx[6] * b + mx[10] * c) / sc);
+            if (C) s.col.push(C[v * 4], C[v * 4 + 1], C[v * 4 + 2], C[v * 4 + 3]); else s.col.push(1, 1, 1, 1);
+            if (U) s.uv.push(U[v * 2], U[v * 2 + 1]); else s.uv.push(0, 0);
+        }
+    }
+    function settleWhole(list, mx) {
+        for (const { maps, src } of list) {
+            let s = statics.get(maps ?? null);
+            if (!s) statics.set(maps ?? null, s = { maps, pos: [], nor: [], col: [], uv: [], mesh: null, dirty: false });
+            append(s, src, mx);
+            s.dirty = true;
+        }
+        pending++;
+    }
+    /**
+     * a woken structure's pieces still standing (they don't move): merged per texture, rebuilt when its pieces change;
+     * the ones without a CPU mesh (shards, boxes) drawn one by one
+     */
+    function standing(o, piece, draw, m) {
+        if (o.mergedAt !== o.st.version) {
+            for (const g of o.merged?.values() ?? []) g.mesh?.destroy();
+            o.merged = new Map(); o.single = [];
+            for (const p of o.st.pieces) {
+                const [l, mx] = piece(p, p.at, p.rotation, m);
+                if (!whole.has(p) || !mergeable(l)) { o.single.push(p); continue; }
+                for (const { maps, src } of l) {
+                    let g = o.merged.get(maps ?? null);
+                    if (!g) o.merged.set(maps ?? null, g = { maps, pos: [], nor: [], col: [], uv: [] });
+                    append(g, src, mx);
+                }
+            }
+            for (const g of o.merged.values()) g.mesh = upload(gl, { positions: new Float32Array(g.pos), normals: new Float32Array(g.nor), colors: new Float32Array(g.col), uvs: g.maps ? new Float32Array(g.uv) : undefined });
+            o.mergedAt = o.st.version;
+        }
+        for (const g of o.merged.values()) renderer.draw(g.mesh, IDENTITY, { maps: g.maps });
+        for (const p of o.single) { const [l, mx] = piece(p, p.at, p.rotation, m); draw(l, mx); }
+    }
+    function restatic() {
+        for (const s of statics.values()) {
+            if (!s.dirty) continue;
+            s.mesh?.destroy();
+            s.mesh = upload(gl, { positions: new Float32Array(s.pos), normals: new Float32Array(s.nor), colors: new Float32Array(s.col), uvs: s.maps ? new Float32Array(s.uv) : undefined });
+            s.dirty = false;
+        }
+    }
     const UNIT = [[[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]], [[-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]], [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]], [[-1, -1, 1], [-1, -1, -1], [1, -1, -1], [1, -1, 1]], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]]].map(f => ({ cut: false, points: f.map(v => v.map(x => x / 2)) }));
     function rest(p, mx, colour) {
         resting.push({ p, mx: Float32Array.from(mx), colour });
@@ -172,7 +228,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
     };
     /** penalty springs at the corners in the ground, friction, sub stepped; asleep once slow */
     function fallsUpdate(dt) {
-        const n = Math.ceil(dt / (1 / 120)), h = dt / n;
+        const n = Math.min(4, Math.ceil(dt / (1 / 120))), h = dt / n;
         for (const f of falls) {
             if (f.done) continue;
             f.age = (f.age ?? 0) + dt;
@@ -425,7 +481,9 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
                     if (C) col.push(C[v * 4], C[v * 4 + 1], C[v * 4 + 2], C[v * 4 + 3]);
                 });
             }
-            if (pos.length) out.push({ mesh: upload(gl, { positions: new Float32Array(pos), normals: new Float32Array(nor), colors: C ? new Float32Array(col) : undefined }), maps: g.maps });
+            if (!pos.length) continue;
+            const src = { positions: new Float32Array(pos), normals: new Float32Array(nor), colors: C ? new Float32Array(col) : undefined };
+            out.push({ mesh: upload(gl, src), maps: g.maps, src });
         }
         return out;
     }
@@ -444,7 +502,8 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
             b.quad(top[j], top[i], bot[i], bot[j], earth);
             b.triangle(bot[j], bot[i], tip, root);
         }
-        return { mesh: upload(gl, b.build()) };
+        const src = b.build();
+        return { mesh: upload(gl, src), src };
     }
     function snapped(tree, cut, chunk, uprooted) {
         const y = tree.at[1] + cut;
@@ -564,7 +623,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
                 walls.push({ shape: p.shape && { pts: p.shape, at: p.at, q: p.rotation, k: p.k ?? 1 }, wall: new Wall({ at: p.at, size: [p.size[0], p.size[1], Math.max(p.size[2], t)], rotation: p.rotation, material: p.material, cell: cellOf(p.size[0], p.size[1]), onloose, grounded: false }), look, version: -1, mesh: null, ground: false });
                 continue;
             }
-            rest.push({ at: p.at, size: p.size.map(x => Math.max(x, .02)), rotation: p.rotation, material: p.material, data: { mesh: b.copy ? p.mesh : [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part] }], scale: p.k ?? 1 } });
+            rest.push({ at: p.at, size: p.size.map(x => Math.max(x, .02)), rotation: p.rotation, material: p.material, data: { mesh: b.copy ? p.mesh : [{ mesh: upload(gl, p.mesh), maps: maps[p.mesh.part], src: p.mesh }], scale: p.k ?? 1 } });
         }
         b.walls = walls;
         // a wall keeps only the cells its piece's surface covers (a gable stays a triangle, a bunker's slits open)
@@ -795,12 +854,13 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
                     }
                     renderer.draw(w.mesh, IDENTITY);
                 }
-                for (const p of b.st.pieces) { const [l, mx] = piece(p, p.at, p.rotation, m); draw(l, mx); }
+                standing(b, piece, draw, m);
             }
-            for (const c of hidden) if (c.st) for (const p of c.st.pieces) { const [l, mx] = piece(p, p.at, p.rotation, m); draw(l, mx); }
+            for (const c of hidden) if (c.st) standing(c, piece, draw, m);
             for (const c of chips) {
                 if (c.baked) continue;
                 const [l, mx] = piece(c.piece, c.at, c.q, m);
+                if (c.still && whole.has(c.piece) && mergeable(c.piece.data?.mesh)) { settleWhole(c.piece.data.mesh, mx); c.baked = true; continue; }
                 if (c.still && bakeable(c.piece)) { rest(c.piece, Structure.matrix(c.at, c.piece.size, c.q, m), c.piece.shape || whole.has(c.piece) ? undefined : COLOURS.fresh); c.baked = true; continue; }
                 draw(whole.has(c.piece) || c.piece.shape ? l : [{ mesh: box.fresh }], mx);
             }
@@ -809,17 +869,25 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
                 // body matrix: turn q at `at`
                 const [X, Y, Z] = [rot(f.q, [1, 0, 0]), rot(f.q, [0, 1, 0]), rot(f.q, [0, 0, 1])];
                 body.set([...X, 0, ...Y, 0, ...Z, 0, ...f.at, 1]);
-                const bake = f.done && f.chunk.parts.every(pt => bakeable(pt.piece));
-                for (const pt of f.chunk.parts) {
-                    if (bake && bakeable(pt.piece)) { rest(pt.piece, mul(body, pt.piece.shape ? Structure.matrix(pt.at, [1, 1, 1], pt.rotation, part) : Structure.matrix(pt.at, pt.piece.size, pt.rotation, part), m)); continue; }
+                // at rest each part settles: whole with its mesh on the CPU into the merged statics, a box / shard into
+                // the rubble; only what can't (a vehicle part) is still drawn on its own
+                if (f.done) {
+                    f.left ??= f.chunk.parts.filter(pt => {
+                        if (whole.has(pt.piece) && mergeable(pt.piece.data?.mesh)) { const [l, mx] = piece(pt.piece, pt.at, pt.rotation, part); settleWhole(l, mul(body, mx, m)); return false; }
+                        if (bakeable(pt.piece)) { rest(pt.piece, mul(body, pt.piece.shape ? Structure.matrix(pt.at, [1, 1, 1], pt.rotation, part) : Structure.matrix(pt.at, pt.piece.size, pt.rotation, part), m)); return false; }
+                        return true;
+                    });
+                    if (!f.left.length) { f.baked = true; continue; }
+                }
+                for (const pt of f.left ?? f.chunk.parts) {
                     const [l, mx] = piece(pt.piece, pt.at, pt.rotation, part);
                     draw(l, mul(body, mx, m));
                 }
-                if (bake) f.baked = true;
             }
             // rebuild the rubble mesh when enough came to rest (or a second went by)
-            if (pending && (pending >= 20 || performance.now() - built > 1000)) rebuild();
+            if (pending && (pending >= 20 || performance.now() - built > 1000)) { rebuild(); restatic(); }
             if (rubble) renderer.draw(rubble, IDENTITY);
+            for (const s of statics.values()) if (s.mesh) renderer.draw(s.mesh, IDENTITY, { maps: s.maps });
         },
     };
 }
