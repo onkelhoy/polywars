@@ -20,14 +20,18 @@ const renderer = new Renderer(layer);
 renderer.light.fogDensity = .0012;
 renderer.light.fogColor = linear('#a9bfd3');
 renderer.light.sunDirection = [.45, .64, .62];
+// warmer, more contrast: less flat blue ambient, stronger warm sun
+Object.assign(renderer.light, { sunColor: [1, .86, .66], sunStrength: 1.3, ambient: .42, sky: [.5, .58, .72], ground: [.36, .3, .22] });
+// castle stone: warm and a bit darker, toon bands + grit like the props
+const STONE = { tint: [.88, .83, .75, 1], surface: { bands: 3, soft: .4, grit: .09 } };
 
 // castle props (paths under models; nature has LOD files)
 const url = (name, lod) => lod && !name.startsWith('nature/') ? undefined : `/assets/models/${name}${lod ? `.lod${lod}` : ''}.glb`;
 const KIND = a => a.startsWith('nature/Rock') ? 'rock' : a.startsWith('nature/') ? 'tree' : 'prop';
-const scatter = new Scatter(renderer, url, { quality: $('#quality').value, distance: { tree: 900, rock: 400, prop: 300, default: 300 } });
+const scatter = new Scatter(renderer, url, { quality: $('#quality').value, surface: { grit: .08 }, distance: { tree: 900, rock: 400, prop: 300, default: 300 } });
 // the land round it: the world's ecosystem
 const nature = await loadNature();
-const wild = new Scatter(renderer, (name, lod) => modelUrl(nature, name, lod), { quality: $('#quality').value });
+const wild = new Scatter(renderer, (name, lod) => modelUrl(nature, name, lod), { quality: $('#quality').value, surface: { grit: .08 } });
 const eco = new Ecosystem(nature, { seed: 1 });
 const GRASS = { settings: { density: 32, sizeScale: 2.6, softBands: .25, lod: 0, falloff: 2 }, look: { bands: 3 }, bladeShare: .25, variation: .16 };
 const grass = new Grass(layer, { ...GRASS, settings: { ...GRASS.settings, distance: 200, maxTufts: 700_000 }, quality: $('#quality').value });
@@ -74,12 +78,19 @@ function build() {
             window.castleLayout = layout;
             edits = castleGround({ height: at }, layout.edits);
             // the castle's ground into the grid (out to the moat + road); the moat is a lake
-            const reach = R + 30;
+            const reach = R + 30, moat = [];
             for (let j = 0; j < d.n; j++) for (let i = 0; i < d.n; i++) {
                 const x = i * d.cell - h0, z = j * d.cell - h0, k = j * d.n + i;
                 if (Math.hypot(x, z) > reach + 20) continue;
                 d.height[k] = edits.height(x, z);
-                if (edits.paint(x, z) === 'water') { d.water[k] = 2; d.surface[k] = at(x, z) - .7; }
+                if (edits.paint(x, z) === 'water') moat.push(k);
+            }
+            // one flat water level for the whole moat (per cell levels float as squares), its bed dug below it
+            if (moat.length) {
+                const level = Math.min(...moat.map(k => base[k])) - .6;
+                for (const k of moat) { d.water[k] = 2; d.surface[k] = level; d.height[k] = Math.min(d.height[k], level - 1.2); }
+                // banks next to the water: no gap under its edge
+                for (const k of moat) for (const o of [1, -1, d.n, -d.n]) { const m = k + o; if (!d.water[m] && d.height[m] < level + .15) d.height[m] = level + .15; }
             }
         },
     });
@@ -147,6 +158,7 @@ function plant() {
     const h0 = d.size / 2;
     // grass: the ecosystem outside, full inside the walls except paths / water
     const cover = (x, z, out) => {
+        if (data.water[Math.round((z + h0) / data.cell) * data.n + Math.round((x + h0) / data.cell)]) { out.density = 0; return; }
         if (clear(x, z) < 0) {
             const p = edits.paint(x, z);
             out.density = p ? 0 : 1; out.height = .8; out.dry = .1; out.flowers = .04;
@@ -185,7 +197,7 @@ demo.draw = camera => {
     if (levels.length) {
         const dist = Math.hypot(ex, ey, ez) - (layout?.outline ? +$('#radius').value : 0);
         let l = 0; while (l < LOD_AT.length && dist > LOD_AT[l]) l++;
-        levels[l].m.draw(renderer);
+        levels[l].m.draw(renderer, undefined, STONE);
     }
     if (fenceGPU) renderer.draw(fenceGPU, I);
     scatter.draw(camera, demo.time);

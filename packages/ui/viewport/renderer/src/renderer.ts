@@ -67,7 +67,8 @@ export type Drawable = { size: Vec3 | [number, number, number]; draw(view: View,
 export type Scene = (layer: Layer3D) => Drawable;
 
 /** `maps`: albedo / normal / spec / ao textures (see @polywar/textured), none = vertex colour only */
-export type DrawOptions = { joints?: Float32Array; tint?: [number, number, number, number]; unlit?: boolean; maps?: Maps };
+/** `surface`: toon bands / grit / gloss like instanced props (off when unset) */
+export type DrawOptions = { joints?: Float32Array; tint?: [number, number, number, number]; unlit?: boolean; maps?: Maps; surface?: Partial<Surface> };
 
 /**
  * Instances for `drawInstanced`: `STRIDE` floats each (x y z scale yaw tint sway, one free) in `buffer`, from instance `first`.
@@ -145,6 +146,12 @@ export class Renderer {
         if (options.joints) gl.uniformMatrix4fv(p.uniforms.jointMatrices, false, options.joints);
         gl.uniform4fv(p.uniforms.tint, options.tint ?? [1, 1, 1, 1]);
         gl.uniform1i(p.uniforms.unlit, options.unlit ? 1 : 0);
+        const f = options.surface ?? {};
+        gl.uniform1f(p.uniforms.bands, f.bands ?? 0);
+        gl.uniform1f(p.uniforms.soft, f.soft ?? 0);
+        gl.uniform1f(p.uniforms.grit, f.grit ?? 0);
+        gl.uniform1f(p.uniforms.gloss, f.gloss ?? 0);
+        gl.uniform1i(p.uniforms.surfaced, options.surface ? 1 : 0);
         // a mirroring matrix (negative determinant) flips the triangle winding: front faces then read as back faces
         const m = this.f32.model, det = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]);
         gl.uniform1i(p.uniforms.mirrored, det < 0 ? 1 : 0);
