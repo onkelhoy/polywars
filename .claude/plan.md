@@ -70,6 +70,14 @@ Then: ww2 tank, ww2 truck, ww2 fighter (plan each when we get there).
 - Tank blasts `deep` (`ExplosionAudio.play(..., { deep })`): pitched down, bigger sub thump + 3 s rumble. `ExplodeOptions.mark` (muzzle: no mark, impact: mark) + `tag` back on the blast.
 - Recoil x3 (hull slides ~10 cm, rocks ~3°), softer suspension (1 Hz, damping .32, travel .38, roll 1: squats / dives).
 
+## City round 1 (feature/castle): needs in-game check (owner)
+- `@polywar/city` rewritten (old hex grid + style registry gone): `city(area, ground, { seed, size, kind, farms, skip })` -> streets / lots / landmarks / pieces / props / edits / farm sites, castle format. `cityGround(ground, edits)` (bucketed, fast).
+- Sizes hamlet / village / town / city; kinds whole / centre / oldtown / village (castle: `area.poly` = a `fill` zone, `entries`, `skip: ["church", "market"]`).
+- Main roads wander out from a wobbly square along the contour, rings (town 1, city 2), lanes / alleys branch + join back. Houses on every street side: joined rows in the centre, gaps outward, villas with gardens; wealth (noise + centre + high ground) -> size, storeys, stone, windows. Shops (awning + stall), inns (tables), washing lines over poor alleys, lamps, banners.
+- Landmarks: church (cathedral x1.35 in a city) + graves, hall, library, university courtyard at the edge, monument (PointyTower), stage (guillotine + benches), parks, market stalls in the square.
+- View `city/views/experiment`: hilly terrain, farms via @polywar/farm, "show wealth" overlay. Not seen by me (sandbox blocks the browser).
+- Rough: no stage model (guillotine stand-in), city size = 214k pieces in one model (perf), castle not wired to it yet.
+
 ## Notes
 - Steel targets from 200 m (`STEEL_FROM` in training-camp.ts), metal sparks seen to 900 m.
 - Grass look = `assets/grass/range.json` (120 m, falloff 3).

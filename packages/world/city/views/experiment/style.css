@@ -1,8 +1,7 @@
-html, body { margin: 0; height: 100%; font: 13px system-ui, sans-serif; }
-body { display: grid; grid-template-columns: 260px 1fr; }
-aside { padding: 12px; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid #8884; }
-h1 { font-size: 16px; margin: 0; }
+@import "@papit/theme";
+body { margin: 0; height: 100vh; font: 13px system-ui; }
+pw-viewport { display: block; width: 100%; height: 100%; }
+aside { position: absolute; top: 8px; left: 8px; width: 210px; padding: 10px; display: flex; flex-direction: column; gap: 6px; background: #000a; color: #ddd; border-radius: 6px; }
+aside h1 { margin: 0; font-size: 15px; }
 label { display: flex; justify-content: space-between; gap: 6px; }
-label input, label select { width: 130px; }
-output { font-size: 11px; opacity: .8; }
-pw-3d-asset-preview { width: 100%; height: 100%; }
+output { white-space: pre; color: #9c9; }

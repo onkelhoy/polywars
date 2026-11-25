@@ -1,6 +1,6 @@
 {
   "name": "@polywar/city",
-  "description": "Style-agnostic city layout on the papit irregular grid: blocks, lots, streets. Styles register themselves.",
+  "description": "Organic town layout on a ground: wandering streets, joined house rows to sparse edges, wealth quarters, landmarks, farm sites.",
   "keywords": [
     "papit",
     "web-component",
@@ -54,7 +54,8 @@
   },
   "dependencies": {
     "@papit/random": "*",
-    "@papit/irregular-grid": "*"
+    "@polywar/building-builder": "*",
+    "@polywar/noise": "*"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
@@ -64,7 +65,18 @@
     "@papit/translator": "*",
     "@papit/codeblock": "*",
     "@polywar/building-builder": "*",
-    "@polywar/3d-asset-preview": "*"
+    "@polywar/viewport": "*",
+    "@polywar/renderer": "*",
+    "@papit/game-mesh": "*",
+    "@polywar/scatter": "*",
+    "@polywar/terrain": "*",
+    "@polywar/terrain-material": "*",
+    "@polywar/grass": "*",
+    "@polywar/ecosystem": "*",
+    "@polywar/nature-assets": "*",
+    "@polywar/painterly": "*",
+    "@polywar/farm": "*",
+    "@polywar/fence": "*"
   },
   "browserslist": [
     "defaults",

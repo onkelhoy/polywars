@@ -1,42 +1,61 @@
+/** column-major 4x4; piece = asset path under `assets/models` (no `.glb`) */
 export type Placement = { piece: string; matrix: number[] };
+/** an instanceable model: yaw in degrees (local +Z toward (sin, cos)) */
+export type Prop = { asset: string; x: number; y: number; z: number; yaw: number; scale: number };
+export type Line = [number, number][];
+export type Ground = { height(x: number, z: number): number };
 
-/** a lot: rectangle in metres, centred on the origin, long side on X */
-export type Lot = { width: number; depth: number };
+/** hamlet (a few houses) .. city (rings, university, cathedral) */
+export type CitySize = "hamlet" | "village" | "town" | "city";
+/** whole: dense centre, sparse edge. centre / oldtown: dense all over (fills a castle). village: sparse all over */
+export type CityKind = "whole" | "centre" | "oldtown" | "village";
 
-/** a building style (medieval, ...). The city knows nothing about pieces. */
-export type CityStyle<Out = unknown> = {
-    name: string;
-    /** pieces centred on the origin, fitting the lot */
-    build(lot: Lot, seed: number): Placement[];
-    /** street pieces: segment along +X from 0 to `length`, centred across (Z) on the street, `width` metres wide */
-    street?(length: number, width: number, seed: number): Placement[];
-    /** an open square on an empty block, centred on the origin */
-    square?(lot: Lot, seed: number): Placement[];
-    /** turns pieces into something drawable (e.g. a GLTF) */
-    render?(pieces: Placement[]): Promise<Out>;
+export type CityArea = {
+    x: number; z: number; radius: number;
+    /** build only inside this polygon (e.g. a castle `fill` zone) */
+    poly?: Line;
+    /** streets that must connect (gates, a castle's main street end), xz */
+    entries?: [number, number][];
 };
 
 export type CityOptions = {
-    style: string;
     seed: number;
-    /** hex radius in grid steps, 1..6 */
-    radius: number;
-    /** block edge length in metres, about */
-    block: number;
-    /** street width in metres */
-    street: number;
-    /** chance a block stays empty (square) */
-    empty: number;
-    /** lot width along the street in metres, [min, max] */
-    lot: [number, number];
+    size: CitySize;
+    kind: CityKind;
+    /** farm sites round the edge along the roads out (the caller builds them) */
+    farms: boolean;
+    /** landmarks to leave out (the castle has its own church / market) */
+    skip: Landmark[];
 };
 
-/** a lot: front (+Z local) faces the street */
-export type CityLot = Lot & { cell: number; x: number; z: number; /** radians around Y */ angle: number; seed: number; empty: boolean };
+export type Landmark = "square" | "church" | "hall" | "market" | "library" | "university" | "monument" | "stage" | "park";
 
-export type City = {
-    lots: CityLot[];
-    /** street centre lines, [x0, z0, x1, z1] */
-    streets: [number, number, number, number][];
+export type StreetKind = "main" | "ring" | "lane" | "alley";
+export type Street = { line: Line; width: number; kind: StreetKind };
+
+/** a lot: centre, yaw (local +Z faces the street), w along the street, d deep */
+export type Lot = { x: number; z: number; y: number; yaw: number; w: number; d: number; floors: number; wealth: number; density: number; use: "house" | "shop" | "inn" | "villa" | Landmark };
+
+export type Paint = "gravel" | "dirt" | "cobble";
+export type CityEdit =
+    | { kind: "flatten"; poly: Line; y: number; blend: number }
+    | { kind: "paint"; poly: Line; paint: Paint }
+    | { kind: "path"; line: Line; width: number; paint: Paint; closed: boolean };
+
+export type CityLayout = {
+    seed: number; size: CitySize; kind: CityKind;
+    x: number; z: number; radius: number;
+    streets: Street[];
+    lots: Lot[];
+    landmarks: { kind: Landmark; x: number; z: number }[];
+    /** buildings (kit pieces): drawn as they are */
     pieces: Placement[];
+    /** trees, stalls, lamps, ...: instanced */
+    props: Prop[];
+    edits: CityEdit[];
+    /** farm sites for @polywar/farm: entry faces the town */
+    farms: { x: number; z: number; radius: number; entry: { x: number; z: number } }[];
+    /** 0..1 fields used for the layout (debug overlays) */
+    wealth(x: number, z: number): number;
+    density(x: number, z: number): number;
 };

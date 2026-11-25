@@ -1,112 +1,435 @@
-import { IrregularGrid } from "@papit/irregular-grid";
 import { Random } from "@papit/random";
-import type { City, CityLot, CityOptions, CityStyle, Placement } from "./types";
+import { BAKED, DEFAULTS as HOUSE, building } from "@polywar/building-builder";
+import { simplex } from "@polywar/noise";
+import { cityGround } from "./ground";
+import { Buckets, bounds, circle, facing, inside, mul, overlap, place, rect, segDist } from "./math";
+import type { CityArea, CityEdit, CityKind, CityLayout, CityOptions, CitySize, Ground, Landmark, Line, Lot, Placement, Prop, Street, StreetKind } from "./types";
 
-const styles = new Map<string, CityStyle<any>>();
-export const registerStyle = (style: CityStyle<any>) => void styles.set(style.name, style);
-export const getStyle = (name: string) => styles.get(name);
-export const styleNames = () => [...styles.keys()];
+export const CITY_SIZES = ["hamlet", "village", "town", "city"] as const;
+export const CITY_KINDS = ["whole", "centre", "oldtown", "village"] as const;
+export const CITY_DEFAULTS: CityOptions = { seed: 1, size: "town", kind: "whole", farms: true, skip: [] };
 
-export const CITY_DEFAULTS: Omit<CityOptions, "style"> = { seed: 1, radius: 2, block: 20, street: 3, empty: .15, lot: [5, 9] };
+const VILLAGE = "buildings/modular-village/", C = "buildings/castle/", V = "props/village/", N = "nature/";
+const kit = (p: string) => BAKED.has(p) ? `${VILLAGE}baked/${p}/model` : VILLAGE + p;
+const TREES = [1, 2, 3, 4, 5].map(i => `${N}CommonTree_${i}`);
+const STALLS = ["fruit-stall", "bread-stall", "fish-stall", "cloth-stall", "pottery-stall"].map(s => V + s);
 
-/** Y rotation + translation applied to a column-major matrix */
-function place(m: number[], x: number, z: number, angle: number): number[] {
-    const c = Math.cos(angle), s = Math.sin(angle), out = m.slice();
-    for (const col of [0, 4, 8, 12])
-    {
-        const a = m[col], b = m[col + 2];
-        out[col] = c * a + s * b;
-        out[col + 2] = -s * a + c * b;
-    }
-    out[12] += x; out[14] += z;
-    return out;
-}
+/** per size: radius, main roads, rings (fractions of R), alleys, square radius, landmarks */
+const SIZES: Record<CitySize, { R: number; mains: number; rings: number[]; alleys: number; square: number; marks: Landmark[] }> = {
+    hamlet: { R: 38, mains: 2, rings: [], alleys: 2, square: 6, marks: ["square"] },
+    village: { R: 70, mains: 3, rings: [], alleys: 9, square: 9, marks: ["square", "church", "market"] },
+    town: { R: 125, mains: 4, rings: [.5], alleys: 34, square: 13, marks: ["square", "church", "hall", "market", "library", "monument", "stage", "park"] },
+    city: { R: 200, mains: 6, rings: [.33, .66], alleys: 90, square: 17, marks: ["square", "church", "hall", "market", "library", "university", "monument", "monument", "stage", "park", "park"] },
+};
+const WIDTH: Record<StreetKind, number> = { main: 5, ring: 4, lane: 3, alley: 2.2 };
 
 /**
- * Lots on the papit irregular grid: every quad cell is a block, streets run along the cell edges.
- * Each block gets the biggest rectangle that fits its inset quad, aligned to its longest edge,
- * cut into lots along its two long sides, every lot facing its street. Empty blocks become squares.
+ * An organic town grown on the ground: main roads wander out from the square following the slope, rings join them,
+ * lanes and alleys branch off and join back. Houses line every street: joined rows in the dense centre, gaps outward,
+ * single houses with gardens at the edge. Wealth (noise + centre + high ground) sets size, storeys, stone, gardens.
+ * Landmarks (church, hall, market, library, university at the edge, monuments, stage, parks) go where they fit.
  */
-export function city(options: Partial<CityOptions> & { style: string }): City {
+export function city(area: CityArea, ground: Ground, options: Partial<CityOptions> = {}): CityLayout {
     const o = { ...CITY_DEFAULTS, ...options };
-    const style = styles.get(o.style);
-    if (!style) throw new Error(`city style "${o.style}" is not registered`);
-    const rng = new Random(o.seed);
-    const grid = IrregularGrid.hex({ radius: o.radius, seed: o.seed, size: o.block * 2 });
-    const P = grid.positions;
-    const lots: CityLot[] = [], pieces: Placement[] = [];
+    const S = SIZES[o.size], rng = new Random(o.seed);
+    const R = area.poly ? area.radius : Math.min(area.radius, S.R), cx = area.x, cz = area.z;
+    const h = (x: number, z: number) => ground.height(x, z);
+    const n1 = simplex(o.seed * 7 + 1), n2 = simplex(o.seed * 7 + 2), wig = simplex(o.seed * 7 + 3);
+    const hc = h(cx, cz);
+    const allowed = (x: number, z: number) => area.poly ? inside(area.poly, x, z) : Math.hypot(x - cx, z - cz) < R * 1.25;
+    const urban = (x: number, z: number) => area.poly ? inside(area.poly, x, z) : Math.hypot(x - cx, z - cz) < R;
 
-    for (let cell = 0; cell < grid.cellCount; cell++)
-    {
-        const v = [0, 1, 2, 3].map(i => grid.cells[cell * 4 + i]);
-        const pts = v.map(i => [P[i * 2], P[i * 2 + 1]]);
-        const cx = pts.reduce((a, p) => a + p[0], 0) / 4, cz = pts.reduce((a, p) => a + p[1], 0) / 4;
-        // longest edge sets the angle
-        let angle = 0, longest = 0;
-        for (let i = 0; i < 4; i++)
+    const density = (x: number, z: number) => {
+        const r = Math.hypot(x - cx, z - cz) / R;
+        const base = KIND[o.kind](r);
+        return clamp(base + .12 * n2(x / 60, z / 60));
+    };
+    const wealth = (x: number, z: number) => {
+        const r = Math.hypot(x - cx, z - cz) / R;
+        return clamp(.45 + .38 * n1(x / 110, z / 110) + .25 * (1 - r) * (1 - r) - .1 + clamp((h(x, z) - hc) / 25, -1, 1) * .15);
+    };
+
+    const streets: Street[] = [], lots: Lot[] = [], pieces: Placement[] = [], props: Prop[] = [], edits: CityEdit[] = [];
+    const landmarks: CityLayout["landmarks"] = [];
+    const segs = new Buckets<{ ax: number; az: number; bx: number; bz: number; hw: number; street: number }>(12);
+    const solids = new Buckets<Line>(16);
+    const addSolid = (poly: Line) => { const b = bounds(poly); solids.add(poly, b.x0, b.z0, b.x1, b.z1); };
+    const put = (asset: string, x: number, z: number, yaw = 0, scale = 1, y = h(x, z)) => props.push({ asset, x, y, z, yaw, scale });
+    const piece = (p: string, x: number, z: number, yaw: number, s = 1, y = h(x, z)) => pieces.push({ piece: p, matrix: place(x, y, z, yaw, s) });
+
+    function addStreet(line: Line, kind: StreetKind) {
+        if (line.length < 2) return;
+        const i = streets.length, hw = WIDTH[kind] / 2;
+        streets.push({ line, width: WIDTH[kind], kind });
+        for (let k = 0; k + 1 < line.length; k++)
         {
-            const [a, b] = [pts[i], pts[(i + 1) % 4]], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-            if (len > longest) { longest = len; angle = -Math.atan2(b[1] - a[1], b[0] - a[0]); }
+            const [ax, az] = line[k], [bx, bz] = line[k + 1];
+            segs.add({ ax, az, bx, bz, hw, street: i }, Math.min(ax, bx) - hw, Math.min(az, bz) - hw, Math.max(ax, bx) + hw, Math.max(az, bz) + hw);
         }
-        // half extents: shrink a rectangle until all corners are inside the quad minus the street
-        const inside = (x: number, z: number) => {
+    }
+    /** nearest street point within r (not street `skip`) */
+    function nearest(x: number, z: number, r: number, skip = -1) {
+        let best: { d: number; x: number; z: number; street: number } | null = null;
+        for (const s of segs.near(x - r, z - r, x + r, z + r))
+        {
+            if (s.street === skip) continue;
+            const ex = s.bx - s.ax, ez = s.bz - s.az, t = clamp(((x - s.ax) * ex + (z - s.az) * ez) / (ex * ex + ez * ez || 1));
+            const px = s.ax + ex * t, pz = s.az + ez * t, d = Math.hypot(px - x, pz - z);
+            if (d < r && (!best || d < best.d)) best = { d, x: px, z: pz, street: s.street };
+        }
+        return best;
+    }
+    /** a street that walks from (x, z) along `a` (radians, 0 = +X), keeping to the contour, joining others it meets */
+    function walk(x: number, z: number, a: number, length: number, kind: StreetKind, opts: { join?: boolean; from?: number; step?: number; target?: [number, number] } = {}): Line {
+        const step = opts.step ?? (kind === "alley" ? 3 : 5), line: Line = [[x, z]];
+        let travelled = 0;
+        while (travelled < length)
+        {
+            let best = a, score = Infinity;
+            for (const turn of [-.45, -.22, 0, .22, .45])
+            {
+                const b = a + turn + wig(x / 40, z / 40 + line.length) * (kind === "main" ? .12 : .3);
+                const nx = x + Math.cos(b) * step, nz = z + Math.sin(b) * step;
+                let s = Math.abs(h(nx, nz) - h(x, z)) * (kind === "main" ? 1.5 : 3) + Math.abs(turn) * (kind === "main" ? 2.2 : .8);
+                if (opts.target) { const [tx, tz] = opts.target; s += Math.hypot(tx - nx, tz - nz) * .25; }
+                if (s < score) { score = s; best = b; }
+            }
+            a = best;
+            const nx = x + Math.cos(a) * step, nz = z + Math.sin(a) * step;
+            if (!allowed(nx, nz)) break;
+            if (opts.join && travelled > 6)
+            {
+                const hit = nearest(nx, nz, WIDTH[kind] + 2.5, streets.length);
+                if (hit) { line.push([hit.x, hit.z]); return line; }
+            }
+            x = nx; z = nz; line.push([x, z]); travelled += step;
+            if (opts.target && Math.hypot(opts.target[0] - x, opts.target[1] - z) < step) { line.push(opts.target); break; }
+        }
+        return line;
+    }
+
+    // ---- the main square ----
+    const skip = new Set(o.skip), marks = S.marks.filter(m => !skip.has(m));
+    const sqR = S.square * (o.kind === "village" ? .7 : 1);
+    if (marks.includes("square"))
+    {
+        const sq = circle(cx, cz, sqR, 9, .12, o.seed);
+        addSolid(sq);
+        edits.push({ kind: "paint", poly: sq, paint: "cobble" }, { kind: "flatten", poly: sq, y: hc, blend: 6 });
+        landmarks.push({ kind: "square", x: cx, z: cz });
+        addStreet([...sq, sq[0]], "ring");
+    }
+
+    // ---- main roads out (and in from the entries) ----
+    const a0 = rng.float(0, Math.PI * 2), mains: Line[] = [];
+    for (let i = 0; i < S.mains; i++)
+    {
+        const a = a0 + i / S.mains * Math.PI * 2 + rng.float(-.35, .35);
+        const line = walk(cx + Math.cos(a) * sqR, cz + Math.sin(a) * sqR, a, R * 1.2, "main");
+        mains.push(line); addStreet(line, "main");
+    }
+    for (const [ex, ez] of area.entries ?? [])
+    {
+        const line = walk(ex, ez, Math.atan2(cz - ez, cx - ex), Math.hypot(cx - ex, cz - ez) * 1.5, "main", { join: true, target: [cx, cz] });
+        mains.push(line); addStreet(line, "main");
+    }
+    // ---- rings: wobbly loops that keep to the contour a bit ----
+    for (const f of S.rings)
+    {
+        const r0 = f * R, line: Line = [], m = Math.max(16, Math.round(r0 * Math.PI * 2 / 7));
+        for (let i = 0; i <= m; i++)
+        {
+            const a = a0 + i / m * Math.PI * 2, r = r0 * (1 + .16 * n2(Math.cos(a) * 1.3 + f * 9, Math.sin(a) * 1.3));
+            const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+            if (allowed(x, z)) line.push([x, z]);
+            else if (line.length) { addStreet(line.splice(0), "ring"); }
+        }
+        addStreet(line, "ring");
+    }
+    // ---- lanes and alleys: branch off, wander, join back; more where it's dense ----
+    const branches = Math.round(S.alleys * KIND_BRANCH[o.kind]);
+    for (let n = 0, tries = 0; n < branches && tries < branches * 8; tries++)
+    {
+        const s = streets[rng.int(0, streets.length)], k = rng.int(0, s.line.length - 1);
+        const [ax, az] = s.line[k], [bx, bz] = s.line[k + 1], t = rng.float(.2, .8);
+        const x = ax + (bx - ax) * t, z = az + (bz - az) * t, dens = density(x, z);
+        if (!urban(x, z) || !rng.chance(.25 + dens * .75)) continue;
+        const kind: StreetKind = dens > .55 && rng.chance(.7) ? "alley" : "lane";
+        const side = rng.chance(.5) ? 1 : -1, along = Math.atan2(bz - az, bx - ax);
+        const a = along + side * (Math.PI / 2 + rng.float(-.5, .5)), off = s.width / 2 + .5;
+        const sx = x + Math.cos(a) * off, sz = z + Math.sin(a) * off;
+        // no branch right beside another one
+        if (nearest(sx + Math.cos(a) * 7, sz + Math.sin(a) * 7, 5)) continue;
+        const line = walk(sx, sz, a, rng.float(18, 30 + (1 - dens) * 50), kind, { join: true });
+        line.unshift([x, z]);
+        if (line.length < 4) continue;
+        addStreet(line, kind); n++;
+    }
+    for (const s of streets)
+    {
+        const centre = s.line.some(([x, z]) => density(x, z) > .5);
+        edits.push({ kind: "path", line: s.line, width: s.width, paint: s.kind === "alley" || s.kind === "lane" ? (centre ? "cobble" : "dirt") : (centre || s.kind === "main" ? "cobble" : "gravel"), closed: false });
+    }
+
+    // ---- fitting a rect beside a street ----
+    const clearOfStreets = (poly: Line) => {
+        const b = bounds(poly);
+        for (const s of segs.near(b.x0 - 4, b.z0 - 4, b.x1 + 4, b.z1 + 4))
+        {
             for (let i = 0; i < 4; i++)
             {
-                const [a, b] = [pts[i], pts[(i + 1) % 4]];
-                const ex = b[0] - a[0], ez = b[1] - a[1], len = Math.hypot(ex, ez);
-                const cross = (ex * (z - a[1]) - ez * (x - a[0])) / len;
-                if (Math.abs(cross) < o.street / 2 + 1) return false;
-                if (Math.sign(cross) !== Math.sign((ex * (cz - a[1]) - ez * (cx - a[0])))) return false;
+                const [x0, z0] = poly[i], [x1, z1] = poly[(i + 1) % 4], len = Math.hypot(x1 - x0, z1 - z0), m = Math.max(1, Math.ceil(len));
+                for (let k = 0; k <= m; k++) { const x = x0 + (x1 - x0) * k / m, z = z0 + (z1 - z0) * k / m; if (segDist(x, z, s.ax, s.az, s.bx, s.bz) < s.hw + .15) return false; }
             }
-            return true;
-        };
-        const c = Math.cos(angle), s = Math.sin(angle);
-        // start from the quad's area over its longest edge, shrink until it fits
-        let area = 0;
-        for (let i = 0; i < 4; i++) { const [a, b] = [pts[i], pts[(i + 1) % 4]]; area += a[0] * b[1] - b[0] * a[1]; }
-        let hw = longest / 2, hd = Math.abs(area) / 2 / longest / 2;
-        const fits = (w: number, d: number) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([a, b]) => inside(cx + c * a * w + s * b * d, cz - s * a * w + c * b * d));
-        // biggest uniform scale that fits, then grow each side alone
-        let lo = 0, hi = 1;
-        for (let k = 0; k < 20; k++) { const t = (lo + hi) / 2; if (fits(hw * t, hd * t)) lo = t; else hi = t; }
-        hw *= lo; hd *= lo;
-        for (let k = 0; k < 40 && fits(hw * 1.02, hd); k++) hw *= 1.02;
-        for (let k = 0; k < 40 && fits(hw, hd * 1.02); k++) hd *= 1.02;
-        const width = Math.floor(hw * 2), depth = Math.floor(hd * 2), seed = rng.uint() >>> 0;
-        const add = (lot: CityLot, built: Placement[]) => { lots.push(lot); for (const p of built) pieces.push({ piece: p.piece, matrix: place(p.matrix, lot.x, lot.z, lot.angle) }); };
-        if (rng.chance(o.empty) || width < 4 || depth < 4)
-        {
-            const lot: CityLot = { cell, x: cx, z: cz, angle, width, depth, seed, empty: true };
-            add(lot, style.square?.(lot, seed) ?? []);
-            continue;
+            if (inside(poly, s.ax, s.az)) return false;
         }
-        // rows along the front (+Z) and, when deep enough, the back (-Z) of the block
-        const rows = depth >= 12 ? [1, -1] : [1], d = Math.min(12, Math.floor(depth / rows.length));
-        const lr = new Random(seed);
-        for (const side of rows)
+        return true;
+    };
+    const free = (poly: Line) => {
+        const b = bounds(poly), shrunk = shrink(poly, .25);
+        for (const p of solids.near(b.x0, b.z0, b.x1, b.z1)) if (overlap(shrunk, p)) return false;
+        return poly.every(([x, z]) => urban(x, z)) && clearOfStreets(poly);
+    };
+    /** frontage at arc point (x, z) with tangent (tx, tz), side ±1: a w x d rect set back `gap` from the street */
+    const frontage = (x: number, z: number, tx: number, tz: number, side: number, hw: number, w: number, d: number, gap = .2) => {
+        const nx = -tz * side, nz = tx * side, off = hw + gap + d / 2;
+        const lx = x + nx * off, lz = z + nz * off, yaw = facing(-nx, -nz);
+        return { x: lx, z: lz, yaw, poly: rect(lx, lz, yaw, w, d) };
+    };
+    /** walk a street's sides at `step` metres: (x, z, tangent, side, street) */
+    function* frontages(step: number, order: Street[] = streets) {
+        for (const s of order) for (const side of [1, -1])
         {
-            let x = -width / 2;
-            while (width / 2 - x >= o.lot[0])
+            let carry = 0;
+            for (let k = 0; k + 1 < s.line.length; k++)
             {
-                let w = lr.int(o.lot[0], o.lot[1] + 1);
-                if (width / 2 - x - w < o.lot[0]) w = Math.floor(width / 2 - x);
-                const lx = (x + w / 2) * side, lz = (depth / 2 - d / 2) * side;
-                const lot: CityLot = { cell, x: cx + c * lx + s * lz, z: cz - s * lx + c * lz, angle: angle + (side < 0 ? Math.PI : 0), width: w, depth: d, seed: lr.uint() >>> 0, empty: false };
-                add(lot, style.build(lot, lot.seed));
-                x += w;
+                const [ax, az] = s.line[k], [bx, bz] = s.line[k + 1], len = Math.hypot(bx - ax, bz - az);
+                if (len < .01) continue;
+                const tx = (bx - ax) / len, tz = (bz - az) / len;
+                for (let u = carry; u < len; u += step) yield { x: ax + tx * u, z: az + tz * u, tx, tz, side, s };
+                carry = (carry - len) % step; if (carry < 0) carry += step;
             }
+        }
+    }
+    /** best spot for a w x d footprint beside a street, scored (lower is better) */
+    function fit(w: number, d: number, score: (x: number, z: number, s: Street) => number, gap = .5) {
+        let best: { x: number; z: number; yaw: number; poly: Line } | null = null, bs = Infinity;
+        for (const f of frontages(3))
+        {
+            const p = frontage(f.x, f.z, f.tx, f.tz, f.side, f.s.width / 2, w, d, gap);
+            const sc = score(p.x, p.z, f.s);
+            if (sc >= bs || !free(p.poly)) continue;
+            bs = sc; best = p;
+        }
+        return best;
+    }
+    const flat = (poly: Line, blend = 2.5) => { const y = Math.min(...poly.map(([x, z]) => h(x, z))); edits.push({ kind: "flatten", poly, y, blend }); return y; };
+    const distC = (x: number, z: number) => Math.hypot(x - cx, z - cz) / R;
+
+    /** a kit building: w x d cells, local +Z (front) toward yaw */
+    function house(x: number, z: number, y: number, yaw: number, w: number, d: number, floors: number, rich: number, r: Random, extra: Partial<typeof HOUSE> = {}) {
+        const b = building({
+            ...HOUSE, width: [w, w], depth: [d, d], floors: [floors, floors], shape: "rect",
+            windmill: "off", waterwheel: "off", tunnel: "off", ground: "off", props: "off",
+            stone: rich > .55 ? "on" : rich < .3 ? "off" : "random", timber: rich > .8 && r.chance(.5) ? "off" : "on",
+            chimney: rich > .4 ? "on" : "random", jetty: floors > 1 ? "random" : "off", balcony: rich > .6 ? "random" : "off", awning: "off",
+            windows: rich > .7 ? "Rounded" : rich < .3 ? "Single" : "random", ...extra,
+        }, r.uint() >>> 0);
+        const m = mul(place(x, y, z, yaw), place(-(w - 1) / 2, 0, -(d - 1) / 2));
+        for (const p of b.pieces) pieces.push({ piece: kit(p.piece), matrix: mul(m, p.matrix) });
+    }
+    const local = (x: number, z: number, yaw: number, u: number, v: number): [number, number] => {
+        const r = yaw * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+        return [x + c * u + s * v, z - s * u + c * v];
+    };
+    const mark = (kind: Landmark, x: number, z: number, poly: Line) => { addSolid(poly); landmarks.push({ kind, x, z }); };
+
+    // ---- landmarks ----
+    const lr = rng.fork("landmarks");
+    for (const m of marks)
+    {
+        if (m === "square") continue;
+        if (m === "church")
+        {
+            // big church right by the square (cathedral in a city), front to the street
+            const s = o.size === "city" ? 1.35 : 1, w = 10 * s, d = 25 * s;
+            const p = fit(w, d, (x, z) => distC(x, z) * 3 + lr.float(0, .3), 1.5);
+            if (!p) continue;
+            const y = flat(p.poly, 4), [x, z] = local(p.x, p.z, p.yaw, 0, -1.4 * s);
+            piece(C + "Church", x, z, p.yaw, s, y - .1); mark(m, p.x, p.z, p.poly);
+            // graveyard behind
+            for (let i = 0; i < 5; i++) { const [gx, gz] = local(p.x, p.z, p.yaw, lr.float(-w / 2, w / 2) * 1.4, -d / 2 - lr.float(1, 5)); if (free(rect(gx, gz, 0, 1, 1))) put(C + (lr.chance(.5) ? "Gravestone" : "GraveCross"), gx, gz, p.yaw + lr.float(-8, 8)); }
+        }
+        else if (m === "hall")
+        {
+            const p = fit(15, 11, (x, z) => distC(x, z) * 4 + lr.float(0, .2), 1);
+            if (!p) continue;
+            const y = flat(p.poly, 3); piece(C + "Hall", p.x, p.z, p.yaw, 1, y - .1); mark(m, p.x, p.z, p.poly);
+            for (const side of [-1, 1]) { const [bx, bz] = local(p.x, p.z, p.yaw, side * 5, 6.5); put(V + "banner", bx, bz, p.yaw); }
+        }
+        else if (m === "library")
+        {
+            // stone, rounded windows, three storeys, rich quarter near the centre
+            const p = fit(12, 9, (x, z) => distC(x, z) * 2 - wealth(x, z) * 3 + lr.float(0, .3), 1);
+            if (!p) continue;
+            const y = flat(p.poly); house(p.x, p.z, y, p.yaw, 12, 9, 3, 1, lr, { stone: "on", timber: "off", windows: "Rounded", jetty: "off", chimney: "off" }); mark(m, p.x, p.z, p.poly);
+            for (const side of [-1, 1]) { const [bx, bz] = local(p.x, p.z, p.yaw, side * 3, 5.6); put(V + "bench", bx, bz, p.yaw); }
+        }
+        else if (m === "university")
+        {
+            // a courtyard of three wings at the edge, rich side, trees on the lawn
+            const W = 28, D = 24;
+            const p = fit(W, D, (x, z) => Math.abs(distC(x, z) - .8) * 6 - wealth(x, z) * 2 + lr.float(0, .5), 2);
+            if (!p) continue;
+            const y = flat(p.poly, 4), ex = { stone: "on", timber: "off", windows: "Rounded", jetty: "off" } as const;
+            { const [x, z] = local(p.x, p.z, p.yaw, 0, -D / 2 + 4.5); house(x, z, y, p.yaw, 26, 9, 3, 1, lr, ex); }
+            for (const side of [-1, 1]) { const [x, z] = local(p.x, p.z, p.yaw, side * (W / 2 - 4), 3); house(x, z, y, p.yaw + side * 90, 14, 8, 2, 1, lr, ex); }
+            for (let i = 0; i < 4; i++) { const [x, z] = local(p.x, p.z, p.yaw, (i - 1.5) * 4.5, 6); put(TREES[lr.int(0, TREES.length)], x, z, lr.float(0, 360), lr.float(1.2, 1.5), y); }
+            { const [x, z] = local(p.x, p.z, p.yaw, 0, 3); put(V + "well", x, z, 0, 1, y); }
+            edits.push({ kind: "paint", poly: rect(...local(p.x, p.z, p.yaw, 0, 6), p.yaw, 3, D / 2 - 1), paint: "gravel" });
+            mark(m, p.x, p.z, p.poly);
+        }
+        else if (m === "monument" || m === "park" || m === "stage")
+        {
+            // a small square off a street: monument (obelisk), park (trees + benches) or stage (show + benches)
+            const r = m === "park" ? 9 : 7;
+            const p = fit(r * 2, r * 2, (x, z) => (m === "park" ? Math.abs(distC(x, z) - .55) : distC(x, z)) * 4 - (m === "park" ? wealth(x, z) : 0) + lr.float(0, 1.2), .5);
+            if (!p) continue;
+            const y = flat(p.poly, 3), sq = circle(p.x, p.z, r, 9, .1, lr.float(0, 9));
+            edits.push({ kind: "paint", poly: sq, paint: m === "park" ? "gravel" : "cobble" }); mark(m, p.x, p.z, p.poly);
+            if (m === "monument") { piece(C + "PointyTower", p.x, p.z, lr.float(0, 90), 1.3, y); for (let i = 0; i < 4; i++) { const [x, z] = local(p.x, p.z, i * 90, 0, 3.5); put(V + "flower-pot", x, z, 0, 1, y); } }
+            else if (m === "stage") { piece(C + "Guillotine", ...local(p.x, p.z, p.yaw, 0, -2), p.yaw, 1, y); for (let i = 0; i < 6; i++) { const [x, z] = local(p.x, p.z, p.yaw, (i % 3 - 1) * 2, 2.5 + Math.floor(i / 3) * 1.6); put(V + "bench", x, z, p.yaw + 180, 1, y); } }
+            else for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, [x, z] = [p.x + Math.cos(a) * r * .65, p.z + Math.sin(a) * r * .65]; put(i % 2 ? V + "bench" : TREES[lr.int(0, TREES.length)], x, z, i % 2 ? facing(p.x - x, p.z - z) : lr.float(0, 360), i % 2 ? 1 : lr.float(1.3, 1.8), y); }
+        }
+    }
+    // ---- the square: market stalls ring, well in the middle, lamps ----
+    if (marks.includes("square"))
+    {
+        put(V + "well", cx, cz, rng.float(0, 360), 1.3, hc);
+        const stalls = marks.includes("market") ? Math.round(sqR * .9) : 2;
+        for (let i = 0; i < stalls; i++)
+        {
+            const a = i / stalls * Math.PI * 2 + rng.float(-.1, .1), r = sqR * rng.float(.55, .7), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+            put(rng.chance(.35) ? C + "MarketTent" : STALLS[rng.int(0, STALLS.length)], x, z, facing(cx - x, cz - z), 1, hc);
+            if (rng.chance(.6)) put(V + rng.pick(["barrel", "crate", "sack", "basket"])!, x + rng.float(-1.5, 1.5), z + rng.float(-1.5, 1.5), rng.float(0, 360), 1, hc);
+        }
+        for (let i = 0; i < 4; i++) { const a = a0 + i * Math.PI / 2 + .4, x = cx + Math.cos(a) * sqR * .9, z = cz + Math.sin(a) * sqR * .9; put(V + "street-lamp", x, z, 0, 1, hc); }
+    }
+
+    // ---- houses along every street: main roads first (they get the shops) ----
+    const order = [...streets].sort((a, b) => RANK[a.kind] - RANK[b.kind]);
+    const hr = rng.fork("houses");
+    for (const s of order) for (const side of [1, -1])
+    {
+        const line = s.line;
+        // arc walk with a cursor; each lot takes its width + gap
+        let k = 0, u = hr.float(0, 3);
+        while (k + 1 < line.length)
+        {
+            const [ax, az] = line[k], [bx, bz] = line[k + 1], len = Math.hypot(bx - ax, bz - az);
+            if (u >= len) { u -= len; k++; continue; }
+            const tx = (bx - ax) / (len || 1), tz = (bz - az) / (len || 1), px = ax + tx * u, pz = az + tz * u;
+            const dens = density(px, pz), rich = wealth(px, pz);
+            if (!urban(px, pz) || !hr.chance(.15 + dens * 1.1)) { u += 2 + (1 - dens) * 6; continue; }
+            const villa = dens < .35 && rich > .6;
+            let w = villa ? hr.int(7, 10) : rich > .65 ? hr.int(6, 9) : rich < .3 ? hr.int(4, 6) : hr.int(5, 8);
+            let d = villa ? hr.int(7, 9) : clamp(Math.round(5 + rich * 4 + hr.float(-1, 1)), 4, 9);
+            const setback = villa ? hr.float(2, 4) : dens > .6 ? .2 : .2 + hr.float(0, (1 - dens) * 3);
+            let placed: ReturnType<typeof frontage> | null = null;
+            // the lot is centred w/2 ahead of the cursor; shrink till it fits
+            for (; w >= 4 && !placed; w--)
+            {
+                const [qx, qz] = [px + tx * w / 2, pz + tz * w / 2];
+                for (let dd = d; dd >= 4 && !placed; dd--) { const p = frontage(qx, qz, tx, tz, side, s.width / 2, w, dd, setback); if (free(p.poly)) { placed = p; d = dd; } }
+                if (placed) break;
+            }
+            if (!placed) { u += 1.5; continue; }
+            const floors = clamp(Math.round(.6 + dens * 2.2 + rich * 1.1 + hr.float(-.6, .6)), 1, o.size === "hamlet" ? 2 : 4);
+            const main = s.kind === "main" || s.kind === "ring";
+            const big = o.size !== "hamlet";
+            const use: Lot["use"] = villa ? "villa" : big && main && dens > .35 && hr.chance(.32) ? "shop" : main && dens > .3 && hr.chance(big ? .1 : .05) ? "inn" : "house";
+            addSolid(placed.poly);
+            const y = flat(placed.poly, dens > .6 ? 1.5 : 2.5);
+            lots.push({ x: placed.x, z: placed.z, y, yaw: placed.yaw, w, d, floors, wealth: rich, density: dens, use });
+            house(placed.x, placed.z, y, placed.yaw, w, d, floors, rich, hr, use === "shop" ? { awning: "on" } : {});
+            dress(placed, w, d, y, use, rich, dens, s, hr);
+            // joined in the centre, gaps outward, wide gardens at the edge
+            const gap = dens > .62 ? 0 : dens > .4 ? hr.pick([0, 0, 1, 2])! : hr.float(2, 4 + (1 - dens) * 10);
+            u += w + gap;
         }
     }
 
-    const streets: City["streets"] = [];
-    for (let e = 0; e < grid.edgeCount; e++)
+    // ---- hangings: washing lines across narrow alleys in the poor, dense parts; lamps along the big streets ----
+    for (const f of frontages(1.0))
     {
-        const a = grid.edges[e * 2], b = grid.edges[e * 2 + 1];
-        const [x0, z0, x1, z1] = [P[a * 2], P[a * 2 + 1], P[b * 2], P[b * 2 + 1]];
-        streets.push([x0, z0, x1, z1]);
-        const built = style.street?.(Math.hypot(x1 - x0, z1 - z0), o.street, new Random(o.seed).fork(`street:${e}`).uint() >>> 0) ?? [];
-        // tiny lift per street so crossings don't z-fight
-        for (const p of built) { const m = place(p.matrix, x0, z0, -Math.atan2(z1 - z0, x1 - x0)); m[13] += (e % 7) * .002; pieces.push({ piece: p.piece, matrix: m }); }
+        if (f.side < 0) continue;
+        const dens = density(f.x, f.z);
+        if (f.s.kind === "alley" && dens > .45 && wealth(f.x, f.z) < .5 && rng.chance(.04)) put(V + "washing-line", f.x, f.z, facing(f.tx, f.tz), f.s.width / 3, h(f.x, f.z) + 1.2);
+        if ((f.s.kind === "main" || f.s.kind === "ring") && rng.chance(.045) && urban(f.x, f.z)) { const sd = rng.chance(.5) ? 1 : -1, x = f.x - f.tz * sd * (f.s.width / 2 - .3), z = f.z + f.tx * sd * (f.s.width / 2 - .3); put(V + "street-lamp", x, z, 0); }
     }
-    return { lots, streets, pieces };
+
+    // ---- farms along the roads out ----
+    const farms: CityLayout["farms"] = [];
+    if (o.farms && !area.poly)
+        for (const line of mains)
+        {
+            const end = line[line.length - 1], prev = line[Math.max(0, line.length - 4)];
+            const dx = end[0] - prev[0], dz = end[1] - prev[1], l = Math.hypot(dx, dz) || 1;
+            for (const side of [-1, 1])
+            {
+                if (!rng.chance(.7)) continue;
+                const fr = rng.float(35, 50), x = end[0] - dz / l * side * (fr + 6) + dx / l * rng.float(-10, 20), z = end[1] + dx / l * side * (fr + 6) + dz / l * rng.float(-10, 20);
+                if (farms.some(f => Math.hypot(f.x - x, f.z - z) < f.radius + fr)) continue;
+                farms.push({ x, z, radius: fr, entry: { x: x + dz / l * side * fr, z: z - dx / l * side * fr } });
+            }
+        }
+
+    // props sit on the edited ground (flattened lots, blends)
+    const edited = cityGround(ground, edits);
+    for (const p of props) p.y += edited.height(p.x, p.z) - h(p.x, p.z);
+
+    return { seed: o.seed, size: o.size, kind: o.kind, x: cx, z: cz, radius: R, streets, lots, landmarks, pieces, props, edits, farms, wealth, density };
+
+    /** what stands in front of / behind a lot */
+    function dress(p: { x: number; z: number; yaw: number }, w: number, d: number, y: number, use: Lot["use"], rich: number, dens: number, s: Street, r: Random) {
+        const front = (u: number, out: number) => local(p.x, p.z, p.yaw, u, d / 2 + out);
+        if (use === "shop")
+        {
+            const [x, z] = front(r.float(-w / 4, w / 4), 1.1);
+            put(r.chance(.5) ? STALLS[r.int(0, STALLS.length)] : V + r.pick(["crate", "barrel", "sack", "basket"])!, x, z, p.yaw);
+        }
+        else if (use === "inn")
+        {
+            for (let i = 0; i < 2; i++) { const [x, z] = front((i - .5) * 2.6, 1.3); put(V + "table", x, z, p.yaw); for (const c of [-1, 1]) { const [sx, sz] = local(x, z, p.yaw, 0, c * .7); put(V + "stool", sx, sz, r.float(0, 360)); } }
+            const [lx, lz] = front(w / 2 - .4, .3); put(V + "lantern", lx, lz, p.yaw);
+        }
+        else if (use === "villa" || (rich > .55 && dens < .5))
+        {
+            // garden: trees behind, flowers in front
+            for (let i = 0; i < 2; i++) { const [x, z] = local(p.x, p.z, p.yaw, r.float(-w / 2, w / 2), -d / 2 - r.float(2.5, 5)); if (urban(x, z) && free(rect(x, z, 0, 1.5, 1.5))) put(TREES[r.int(0, TREES.length)], x, z, r.float(0, 360), r.float(1.2, 1.7)); }
+            const [fx, fz] = front(w / 2 - .6, .4); put(V + "flower-pot", fx, fz, 0);
+        }
+        else if (rich < .35 && r.chance(.5))
+        {
+            const [x, z] = front(r.float(-w / 2 + .5, w / 2 - .5), .5); put(V + r.pick(["barrel", "crate", "woodpile", "bucket", "sack"])!, x, z, r.float(0, 360));
+        }
+        if (s.kind === "main" && rich > .7 && r.chance(.25)) { const [x, z] = front(-w / 2 + .3, .1); put(V + "banner", x, z, p.yaw, 1, y + 2.5); }
+    }
+}
+
+const RANK: Record<StreetKind, number> = { main: 0, ring: 1, lane: 2, alley: 3 };
+/** density by distance (0 centre .. 1 edge) per kind */
+const KIND: Record<CityKind, (r: number) => number> = {
+    whole: r => clamp(1.05 - Math.pow(r, 1.4)),
+    centre: r => clamp(1 - r * .15),
+    oldtown: r => clamp(.9 - r * .25),
+    village: r => clamp(.45 - r * .3),
+};
+const KIND_BRANCH: Record<CityKind, number> = { whole: 1, centre: 1.3, oldtown: 1.6, village: .5 };
+
+function clamp(v: number, a = 0, b = 1) { return Math.max(a, Math.min(b, v)); }
+function shrink(poly: Line, by: number): Line {
+    let x = 0, z = 0;
+    for (const p of poly) { x += p[0] / poly.length; z += p[1] / poly.length; }
+    return poly.map(([px, pz]) => { const dx = px - x, dz = pz - z, l = Math.hypot(dx, dz) || 1; return [px - dx / l * by, pz - dz / l * by]; });
 }
