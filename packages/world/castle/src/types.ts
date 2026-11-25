@@ -32,30 +32,30 @@ export type WallKit = {
 
 export type CastleStyle = "stone" | "gothic" | "ruin";
 
+/** palace: castle + gardens; fortress: barracks, training, stables; town: market, church, everything */
+export type CastleType = "palace" | "fortress" | "town";
+
 export type CastleOptions = {
     seed: number;
     style: CastleStyle | "random";
+    type: CastleType | "random";
     /** wall corners every this many metres (towers on the sharp ones + every `towerEvery`) */
     step: number;
     towerEvery: number;
     /** how wobbly the outline is, 0..1 */
     wobble: number;
-    /** houses inside (street + plaza), max */
-    houses: number;
     moat: boolean;
     /** inner wall round the castle */
     inner: boolean;
-    stables: boolean;
-    training: boolean;
-    garden: boolean;
-    orchard: boolean;
-    market: boolean;
-    artillery: boolean;
+    /** cannons on show: by the hall steps and outside the gate */
+    cannons: boolean;
     banners: boolean;
 };
 
 /** a named area inside the walls (xz polygon) */
-export type CastleZone = { name: "plaza" | "stables" | "training" | "garden" | "orchard" | "castle"; poly: Line };
+export type AreaName = "castle" | "market" | "church" | "barracks" | "training" | "stables" | "garden" | "orchard" | "fill";
+/** a named area inside the walls (xz polygon); `fill` = left for the city (lanes, house rows) */
+export type CastleZone = { name: AreaName; poly: Line; /** side facing the street: polygon edge index */ front?: number };
 
 export type Paint = "gravel" | "dirt" | "cobble";
 /** ground edits the castle asks for */
@@ -79,5 +79,10 @@ export type CastleLayout = {
     pieces: Placement[];
     /** trees, rocks, props, animals: uniform scale, instanced */
     props: Prop[];
+    /** fence lines for @polywar/fence */
+    fences: { points: Line; closed?: boolean; style: string; gaps?: [number, number][] }[];
+    /** the main street (centre line) */
+    street: Line;
+    type: CastleType;
     edits: CastleEdit[];
 };

@@ -65,7 +65,8 @@
     "@polywar/grass": "*",
     "@polywar/bridges": "*",
     "@polywar/sweep": "*",
-    "@polywar/textured": "*"
+    "@polywar/textured": "*",
+    "@polywar/fence": "*"
   },
   "browserslist": [
     "defaults",

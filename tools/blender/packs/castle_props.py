@@ -1,4 +1,4 @@
-"""Castle extras, low poly, flat colours: cannon, stable, hall, market tent.
+"""Castle extras, low poly, flat colours: cannon, stable, hall, market tent, church, barracks, guillotine, gravestones.
 
   blender -b -P tools/blender/packs/castle_props.py
 
@@ -193,7 +193,111 @@ def tent():
     save("MarketTent")
 
 
+def church():
+    """nave + tower with a spire on the front (-Y), arched windows, rose window"""
+    reset()
+    stone, roof, dark, trim = mat("stone", (.8, .77, .7)), mat("roof", (.25, .3, .4)), mat("dark", (.12, .12, .16)), mat("trim", (.6, .56, .5))
+    W, D, H = 8, 16, 7  # nave: x width, y length
+    box("nave", (W, D, H), (0, 1, H / 2), stone)
+    prism("nave_roof", D + .4, W + .6, 4.5, H, roof).rotation_euler = (0, 0, math.pi / 2)
+    bpy.context.view_layer.update()
+    box("plinth", (W + .3, D + .3, .6), (0, 1, .3), trim)
+    for y in (-4, 0, 4):
+        for side in (-1, 1):
+            arch("win", 1, 3, (side * (W / 2 + .02), y + 1, 2.5), dark, depth=.06).__class__
+    for o in [o for o in bpy.context.scene.objects if o.name.startswith("win")]:
+        o.rotation_euler = (0, 0, math.pi / 2)
+    # apse at the back
+    cyl("apse", W / 2, H - 1, (0, D / 2 + 1, (H - 1) / 2), stone, verts=10)
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=W / 2 + .3, depth=3, location=(0, D / 2 + 1, H - 1 + 1.5))
+    bpy.context.object.data.materials.append(roof)
+    # tower + spire at the front
+    T = 4.4
+    box("tower", (T, T, 15), (0, -D / 2 - 1 + 1, 7.5), stone)
+    box("belfry", (T + .3, T + .3, .4), (0, -D / 2, 15), trim)
+    bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=T * .75, depth=8, location=(0, -D / 2, 19), rotation=(0, 0, math.pi / 4))
+    bpy.context.object.data.materials.append(roof)
+    arch("door", 2, 3.6, (0, -D / 2 - T / 2 - .02, 0), dark)
+    arch("door_frame", 2.6, 4.1, (0, -D / 2 - T / 2 - .01, 0), trim, depth=.08)
+    cyl("rose", 1, .1, (0, -D / 2 - T / 2 - .02, 6.5), dark, rot=(math.pi / 2, 0, 0), verts=12)
+    for z in (10, 13):
+        arch("bell_win", .8, 1.8, (0, -D / 2 - T / 2 - .02, z), dark, depth=.06)
+    box("cross_v", (.15, .15, 1.4), (0, -D / 2, 23.6), trim)
+    box("cross_h", (.8, .15, .15), (0, -D / 2, 23.9), trim)
+    save("Church")
+
+
+def barracks():
+    """long two storey block: stone ground floor, timber upper, small windows, two doors, a flag"""
+    reset()
+    stone, wood, plaster, roof, dark = mat("stone", (.6, .58, .55)), mat("wood", (.35, .22, .12)), mat("plaster", (.85, .8, .68)), mat("roof", (.45, .25, .18)), mat("dark", (.1, .1, .12))
+    W, D = 18, 7
+    box("ground", (W, D, 3.2), (0, 0, 1.6), stone)
+    box("upper", (W + .4, D + .4, 2.8), (0, 0, 3.2 + 1.4), plaster)
+    for i in range(10):
+        x = -W / 2 + i * W / 9
+        for y in (-D / 2 - .22, D / 2 + .22):
+            box("beam", (.25, .1, 2.8), (x, y, 4.6), wood)
+    box("beam_h", (W + .5, D + .5, .25), (0, 0, 3.25), wood)
+    prism("roof", W + 1, D + 1.4, 3.2, 6, roof)
+    for i in range(8):
+        x = -W / 2 + (i + .5) * W / 8
+        box("win", (.6, .06, .8), (x, -D / 2 - .25, 4.7), dark)
+        if i not in (2, 5):
+            box("win_low", (.5, .06, .6), (x, -D / 2 - .02, 2), dark)
+    for x in (-W / 2 + (2.5) * W / 8, -W / 2 + (5.5) * W / 8):
+        arch("door", 1.4, 2.5, (x, -D / 2 - .02, 0), wood)
+    box("flag_pole", (.1, .1, 4), (W / 2 - 1, 0, 9 + .5), wood)
+    box("flag", (1.2, .04, .7), (W / 2 - 1.6, 0, 11), mat("flag", (.6, .12, .12)))
+    save("Barracks")
+
+
+def guillotine():
+    """platform with steps, two posts, blade, crossbar"""
+    reset()
+    wood, iron, dark = mat("wood", (.4, .26, .14)), mat("iron", (.55, .56, .6), .4), mat("dark", (.25, .16, .1))
+    box("platform", (4, 4, 1.2), (0, 0, .6), wood)
+    for i in range(3):
+        box("step", (1.4, .4, .4 * (i + 1)), (0, -2.2 - (2 - i) * .4, .2 * (i + 1)), dark)
+    for x in (-.45, .45):
+        box("post", (.18, .18, 4), (x, .5, 3.2), wood)
+    box("top", (1.3, .25, .25), (0, .5, 5.2), wood)
+    bm = bmesh.new()
+    v = [bm.verts.new(p) for p in [(-.4, .5, 3.6), (.4, .5, 3.9), (.4, .5, 4.3), (-.4, .5, 4.3)]]
+    bm.faces.new(v)
+    me = bpy.data.meshes.new("blade")
+    bm.to_mesh(me)
+    o = bpy.data.objects.new("blade", me)
+    bpy.context.scene.collection.objects.link(o)
+    o.data.materials.append(iron)
+    o.modifiers.new("thick", "SOLIDIFY").thickness = .05
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier="thick")
+    box("lunette", (.9, .2, .35), (0, .5, 1.6), dark)
+    box("bench", (.4, 1.8, .3), (0, -.5, 1.4), wood)
+    save("Guillotine")
+
+
+def gravestones():
+    reset()
+    stone = mat("stone", (.62, .62, .6))
+    box("slab", (.6, .15, .8), (0, 0, .4), stone)
+    cyl("top", .3, .15, (0, 0, .8), stone, rot=(math.pi / 2, 0, 0), verts=10)
+    box("base", (.8, .3, .1), (0, 0, .05), stone)
+    save("Gravestone")
+    reset()
+    stone = mat("stone", (.6, .6, .58))
+    box("v", (.15, .15, 1.1), (0, 0, .55), stone)
+    box("h", (.6, .15, .15), (0, 0, .8), stone)
+    box("base", (.5, .4, .15), (0, 0, .07), stone)
+    save("GraveCross")
+
+
 cannon()
 stable()
 hall()
 tent()
+church()
+barracks()
+guillotine()
+gravestones()

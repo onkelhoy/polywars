@@ -1,5 +1,6 @@
 import '@polywar/viewport';
-import { upload } from '@papit/game-mesh';
+import { upload, loadGLTF } from '@papit/game-mesh';
+import { fencePieces, fenceGeometry, fenceModel, fenceUrl } from '@polywar/fence';
 import { Random } from '@papit/random';
 import { Model, Renderer } from '@polywar/renderer';
 import { compose } from '@polywar/building-builder';
@@ -20,7 +21,7 @@ const KIND = a => a.startsWith('nature/Rock') ? 'rock' : a.startsWith('nature/')
 const scatter = new Scatter(renderer, url, { distance: { tree: 900, rock: 400, prop: 300, default: 300 } });
 const PATCH = 300, STEP = 1;
 const PAINT = { dirt: [.5, .4, .27], gravel: [.55, .53, .5], cobble: [.48, .47, .45], water: [.22, .4, .55] };
-let ground = null, model = null, stats = '', ticket = 0;
+let ground = null, model = null, fenceGPU = null, stats = '', ticket = 0;
 
 function fakeGround(seed, hill, radius) {
     const r = new Random(seed), waves = [];
@@ -51,8 +52,7 @@ async function build() {
     const fake = fakeGround(+$('#seed').value, +$('#hill').value, radius);
     const on = id => $('#' + id).checked;
     const c = castle({ x: 0, z: 0, radius }, fake, {
-        seed: +$('#seed').value, style: $('#style').value, wobble: +$('#wobble').value, houses: +$('#houses').value,
-        moat: on('moat'), inner: on('inner'), stables: on('stables'), training: on('training'), artillery: on('artillery'), garden: on('garden'), orchard: on('orchard'), market: on('market'), banners: on('banners'),
+        seed: +$('#seed').value, style: $('#style').value, wobble: +$('#wobble').value, type: $('#type').value, moat: on('moat'), inner: on('inner'), cannons: on('cannons'), banners: on('banners'),
     });
     window.castleLayout = c;
     const g = castleGround(fake, c.edits);
@@ -63,7 +63,14 @@ async function build() {
     const gltf = await compose(c.pieces, p => `/assets/models/${p}.glb`);
     const m = new Model(gl, gltf);
     await m.ready;
+    // fences: @polywar/fence pieces on the edited ground
+    const fp = fencePieces(c.fences);
+    const fm = new Map();
+    for (const p of fp) for (const kind of [p.kind, 'close']) if (!fm.has(p.style + kind)) fm.set(p.style + kind, await loadGLTF(fenceUrl('/assets/models/buildings/farm/fences', p.style, kind)).then(g => fenceModel(g.meshes.flatMap(m => m.primitives))).catch(() => null));
+    const fg = fenceGeometry(fp, (st, k) => fm.get(st + k) ?? null, g.height);
     if (mine !== ticket) return;
+    fenceGPU?.destroy?.();
+    fenceGPU = fg.indices.length ? upload(gl, { positions: fg.positions, normals: fg.normals, colors: fg.colors, indices: fg.indices }) : null;
     // props instanced: x y z scale yaw tint sway _ (shader yaw turns the other way)
     const batches = new Map();
     for (const p of c.props) {
@@ -75,7 +82,7 @@ async function build() {
     if (mine !== ticket) return;
     ground?.destroy?.(); ground = mesh;
     model = m;
-        stats = `${c.style} · ${c.pieces.length} pieces, ${c.props.length} props\nlayout+ground ${(t1 - t).toFixed(0)} ms\n${c.zones.map(z => z.name).join(', ')}` + (gltf.missing.length ? `\nmissing: ${gltf.missing.join(', ')}` : '');
+        stats = `${c.type} ${c.style} · ${c.pieces.length} pieces, ${c.props.length} props\nlayout+ground ${(t1 - t).toFixed(0)} ms\n${c.zones.map(z => z.name).join(', ')}` + (gltf.missing.length ? `\nmissing: ${gltf.missing.join(', ')}` : '');
 }
 
 for (const el of document.querySelectorAll('aside input, aside select')) el.onchange = build;
@@ -93,6 +100,7 @@ demo.draw = camera => {
     renderer.begin(camera, [...renderer.light.fogColor.map(c => Math.pow(c, 1 / 2.2)), 1]);
     renderer.draw(ground, I);
     model?.draw(renderer);
+    if (fenceGPU) renderer.draw(fenceGPU, I);
     scatter.draw(camera, demo.time);
 };
 demo.look([-70, 45, 90], [0, 5, 0]);

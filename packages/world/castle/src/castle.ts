@@ -1,39 +1,47 @@
 import { Random } from "@papit/random";
 import { BAKED, DEFAULTS as HOUSE, building } from "@polywar/building-builder";
-import { C, D, F, KITS, N, V } from "./kit";
+import { C, D, KITS, N, V } from "./kit";
 import { distance, facing, inside, mul, place } from "./math";
-import type { CastleArea, CastleEdit, CastleLayout, CastleOptions, CastleStyle, CastleZone, Ground, Line, Placement, Prop } from "./types";
+import type { AreaName, CastleArea, CastleEdit, CastleLayout, CastleOptions, CastleStyle, CastleType, CastleZone, Ground, Line, Placement, Prop } from "./types";
 import { gateSpan, walls } from "./walls";
 
 export const CASTLE_STYLES = ["stone", "gothic", "ruin", "random"] as const;
+export const CASTLE_TYPES = ["town", "fortress", "palace", "random"] as const;
 export const DEFAULTS: CastleOptions = {
-    seed: 1, style: "random", step: 7, towerEvery: 4, wobble: .4, houses: 8,
-    moat: true, inner: true, stables: true, training: true, garden: true, orchard: true, market: true, artillery: true, banners: true,
+    seed: 1, style: "random", type: "random", step: 7, towerEvery: 4, wobble: .4,
+    moat: true, inner: true, cannons: true, banners: true,
 };
 
 const VILLAGE = "buildings/modular-village/";
 const villagePiece = (p: string) => BAKED.has(p) ? `${VILLAGE}baked/${p}/model` : VILLAGE + p;
 const TREES = ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5"].map(t => N + t);
 const STREET = 5, LANE = 3, LANE_IN = 5.5;
-type Quarter = { u: number; v: number; w: number; d: number; corners: Line };
+/** areas per type, as rows front -> back, [left, right] (the seed may swap a row) */
+const PLANS: Record<CastleType, AreaName[][]> = {
+    town: [["market", "stables"], ["church", "fill"], ["garden", "barracks"]],
+    fortress: [["barracks", "stables"], ["training", "fill"], ["garden", "fill"]],
+    palace: [["garden", "orchard"], ["garden", "garden"], ["orchard", "garden"]],
+};
+/** an area slot: rect beside the street; u = centre across, v = centre along; the street edge is at |u| - w/2 */
+type Slot = { side: number; u: number; v: number; w: number; d: number; corners: Line };
 
 /**
- * A planned castle on a ground area. The seed varies the details, the plan is fixed:
+ * A planned castle on a ground area: it marks areas, the city fills the rest (`fill` zones).
  * - wall ring (wobbly, towers on corners, one gate toward `entry`), moat + drawbridge
- * - main street gate -> castle (cobble), a plaza halfway (well, market tents, houses beside it)
- * - houses along the street between gate and plaza, lamps; a tree alley plaza -> castle
- * - a lane round the inside of the wall, cannons on it aimed out
- * - quarters beside the street: stable yard + paddock, training yard (front), formal garden, orchard (back)
- * - the castle at the back: hall, corner towers, keep tower, inner wall
- * Local frame: `v` toward the gate, `u` across. Pieces are asset paths under `assets/models`.
+ * - main street gate -> castle (cobble), lane round the inside of the wall (trees on its inner edge)
+ * - areas in rows beside the street, per `type`: market square (houses round it, stalls in front of them),
+ *   church + graveyard, barracks + training yard, stables + paddock, formal garden, orchard; `fill` gets a house row for now
+ * - the castle at the back: hall, corner towers, keep tower, inner wall; cannons on show by the hall and outside the gate
+ * Local frame: `v` toward the gate, `u` across. Pieces / props are asset paths under `assets/models`.
  */
 export function castle(area: CastleArea, ground: Ground, options: Partial<CastleOptions> = {}): CastleLayout {
     const o = { ...DEFAULTS, ...options };
     const rng = new Random(o.seed);
     const style: CastleStyle = o.style === "random" ? rng.fork("style").pick(["stone", "gothic", "ruin"] as const)! : o.style;
+    const type: CastleType = o.type === "random" ? rng.fork("type").pick(["town", "town", "fortress", "palace"] as const)! : o.type;
     const kit = KITS[style], S = kit.outer.scale;
-    const pieces: Placement[] = [], props: Prop[] = [], edits: CastleEdit[] = [], zones: CastleZone[] = [];
-    const PROP = /^(props\/|nature\/|animals\/|buildings\/dungeon\/|buildings\/castle\/(Target|TargetWithArrows|Dummy|Well|Cannon|MarketTent)$)/;
+    const pieces: Placement[] = [], props: Prop[] = [], edits: CastleEdit[] = [], zones: CastleZone[] = [], fences: CastleLayout["fences"] = [];
+    const PROP = /^(props\/|nature\/|animals\/|buildings\/dungeon\/|buildings\/castle\/(Target|TargetWithArrows|Dummy|Well|Cannon|MarketTent|Gravestone|GraveCross|Guillotine)$)/;
     const put = (piece: string, x: number, y: number, z: number, deg = 0, s = 1) => {
         if (PROP.test(piece)) props.push({ asset: piece, x, y, z, yaw: deg, scale: s });
         else pieces.push({ piece, matrix: place(x, y, z, deg, s) });
@@ -102,29 +110,20 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     }
     edits.push({ kind: "path", line: [[gx, gz], [gx + gnx * 30, gz + gnz * 30]], width: 3.5, paint: "dirt", closed: false });
 
-    // ---- occupancy: circles + roads; everything placed checks in ----
+    // ---- helpers ----
     const taken: { x: number; z: number; r: number }[] = [];
-    const roads: { line: Line; half: number }[] = [];
-    const lineDist = (line: Line, x: number, z: number) => {
-        let d = Infinity;
-        for (let i = 0; i + 1 < line.length; i++)
-        {
-            const [ax, az] = line[i], [bx, bz] = line[i + 1], ex2 = bx - ax, ez2 = bz - az;
-            const t = Math.max(0, Math.min(1, ((x - ax) * ex2 + (z - az) * ez2) / (ex2 * ex2 + ez2 * ez2 || 1)));
-            d = Math.min(d, Math.hypot(ax + ex2 * t - x, az + ez2 * t - z));
-        }
-        return d;
-    };
-    /** free spot: inside the wall (clear of the lane unless `wall`), off the roads, not on anything */
-    const free = (x: number, z: number, r: number, wall = false) =>
-        inside(outline, x, z) && distance(outline, x, z) > r + (wall ? 1.5 : LANE_IN + LANE / 2 + .5)
-        && roads.every(rd => lineDist(rd.line, x, z) > rd.half + r)
-        && taken.every(t => Math.hypot(t.x - x, t.z - z) > t.r + r);
     const take = (x: number, z: number, r: number) => taken.push({ x, z, r });
     const h = (x: number, z: number) => ground.height(x, z);
     const flatPoly = (poly: Line, y: number, blend = 3) => edits.push({ kind: "flatten", poly, y, blend });
     const rect = (u: number, v: number, w: number, d: number): Line => [at(u - w / 2, v - d / 2), at(u + w / 2, v - d / 2), at(u + w / 2, v + d / 2), at(u - w / 2, v + d / 2)];
     const circle = (cx: number, cz: number, r: number, m = 16): Line => Array.from({ length: m }, (_, i) => [cx + Math.cos(i / m * Math.PI * 2) * r, cz + Math.sin(i / m * Math.PI * 2) * r]);
+    const clearOfLane = (x: number, z: number, r = 0) => inside(outline, x, z) && distance(outline, x, z) > r + LANE_IN + LANE / 2 + .5;
+    /** a fence round a rect (u, v, w, d) with an opening (metres wide) in the middle of edge `gapEdge` (0: -v, 1: +u, 2: +v, 3: -u) */
+    const fenceRect = (u: number, v: number, w: number, d: number, style: string, gapEdge = -1, gap = 3) => {
+        const points = rect(u, v, w, d), lens = [w, d, w, d];
+        const s0 = lens.slice(0, Math.max(0, gapEdge)).reduce((a, b) => a + b, 0) + (lens[gapEdge] ?? 0) / 2;
+        fences.push({ points, closed: true, style, gaps: gapEdge >= 0 ? [[s0 - gap / 2, s0 + gap / 2]] : [] });
+    };
 
     // ---- the castle at the back: hall, corner towers, keep, inner wall ----
     const RI = 16, roomy = back > RI + 10 && o.inner;
@@ -144,215 +143,227 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         for (let i = 0; i < m; i++) { const t = a0 + i * 2 * Math.PI / m; line.push([hx + Math.cos(t) * RI, hz + Math.sin(t) * RI]); }
         pieces.push(...walls(line, { height: () => hy }, kit.inner, { towers: new Set([0, 1, 3, 5, 7]), gates: new Set([0]), closed: true }, rng.fork("inner")).pieces);
     }
+    if (o.cannons) for (const side of [-1, 1]) { const [x, z] = at(side * 3.2, vh + 8); put(C + "Cannon", x, hy, z, front); }
 
-    // ---- main street, lane, plaza ----
+    // ---- main street + lane ----
     const vStart = vg - 2, vEnd = vh + (roomy ? RI : 7);
     const street: Line = [at(0, vStart), at(0, vEnd), at(0, vh + 6)];
-    edits.push({ kind: "path", line: street, width: STREET, paint: "cobble", closed: false });
-    roads.push({ line: street, half: STREET / 2 });
+    edits.push({ kind: "path", line: street, width: STREET, paint: type === "palace" ? "gravel" : "cobble", closed: false });
     edits.push({ kind: "path", line: grow(-LANE_IN), width: LANE, paint: "gravel", closed: true });
-    const rp = Math.max(6, Math.min(9, (vStart - vEnd) / 6)), vp = (vStart + vEnd) / 2 + 2;
-    const [px, pz] = at(0, vp), py = h(px, pz);
-    if (o.market)
-    {
-        zones.push({ name: "plaza", poly: circle(px, pz, rp) });
-        flatPoly(circle(px, pz, rp + 1), py);
-        edits.push({ kind: "paint", poly: circle(px, pz, rp, 20), paint: "cobble" });
-        put(V + "well", px, py, pz, toward(0, 1));
-        const mr = rng.fork("market");
-        for (const deg of [50, 130, -50, -130])
-        {
-            const a = deg * Math.PI / 180, u = Math.sin(a) * (rp - 1.8), v = Math.cos(a) * (rp - 1.8), [x, z] = at(u, vp + v);
-            put(C + "MarketTent", x, py, z, toward(-u, -v));
-            const [bx, bz] = at(u * 1.15 + Math.cos(a) * 2.1, vp + v * 1.15 - Math.sin(a) * 2.1);
-            put(V + mr.pick(["barrel", "crate", "sack", "basket"])!, bx, py, bz, mr.float(0, 360));
-        }
-    }
-    take(px, pz, rp);
 
-    // ---- houses: beside the plaza, then along the street toward the gate ----
-    const hr = rng.fork("houses");
-    let houses = 0;
-    const house = (u: number, v: number, side: number, w: number, d: number) => {
-        const [x, z] = at(u, v), r = Math.max(w, d) / 2 + .3;
-        if (houses >= o.houses || !free(x, z, r)) return false;
-        const y = h(x, z), deg = toward(-side, 0), t = deg * Math.PI / 180;
-        const b = building({ ...HOUSE, width: [w, w], depth: [d, d], floors: [2, 3], windmill: "off", waterwheel: "off", tunnel: "off", props: "off", ground: "off" }, hr.uint() >>> 0);
-        const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, c]) => [x + Math.cos(t) * a + Math.sin(t) * c, z - Math.sin(t) * a + Math.cos(t) * c] as [number, number]);
-        flatPoly(corners, y, 2.5);
-        const m = mul(place(x, y, z, deg), place(-(w - 1) / 2, 0, -(d - 1) / 2));
-        for (const p of b.pieces) pieces.push({ piece: villagePiece(p.piece), matrix: mul(m, p.matrix) });
-        take(x, z, r);
-        houses++;
-        // life at the door
-        const [dx, dz] = at(u - side * (d / 2 + .7), v + (hr.chance(.5) ? 1 : -1) * (w / 2 - .6));
-        put(V + hr.pick(["barrel", "crate", "flower-pot", "bench", "sack"])!, dx, h(dx, dz), dz, toward(-side, 0));
-        return true;
-    };
-    for (const side of [-1, 1]) house(side * (rp + 1.5 + 3), vp, side, hr.pick([6, 7])!, 6);
-    for (let v = vp + rp + 1.5, k = 0; v < vStart - 4 && k < 12; k++)
-    {
-        const w = hr.pick([5, 6, 7])!, d = hr.pick([5, 6])!;
-        for (const side of [-1, 1]) house(side * (STREET / 2 + 1.2 + d / 2), v + w / 2, side, w, d);
-        v += w + 1.5;
-    }
-    for (let v = vEnd + 4, k = 0; v < vStart - 3; v += 9, k++)
-    {
-        const side = k % 2 ? 1 : -1, [x, z] = at(side * (STREET / 2 + .4), v);
-        if (!taken.some(t => Math.hypot(t.x - x, t.z - z) < t.r + .3)) put(V + "street-lamp", x, h(x, z), z, toward(-side, 0));
-    }
-    for (let v = vp - rp - 3; v > vEnd + 2; v -= 6)
-        for (const side of [-1, 1])
+    // ---- area slots: rows beside the street, each rect shrunk / shifted until it is inside (clear of the lane) ----
+    const rows = PLANS[type], span = vStart - vEnd, rowD = span / rows.length;
+    const slot = (side: number, v: number, w0: number, d0: number): Slot | null => {
+        for (let k = 0; k < 16; k++)
         {
-            const [x, z] = at(side * (STREET / 2 + 1.6), v);
-            if (free(x, z, 1)) { put(hr.pick(TREES)!, x, h(x, z) - .05, z, hr.float(0, 360), hr.float(2.3, 2.7)); take(x, z, 1); }
-        }
-
-    // ---- quarters: a rect beside the street, shrunk / shifted until it is inside (clear of the lane) ----
-    const quarter = (side: number, v: number, w0: number, d0: number): Quarter | null => {
-        for (let k = 0; k < 14; k++)
-        {
-            const w = w0 * (1 - k * .05), d = d0 * (1 - k * .05);
-            for (const shift of [0, -3, 3, -6, 6])
+            const w = w0 * (1 - k * .05), d = d0 * (1 - k * .03);
+            for (const shift of [0, -2, 2, -4, 4])
             {
-                const u = side * (STREET / 2 + 8.5 + w / 2), vv = v + shift, corners = rect(u, vv, w, d);
+                const u = side * (STREET / 2 + 1 + w / 2), vv = v + shift, corners = rect(u, vv, w, d);
                 const mids = corners.map((p, i) => { const q = corners[(i + 1) % 4]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as [number, number]; });
-                if ([...corners, ...mids].every(([x, z]) => inside(outline, x, z) && distance(outline, x, z) > LANE_IN + LANE / 2 + .5 && taken.every(t => Math.hypot(t.x - x, t.z - z) > t.r)))
-                    return { u, v: vv, w, d, corners };
+                if ([...corners, ...mids].every(([x, z]) => clearOfLane(x, z) && taken.every(t => Math.hypot(t.x - x, t.z - z) > t.r)))
+                    return { side, u, v: vv, w, d, corners };
             }
         }
         return null;
     };
-    const vFront = (vp + rp + vStart) / 2, vBack = (vp - rp + vEnd) / 2;
-    const flip = rng.fork("flip").chance(.5) ? -1 : 1;
-    const plan: [boolean, number, number, (q: Quarter, side: number, r: Random) => void, CastleZone["name"]][] = [
-        [o.stables, -flip, vFront, stables, "stables"], [o.training, flip, vFront, training, "training"],
-        [o.garden, -flip, vBack, garden, "garden"], [o.orchard, flip, vBack, orchard, "orchard"],
-    ];
-    for (const [want, side, v, fill, name] of plan)
-    {
-        if (!want) continue;
-        const q = quarter(side, v, 26, 22);
-        if (!q) continue;
-        zones.push({ name, poly: q.corners });
-        fill(q, side, rng.fork(name));
-        const [x, z] = at(q.u, q.v);
-        take(x, z, Math.min(q.w, q.d) / 2);
-    }
-
-    // ---- cannons on the lane, aimed out ----
-    if (o.artillery)
-    {
-        const ar = rng.fork("artillery");
-        for (const deg of [60, -60, 150, -150])
+    const fills: Record<AreaName, (q: Slot, r: Random) => void> = { market, church, barracks, training, stables, garden, orchard, fill, castle: () => { } };
+    rows.forEach((row, i) => {
+        const sides = rng.fork(`row:${i}`).chance(.5) ? [-1, 1] : [1, -1];
+        row.forEach((name, j) => {
+            const q = slot(sides[j], vStart - (i + .5) * rowD, name === "church" ? 42 : 30, rowD - 1.5);
+            if (!q) return;
+            // front edge: the one on the street side (edge 3 is -u, edge 1 is +u)
+            zones.push({ name, poly: q.corners, front: q.side > 0 ? 3 : 1 });
+            const [x, z] = at(q.u, q.v);
+            flatPoly(q.corners, h(x, z), 3);
+            fills[name](q, rng.fork(`area:${i}:${j}`));
+        });
+    });
+    // street trees (palace: the whole way) and lamps
+    const sr = rng.fork("street");
+    for (let v = vStart - 6; v > vEnd + 2; v -= type === "palace" ? 6 : 9)
+        for (const side of [-1, 1])
         {
-            const a = deg * Math.PI / 180, du = Math.sin(a), dv = Math.cos(a);
-            let t = 0;
-            while (t < R * 2 && inside(outline, ...at(du * (t + 1), dv * (t + 1)))) t++;
-            const [x, z] = at(du * (t - 3), dv * (t - 3));
-            if (!free(x, z, 1.3, true)) continue;
-            put(C + "Cannon", x, h(x, z), z, toward(du, dv) + ar.float(-5, 5));
-            take(x, z, 1.3);
+            const [x, z] = at(side * (STREET / 2 + .6), v);
+            if (zones.some(zn => zn.name !== "garden" && zn.name !== "orchard" && inside(zn.poly, ...at(side * (STREET / 2 + 2), v)))) continue;
+            if (type === "palace") put(sr.pick(TREES)!, x, h(x, z) - .05, z, sr.float(0, 360), sr.float(2.2, 2.6));
+            else if ((Math.round(v / 9) + side) % 2 === 0) put(V + "street-lamp", x, h(x, z), z, toward(-side, 0));
+        }
+
+    // ---- lane: trees on its inner edge, outside the areas ----
+    {
+        const lr = rng.fork("lane"), line = grow(-(LANE_IN + LANE / 2 + 2));
+        let carry = 0;
+        for (let i = 0; i < line.length; i++)
+        {
+            const [ax, az] = line[i], [bx, bz] = line[(i + 1) % line.length], len = Math.hypot(bx - ax, bz - az);
+            for (let t = carry; t < len; t += 7)
+            {
+                const x = ax + (bx - ax) * t / len, z = az + (bz - az) * t / len;
+                if (!lr.chance(.6) || Math.abs((x - area.x) * sx + (z - area.z) * sz) < STREET / 2 + 2) continue;
+                if (zones.some(zn => inside(zn.poly, x, z) || distance(zn.poly, x, z) < 3) || !taken.every(tk => Math.hypot(tk.x - x, tk.z - z) > tk.r + 1.5)) continue;
+                put(lr.pick(TREES)!, x, h(x, z) - .05, z, lr.float(0, 360), lr.float(2.2, 2.8));
+            }
+            carry = ((carry - len) % 7 + 7) % 7;
         }
     }
 
-    // ---- along the lane: trees on its inner edge, stores against the wall on its outer edge ----
-    {
-        const lr = rng.fork("lane"), inner = grow(-(LANE_IN + LANE / 2 + 2)), outer = grow(-(LANE_IN - LANE / 2 - 1.3));
-        const walk = (line: Line, every: number, fn: (x: number, z: number, dx: number, dz: number) => void) => {
-            let carry = 0;
-            for (let i = 0; i < line.length; i++)
-            {
-                const [ax, az] = line[i], [bx, bz] = line[(i + 1) % line.length], len = Math.hypot(bx - ax, bz - az);
-                for (let t = carry; t < len; t += every) fn(ax + (bx - ax) * t / len, az + (bz - az) * t / len, (bx - ax) / len, (bz - az) / len);
-                carry = (carry - len) % every; if (carry < 0) carry += every;
-            }
-        };
-        const inZone = (x: number, z: number) => zones.some(zn => inside(zn.poly, x, z) || distance(zn.poly, x, z) < 3.5);
-        walk(inner, 7, (x, z) => {
-            if (!lr.chance(.55) || inZone(x, z) || !roads.every(rd => lineDist(rd.line, x, z) > rd.half + 2) || !taken.every(t => Math.hypot(t.x - x, t.z - z) > t.r + 1.5)) return;
-            put(lr.pick(TREES)!, x, h(x, z) - .05, z, lr.float(0, 360), lr.float(2.2, 2.8));
-            take(x, z, 1.2);
-        });
-        walk(outer, 11, (x, z, dx, dz) => {
-            if (!lr.chance(.5) || inZone(x, z) || Math.hypot(x - gx, z - gz) < 9 || !taken.every(t => Math.hypot(t.x - x, t.z - z) > t.r + 1)) return;
-            // a little store against the wall: 2-4 things in a row
-            const k = lr.int(2, 5), deg = facing(dz, -dx);
-            for (let j = 0; j < k; j++) { const px2 = x + dx * (j - k / 2) * 1.1, pz2 = z + dz * (j - k / 2) * 1.1; put(V + lr.pick(["barrel", "barrel", "crate", "woodpile", "bale", "sack", "log"])!, px2, h(px2, pz2), pz2, deg + lr.float(-15, 15)); }
-            take(x, z, k * .6);
-        });
-    }
-
-    // ---- gate torches, banners on flat towers ----
+    // ---- gate: torches inside, cannons on show outside, banners on flat towers ----
     for (const side of [-1, 1]) { const [x, z] = at(side * 2.6, vg - 2.5); put(D + "Torch", x, h(x, z) + .77, z); }
+    if (o.cannons)
+        for (const side of [-1, 1])
+        {
+            const d = o.moat ? 11 : 5, x = gx + gnx * d - gnz * side * 4, z = gz + gnz * d + gnx * side * 4;
+            put(C + "Cannon", x, h(x, z), z, facing(gnx, gnz) + side * 12);
+        }
     if (o.banners) for (const t of ring.towers) if (kit.outer.flat.includes(t.piece)) put(V + "banner", t.x, t.top - .2, t.z, t.yaw - 90);
 
-    return { seed: o.seed, style, outline, gates, zones, pieces, props, edits };
+    return { seed: o.seed, style, type, outline, gates, zones, pieces, props, fences, street, edits };
 
-    function stables(q: Quarter, side: number, r: Random) {
-        // stable on the far side (long side along v, doors toward the street), fenced paddock in front
-        const y = h(...at(q.u, q.v));
-        flatPoly(q.corners, y);
+    // ---- areas: q.side = which side of the street; "in" = -side (toward the street), "out" = +side ----
+    function yOf(q: Slot) { return h(...at(q.u, q.v)); }
+    function house(u: number, v: number, faceU: number, faceV: number, w: number, d: number, r: Random) {
+        const [x, z] = at(u, v), y = h(x, z), deg = toward(faceU, faceV);
+        const b = building({ ...HOUSE, width: [w, w], depth: [d, d], floors: [2, 3], windmill: "off", waterwheel: "off", tunnel: "off", props: "off", ground: "off" }, r.uint() >>> 0);
+        const m = mul(place(x, y, z, deg), place(-(w - 1) / 2, 0, -(d - 1) / 2));
+        for (const p of b.pieces) pieces.push({ piece: villagePiece(p.piece), matrix: mul(m, p.matrix) });
+    }
+    /** a row of houses along v at `u`, fronts toward faceU */
+    function houseRow(u: number, v0: number, v1: number, faceU: number, d: number, r: Random) {
+        const out: [number, number][] = [];
+        for (let v = v0; v < v1 - 4;)
+        {
+            const w = Math.min(r.pick([5, 6, 7])!, Math.floor(v1 - v));
+            if (w < 5) break;
+            house(u, v + w / 2, faceU, 0, w, d, r);
+            out.push([v + w / 2, w]);
+            v += w + r.pick([0, 0, 1.5])!;
+        }
+        return out;
+    }
+    function market(q: Slot, r: Random) {
+        // a square open to the street: houses along its far side and both ends, stalls in front of them, a centre piece
+        const y = yOf(q);
+        edits.push({ kind: "paint", poly: q.corners, paint: "cobble" });
+        const d = 6, uFar = q.u + q.side * (q.w / 2 - d / 2);
+        const doors = houseRow(uFar, q.v - q.d / 2, q.v + q.d / 2, -q.side, d, r);
+        const stalls = ["fruit-stall", "bread-stall", "fish-stall", "cloth-stall", "pottery-stall"];
+        for (const [v, w] of doors)
+        {
+            if (!r.chance(.8)) continue;
+            const [x, z] = at(uFar - q.side * (d / 2 + 2.2), v + r.float(-w / 4, w / 4));
+            put(r.chance(.5) ? C + "MarketTent" : V + r.pick(stalls)!, x, y, z, toward(-q.side, 0));
+            const [bx, bz] = at(uFar - q.side * (d / 2 + 1.2), v + w / 2 - .6);
+            put(V + r.pick(["barrel", "crate", "sack", "basket"])!, bx, y, bz, r.float(0, 360));
+        }
+        // stalls along both short ends, facing in
+        for (const end of [-1, 1])
+        {
+            const k = Math.max(1, Math.floor((q.w - d - 4) / 3.6));
+            for (let i = 0; i < k; i++)
+            {
+                const [x, z] = at(q.u - q.side * (q.w / 2 - 2.5) + q.side * i * 3.6, q.v + end * (q.d / 2 - 1.8));
+                put(r.chance(.6) ? C + "MarketTent" : V + r.pick(stalls)!, x, y, z, toward(0, -end));
+            }
+        }
+        const [cx, cz] = at(q.u - q.side * 1, q.v);
+        if (type === "town" && r.chance(.5)) put(C + "Guillotine", cx, y, cz, toward(-q.side, 0));
+        else put(V + "well", cx, y, cz, toward(-q.side, 0));
+        const [kx, kz] = at(q.u - q.side * (q.w / 2 - 3), q.v + r.float(-q.d / 4, q.d / 4));
+        put(V + r.pick(["food-cart", "cart-pumpkins", "cart-sacks"])!, kx, y, kz, toward(0, 1));
+    }
+    function church(q: Slot, r: Random) {
+        // church toward the street end, graveyard behind / beside it, fenced, a few trees
+        const y = yOf(q);
+        const cv = q.v, cu = q.u - q.side * (q.w / 2 - 11); // the church runs along u: tower (front) 10.4 m toward the street, apse 13.3 m back
+        const [x, z] = at(cu, cv);
+        put(C + "Church", x, y - .1, z, toward(-q.side, 0));
+        edits.push({ kind: "path", line: [at(q.u - q.side * q.w / 2, cv), at(cu - q.side * 4, cv)], width: 2.5, paint: "gravel", closed: false });
+        // graveyard: the rest of the slot behind the church
+        const gu0 = cu + q.side * 14, gu1 = q.u + q.side * (q.w / 2 - 1);
+        const gw = Math.abs(gu1 - gu0);
+        if (gw < 5) return;
+        const gu = (gu0 + gu1) / 2, gd = q.d - 2;
+        fenceRect(gu, q.v, gw, gd, "fancy", q.side > 0 ? 3 : 1, 2);
+        edits.push({ kind: "paint", poly: rect(gu, q.v, gw - .4, gd - .4), paint: "dirt" });
+        for (let a = gu0 + q.side * 1.5; Math.abs(a - gu1) > 1; a += q.side * 2)
+            for (let v = q.v - gd / 2 + 1.5; v < q.v + gd / 2 - 1.5; v += 1.6)
+            {
+                if (r.chance(.25)) continue;
+                const [px, pz] = at(a + r.float(-.15, .15), v);
+                put(C + (r.chance(.6) ? "Gravestone" : "GraveCross"), px, y, pz, toward(-q.side, 0) + r.float(-8, 8));
+            }
+        for (let i = 0; i < 2; i++) { const [tx, tz] = at(gu + r.float(-gw / 3, gw / 3), q.v + (i ? 1 : -1) * gd / 2.6); put(N + r.pick(["CommonTree_2", "CommonTree_4"])!, tx, y - .05, tz, r.float(0, 360), 2.4); }
+    }
+    function barracks(q: Slot, r: Random) {
+        // barracks on the far side, its training yard in front toward the street
+        const y = yOf(q);
+        const bu = q.u + q.side * (q.w / 2 - 4.5);
+        {
+            // 19 m long along v: shrink a little in short rows
+            const [x, z] = at(bu, q.v), s = Math.min(1, (q.d - 1) / 19);
+            if (s > .7) pieces.push({ piece: C + "Barracks", matrix: place(x, y - .1, z, toward(-q.side, 0), s) });
+        }
+        const w = q.w - 10;
+        if (w >= 6) training({ ...q, u: q.u - q.side * (q.w / 2 - w / 2 - .5), w, corners: rect(q.u - q.side * (q.w / 2 - w / 2 - .5), q.v, w, q.d) }, r);
+        const [cx, cz] = at(bu - q.side * 5, q.v + q.d / 2 - 1.5);
+        put(V + "crate", cx, y, cz, r.float(0, 360));
+        put(V + "barrel", cx + sx * q.side, y, cz + sz * q.side);
+    }
+    function training(q: Slot, r: Random) {
+        // fenced dirt yard: targets along the far v end facing the near end, dummies in a row, bench at the opening
+        const y = yOf(q);
+        const w = q.w - 1, d = q.d - 1;
+        edits.push({ kind: "paint", poly: rect(q.u, q.v, w, d), paint: "dirt" });
+        fenceRect(q.u, q.v, w, d, "simple", q.side > 0 ? 3 : 1, 3);
+        const k = Math.max(2, Math.floor(w / 2.6));
+        for (let i = 0; i < k; i++)
+        {
+            const u = q.u - w / 2 + (i + .5) * w / k;
+            const [tx, tz] = at(u, q.v - d / 2 + 1.2);
+            put(C + (r.chance(.5) ? "TargetWithArrows" : "Target"), tx, y, tz, toward(0, -1), S);
+            if (i % 2 === 0) { const [dx, dz] = at(u, q.v + 1); put(C + "Dummy", dx, y, dz, toward(0, 1), S * .8); }
+        }
+        const [bx, bz] = at(q.u, q.v + d / 2 - 1.2);
+        put(V + "bench", bx, y, bz, toward(0, -1));
+        const [cx, cz] = at(q.u + w / 2 - 1.2, q.v + d / 2 - 1.2);
+        put(V + "barrel", cx, y, cz);
+    }
+    function stables(q: Slot, r: Random) {
+        // stable on the far side (along v, doors toward the street), fenced paddock in front
+        const y = yOf(q);
         edits.push({ kind: "paint", poly: q.corners, paint: "dirt" });
-        let pw = q.w - 1, pd = Math.min(q.d - 2, 14), pv = q.v;
+        let pw = q.w - 1;
         if (q.d >= 16.7)
         {
-            // along v on the far side, doors toward the street
-            const [x, z] = at(q.u + side * (q.w / 2 - 3.6), q.v);
-            pieces.push({ piece: C + "Stable", matrix: place(x, y - .1, z, toward(-side, 0)) });
+            const [x, z] = at(q.u + q.side * (q.w / 2 - 3.6), q.v);
+            pieces.push({ piece: C + "Stable", matrix: place(x, y - .1, z, toward(-q.side, 0)) });
             pw = q.w - 9;
         }
-        else if (q.w >= 16.7)
-        {
-            // across on the gate end, doors toward the plaza side
-            const [x, z] = at(q.u, q.v + q.d / 2 - 3.6);
-            pieces.push({ piece: C + "Stable", matrix: place(x, y - .1, z, toward(0, -1)) });
-            pd = q.d - 9; pv = q.v - 4.5;
-        }
-        if (pw < 5 || pd < 5) return;
-        const pu = q.u - side * (q.w / 2 - pw / 2 - .5), pc = rect(pu, pv, pw, pd);
-        for (let i = 0; i < 4; i++) fence(pc[i], pc[(i + 1) % 4], i === 0 ? .5 : -1);
+        if (pw < 5) return;
+        const pd = Math.min(q.d - 2, 16), pu = q.u - q.side * (q.w / 2 - pw / 2 - .5);
+        fenceRect(pu, q.v, pw, pd, "1", q.side > 0 ? 1 : 3, 3);
         const horses = r.int(2, 4);
-        for (let i = 0; i < horses; i++) { const [x, z] = at(pu + r.float(-pw / 2 + 1.5, pw / 2 - 1.5), pv + r.float(-pd / 2 + 2, pd / 2 - 2)); put("animals/farm/Horse", x, y, z, r.float(0, 360), .28); }
-        const [ax, az] = at(pu + side * (pw / 2 - 1.2), pv + pd / 2 - 1.5);
+        for (let i = 0; i < horses; i++) { const [x, z] = at(pu + r.float(-pw / 2 + 1.5, pw / 2 - 1.5), q.v + r.float(-pd / 2 + 2, pd / 2 - 2)); put("animals/farm/Horse", x, y, z, r.float(0, 360), .28); }
+        const [ax, az] = at(pu - q.side * (pw / 2 - 1.2), q.v + pd / 2 - 1.5);
         put(V + "hay", ax, y, az, 0, .7);
-        const [bx, bz] = at(pu + side * (pw / 2 - 1.2), pv - pd / 2 + 1.5);
+        const [bx, bz] = at(pu - q.side * (pw / 2 - 1.2), q.v - pd / 2 + 1.5);
         put(V + "bucket", bx, y, bz);
     }
-    function training(q: Quarter, side: number, r: Random) {
-        // fenced yard: targets on the far side, dummies between, bench + barrels by the opening
-        const y = h(...at(q.u, q.v));
-        flatPoly(q.corners, y);
-        edits.push({ kind: "paint", poly: q.corners, paint: "dirt" });
-        for (let i = 0; i < 4; i++) fence(q.corners[i], q.corners[(i + 1) % 4], i === (side > 0 ? 3 : 1) ? .5 : -1, V + "fence", 4.16);
-        const rows = Math.max(2, Math.floor(q.d / 3.2));
-        for (let i = 0; i < rows; i++)
-        {
-            const v = q.v - q.d / 2 + (i + .5) * q.d / rows;
-            const [tx, tz] = at(q.u + side * (q.w / 2 - 1.5), v);
-            put(C + (r.chance(.5) ? "TargetWithArrows" : "Target"), tx, y, tz, toward(-side, 0), S);
-            if (i % 2 === 0) { const [dx, dz] = at(q.u, v); put(C + "Dummy", dx, y, dz, toward(-side, 0), S * .8); }
-        }
-        const [bx, bz] = at(q.u - side * (q.w / 2 - 1.2), q.v + q.d / 2 - 2);
-        put(V + "bench", bx, y, bz, toward(side, 0));
-        const [cx, cz] = at(q.u - side * (q.w / 2 - 1.2), q.v - q.d / 2 + 1.5);
-        put(V + "barrel", cx, y, cz);
-        put(V + "crate", cx + sx * side * .8, y, cz + sz * side * .8, r.float(0, 360));
-    }
-    function garden(q: Quarter, side: number, r: Random) {
+    function garden(q: Slot, r: Random) {
         // hedged square: gravel cross, a tree per bed, lantern in the middle, benches on the paths
-        const y = h(...at(q.u, q.v));
-        flatPoly(q.corners, y);
+        const y = yOf(q);
         edits.push({ kind: "path", line: [at(q.u - q.w / 2, q.v), at(q.u + q.w / 2, q.v)], width: 2, paint: "gravel", closed: false });
         edits.push({ kind: "path", line: [at(q.u, q.v - q.d / 2), at(q.u, q.v + q.d / 2)], width: 2, paint: "gravel", closed: false });
-        const c = q.corners;
+        const c = rect(q.u, q.v, q.w - 1, q.d - 1);
         for (let i = 0; i < 4; i++)
         {
             const [ax, az] = c[i], [bx, bz] = c[(i + 1) % 4], len = Math.hypot(bx - ax, bz - az), k = Math.floor(len / 1.3);
             for (let j = 0; j <= k; j++)
             {
                 const t = j / k;
-                if (Math.abs(t - .5) * len < 1.6) continue; // opening at each path end
+                if (Math.abs(t - .5) * len < 1.6) continue;
                 put(N + "Bush_1", ax + (bx - ax) * t, y, az + (bz - az) * t, r.float(0, 360), .8);
             }
         }
@@ -360,39 +371,32 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         {
             const [x, z] = at(q.u + a * q.w / 4, q.v + b * q.d / 4);
             put(r.pick(TREES)!, x, y - .05, z, r.float(0, 360), r.float(2, 2.4));
-            const [px2, pz2] = at(q.u + a * 1.7, q.v + b * 1.7);
-            put(V + "flower-pot", px2, y, pz2, 0);
+            const [px, pz] = at(q.u + a * 1.7, q.v + b * 1.7);
+            put(V + "flower-pot", px, y, pz, 0);
         }
         const [lx, lz] = at(q.u, q.v);
         put(V + "stone-lantern", lx, y, lz, 0);
         for (const [a, b] of [[0, 1], [0, -1], [1, 0], [-1, 0]])
         {
             const [x, z] = at(q.u + a * (q.w / 2 - 3) + b * 1.7, q.v + b * (q.d / 2 - 3) - a * 1.7);
-            put(V + "bench", x, y, z, toward(a ? 0 : 1, b ? 0 : 1) + (a < 0 || b < 0 ? 180 : 0));
+            put(V + "bench", x, y, z, toward(-a, -b));
         }
     }
-    function orchard(q: Quarter, side: number, r: Random) {
-        // fruit trees in rows, baskets, a wood pile in the corner
-        const cols = Math.max(2, Math.floor(q.w / 4.5)), rows = Math.max(2, Math.floor(q.d / 4.5));
+    function orchard(q: Slot, r: Random) {
+        const cols = Math.max(2, Math.floor(q.w / 4.5)), rowsN = Math.max(2, Math.floor(q.d / 4.5));
         for (let i = 0; i < cols; i++)
-            for (let j = 0; j < rows; j++)
+            for (let j = 0; j < rowsN; j++)
             {
-                const [x, z] = at(q.u - q.w / 2 + (i + .5) * q.w / cols, q.v - q.d / 2 + (j + .5) * q.d / rows);
+                const [x, z] = at(q.u - q.w / 2 + (i + .5) * q.w / cols, q.v - q.d / 2 + (j + .5) * q.d / rowsN);
                 put(N + (r.chance(.8) ? "CommonTree_1" : "CommonTree_3"), x, h(x, z) - .05, z, r.float(0, 360), r.float(1.6, 1.9));
             }
-        for (let i = 0; i < 3; i++) { const [x, z] = at(q.u - q.w / 2 + (i + 1) * q.w / cols, q.v); put(V + "basket", x, h(x, z), z, r.float(0, 360)); }
-        const [wx, wz] = at(q.u + side * (q.w / 2 - 1), q.v - q.d / 2 + 1);
-        put(V + "woodpile", wx, h(wx, wz), wz, toward(-side, 0));
+        for (let i = 0; i + 1 < cols; i++) { const [x, z] = at(q.u - q.w / 2 + (i + 1) * q.w / cols, q.v); put(V + "basket", x, h(x, z), z, r.float(0, 360)); }
+        const [wx, wz] = at(q.u + q.side * (q.w / 2 - 1), q.v - q.d / 2 + 1);
+        put(V + "woodpile", wx, h(wx, wz), wz, toward(-q.side, 0));
     }
-    function fence(a: [number, number], b: [number, number], gapAt = -1, asset = F + "Fence", length = 5.9) {
-        // fence models run along their own x
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.round(len / length)), deg = facing(-(b[1] - a[1]) / len, (b[0] - a[0]) / len);
-        for (let j = 0; j < k; j++)
-        {
-            const t = (j + .5) / k;
-            if (gapAt >= 0 && Math.abs(t - gapAt) < .5 / k) continue;
-            const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
-            pieces.push({ piece: asset, matrix: place(x, h(x, z), z, deg, len / (k * length), 1, 1) });
-        }
+    function fill(q: Slot, r: Random) {
+        // left for the city; until then a house row on the street edge
+        const d = 6;
+        houseRow(q.u - q.side * (q.w / 2 - d / 2 - .5), q.v - q.d / 2, q.v + q.d / 2, -q.side, d, r);
     }
 }

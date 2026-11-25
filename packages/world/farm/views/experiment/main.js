@@ -7,6 +7,7 @@ import { Terrain, MAPS } from '@polywar/terrain';
 import { linear, coverMap } from '@polywar/terrain-material';
 import { Grass } from '@polywar/grass';
 import { generateFarm, groundEdits, fencePosts, cropRows, zoneAt } from '@polywar/farm';
+import { fencePieces, fenceGeometry, fenceModel, fenceUrl } from '@polywar/fence';
 
 // one farm on a tiny real terrain (a few hundred metres, low resolution: grows in a moment)
 const $ = s => document.querySelector(s);
@@ -39,62 +40,26 @@ const GRASS = { settings: { density: 32, sizeScale: 2.6, softBands: .25, lod: 0,
 // the world's grass, planted from the terrain's cover map; tufts take the ground's colour (terrain.bakeAlbedo)
 const grass = new Grass(layer, { ...GRASS, settings: { ...GRASS.settings, distance: 200, maxTufts: 700_000 }, quality: $('#quality').value });
 
-// fence pieces (assets/models/buildings/farm/fences): per style close / close.L / close.R / open, along -x from the origin
-const FENCE_URL = (style, kind) => `/assets/models/buildings/farm/fences/fence.${style}.${kind}.glb`;
-const pieces = new Map();
-async function piece(style, kind) {
+// fence pieces via @polywar/fence: posts never doubled, upright, on the ground
+const FENCES = '/assets/models/buildings/farm/fences';
+const models = new Map();
+const loadModel = (style, kind) => {
     const k = style + kind;
-    if (!pieces.has(k)) pieces.set(k, loadGLTF(FENCE_URL(style, kind)).then(g => {
-        const prims = g.meshes.flatMap(m => m.primitives);
-        let x0 = Infinity, x1 = -Infinity;
-        for (const p of prims) for (let i = 0; i < p.positions.length; i += 3) { x0 = Math.min(x0, p.positions[i]); x1 = Math.max(x1, p.positions[i]); }
-        return { prims, x0, x1 };
-    }).catch(() => null));
-    return pieces.get(k);
-}
-/**
- * Fence lines from pieces: per edge (corner to corner) as many pieces as fit at about their own length (never squashed
- * below 85% or stretched past 120%; an edge too short for one is left out), sheared to the ground so posts stay upright.
- * Textured pieces (birch) go into a second mesh drawn with their texture.
- */
+    if (!models.has(k)) models.set(k, loadGLTF(fenceUrl(FENCES, style, kind)).then(g => fenceModel(g.meshes.flatMap(m => m.primitives))).catch(() => null));
+    return models.get(k);
+};
+/** textured styles (birch) go into a second mesh drawn with their texture */
 async function fenceMesh(lines, styles, g) {
-    const plain = { pos: [], nor: [], col: [], uv: [], idx: [] }, tex = { pos: [], nor: [], col: [], uv: [], idx: [] };
-    for (let l = 0; l < lines.length; l++) {
-        const style = styles[l] ?? '1', line = lines[l];
-        const ref = await piece(style, 'close');
-        if (!ref) continue;
-        const L = ref.x1 - ref.x0;
-        let first = true;
-        for (let e = 1; e < line.length; e++) {
-            const [ex0, ez0] = line[e - 1], [ex1, ez1] = line[e], len = Math.hypot(ex1 - ex0, ez1 - ez0);
-            let n = Math.round(len / L);
-            if (n < 1 || len / n < L * .85) n = Math.floor(len / (L * .85));
-            if (n < 1 || len / n > L * 1.2) continue;
-            for (let k = 0; k < n; k++) {
-                const ax = ex0 + (ex1 - ex0) * k / n, az = ez0 + (ez1 - ez0) * k / n, bx = ex0 + (ex1 - ex0) * (k + 1) / n, bz = ez0 + (ez1 - ez0) * (k + 1) / n;
-                // first piece of a line has both posts, then one post at the far end
-                const p = await piece(style, first ? 'close' : 'close.R') ?? ref;
-                first = false;
-                const ay = g(ax, az), by = g(bx, bz), gl_ = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / gl_, uz = (bz - az) / gl_;
-                for (const m of p.prims) {
-                    const out = TEXTURED.has(style) && m.uvs ? tex : plain, base = out.pos.length / 3;
-                    for (let i = 0; i < m.positions.length; i += 3) {
-                        const t = (m.positions[i] - p.x0) / (p.x1 - p.x0), y = m.positions[i + 1], z = m.positions[i + 2];
-                        out.pos.push(ax + (bx - ax) * t - uz * z, ay + (by - ay) * t + y, az + (bz - az) * t + ux * z);
-                        const nx = m.normals[i], ny = m.normals[i + 1], nz = m.normals[i + 2];
-                        out.nor.push(nx * ux - nz * uz, ny, nx * uz + nz * ux);
-                        const v = i / 3;
-                        if (m.colors) out.col.push(m.colors[v * 4], m.colors[v * 4 + 1], m.colors[v * 4 + 2], 1); else out.col.push(1, 1, 1, 1);
-                        if (m.uvs) out.uv.push(m.uvs[v * 2], m.uvs[v * 2 + 1]);
-                    }
-                    if (m.indices) for (const q of m.indices) out.idx.push(base + q);
-                    else for (let q = 0; q < m.positions.length / 3; q++) out.idx.push(base + q);
-                }
-            }
-        }
-    }
-    const up = b => b.pos.length ? upload(gl, { positions: new Float32Array(b.pos), normals: new Float32Array(b.nor), colors: new Float32Array(b.col), ...(b.uv.length ? { uvs: new Float32Array(b.uv) } : {}), indices: new Uint32Array(b.idx) }) : null;
-    return { plain: up(plain), tex: up(tex) };
+    const all = fencePieces(lines.map((points, l) => ({ points, style: styles[l] ?? '1' })));
+    const loaded = new Map();
+    for (const p of all) for (const kind of [p.kind, 'close']) loaded.set(p.style + kind, await loadModel(p.style, kind));
+    const get = (style, kind) => loaded.get(style + kind) ?? null;
+    const up = list => {
+        if (!list.length) return null;
+        const geo = fenceGeometry(list, get, g);
+        return upload(gl, { positions: geo.positions, normals: geo.normals, colors: geo.colors, ...(geo.uvs ? { uvs: geo.uvs } : {}), indices: geo.indices });
+    };
+    return { plain: up(all.filter(p => !TEXTURED.has(p.style))), tex: up(all.filter(p => TEXTURED.has(p.style))) };
 }
 /** fence styles drawn with the birch texture (their material has it in the .blend) */
 const TEXTURED = new Set(['poor']);
