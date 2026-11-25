@@ -19,7 +19,7 @@ await demo.ready;
 const layer = demo.layer, gl = layer.gl;
 const renderer = new Renderer(layer);
 // painterly post pass over the scene; grass is drawn after it (stays crisp)
-const paint = new Painterly(layer);
+const paint = new Painterly(layer, { mode: 'plain', radius: 3, shift: .8 });
 renderer.light.fogDensity = .0012;
 renderer.light.fogColor = linear('#a9bfd3');
 renderer.light.sunDirection = [.45, .64, .62];
@@ -54,6 +54,8 @@ const settings = () => {
         hills: { scale: size / 3, height: .15 },
         mountains: { coverage: 0, scale: 1400, ridge: 1000, height: 0, sharpness: 1.4, octaves: 3 },
         cities: { count: 0, radius: 40, spacing: 100, maxSlope: .12, flatten: .7, water: .4 },
+        // calm moat: a thin soft shore line instead of the wide white rim
+        water: { foam: { color: '#e8efe9', contact: .08, rim: .25, wobble: .35, wobbleScale: 7, lines: 1, width: .08, spacing: 1.2, speed: .2, pieces: .5, amount: .5, far: 200 } },
     };
 };
 
@@ -81,19 +83,36 @@ function build() {
             window.castleLayout = layout;
             edits = castleGround({ height: at }, layout.edits);
             // the castle's ground into the grid (out to the moat + road); the moat is a lake
-            const reach = R + 30, moat = [];
+            const reach = R + 30;
             for (let j = 0; j < d.n; j++) for (let i = 0; i < d.n; i++) {
-                const x = i * d.cell - h0, z = j * d.cell - h0, k = j * d.n + i;
-                if (Math.hypot(x, z) > reach + 20) continue;
-                d.height[k] = edits.height(x, z);
-                if (edits.paint(x, z) === 'water') moat.push(k);
+                const x = i * d.cell - h0, z = j * d.cell - h0;
+                if (Math.hypot(x, z) <= reach + 20) d.height[j * d.n + i] = edits.height(x, z);
             }
-            // one flat water level for the whole moat (per cell levels float as squares), its bed dug below it
-            if (moat.length) {
-                const level = Math.min(...moat.map(k => base[k])) - .6;
-                for (const k of moat) { d.water[k] = 2; d.surface[k] = level; d.height[k] = Math.min(d.height[k], level - 1.2); }
-                // banks next to the water: no gap under its edge
-                for (const k of moat) for (const o of [1, -1, d.n, -d.n]) { const m = k + o; if (!d.water[m] && d.height[m] < level + .15) d.height[m] = level + .15; }
+            // the moat: one water level all round, a smooth bed (deep in the middle, dry at its edge) so the shore is one clean line
+            const m = layout.edits.find(e => e.kind === 'moat');
+            if (m) {
+                const line = m.line, W = m.width + 1.5;
+                const dist = (x, z) => {
+                    let best = Infinity;
+                    for (let q = 0; q < line.length; q++) {
+                        const [ax, az] = line[q], [bx, bz] = line[(q + 1) % line.length], ex = bx - ax, ez = bz - az;
+                        const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
+                        best = Math.min(best, Math.hypot(ax + ex * t - x, az + ez * t - z));
+                    }
+                    return best;
+                };
+                let level = Infinity;
+                for (const [x, z] of line) level = Math.min(level, at(x, z));
+                level -= .6;
+                for (let j = 0; j < d.n; j++) for (let i = 0; i < d.n; i++) {
+                    const x = i * d.cell - h0, z = j * d.cell - h0, k = j * d.n + i;
+                    if (Math.abs(Math.hypot(x, z) - R) > R * .6 + 20) continue;
+                    const dd = dist(x, z);
+                    if (dd > W) continue;
+                    const t = 1 - dd / W, s = t * t * (3 - 2 * t), bed = level + .5 - 2.2 * s;
+                    d.height[k] = Math.min(d.height[k], bed);
+                    if (bed < level) { d.water[k] = 2; d.surface[k] = level; }
+                }
             }
         },
     });

@@ -130,12 +130,53 @@ def lod(src, level, out):
     else:
         for obj in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
             reduce(obj, float(level))
+    # keep the source's vertex colours as the exported ones (the importer's first colour layer), white material factor
+    for obj in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+        ca = obj.data.color_attributes
+        if len(ca):
+            ca.active_color = ca[0]
+            ca.render_color_index = 0
+            for extra in list(ca)[1:]:
+                ca.remove(extra)
+    for m in bpy.data.materials:
+        b = m.node_tree and m.node_tree.nodes.get("Principled BSDF")
+        if b and not b.inputs["Base Color"].is_linked:
+            b.inputs["Base Color"].default_value = (1, 1, 1, 1)
     bpy.ops.export_scene.gltf(
         filepath=out, export_format="GLB", export_yup=True, export_apply=True,
         export_animations=False, export_lights=False, export_cameras=False,
         export_vertex_color="ACTIVE", export_image_format="NONE",
     )
+    fix_colours(out)
     print("exported", os.path.relpath(out, pw.ROOT))
+
+
+def fix_colours(path):
+    """the exporter may write a white COLOR_0 and the real colours as COLOR_1 (+ a .8 grey factor): keep the real ones"""
+    import json, struct
+    with open(path, "rb") as f:
+        data = f.read()
+    n = struct.unpack_from("<I", data, 12)[0]
+    j = json.loads(data[20:20 + n])
+    changed = False
+    for m in j.get("meshes", []):
+        for p in m["primitives"]:
+            a = p["attributes"]
+            if "COLOR_1" in a:
+                a["COLOR_0"] = a.pop("COLOR_1")
+                changed = True
+    for m in j.get("materials", []):
+        pbr = m.get("pbrMetallicRoughness")
+        if pbr and "baseColorFactor" in pbr and "baseColorTexture" not in pbr:
+            pbr.pop("baseColorFactor")
+            changed = True
+    if not changed:
+        return
+    js = json.dumps(j, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    rest = data[20 + n:]
+    with open(path, "wb") as f:
+        f.write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + len(rest)) + struct.pack("<II", len(js), 0x4E4F534A) + js + rest)
 
 
 if __name__ == "__main__":
