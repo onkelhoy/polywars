@@ -27,10 +27,16 @@ export type WallKit = {
     length: number;
     /** 180 when the kit's walls face -Z (outside) */
     face: number;
+    /** degrees added so the piece's length runs along the wall (90: modelled along z) */
+    turn: number;
+    /** unscaled length of a gate piece that has its own towers (gatehouse); then the gate gets no extra towers */
+    gateLength?: number;
+    /** wall corners every this many metres by default */
+    step: number;
     scale: number;
 };
 
-export type CastleStyle = "stone" | "gothic" | "ruin";
+export type CastleStyle = "stone" | "gothic" | "ruin" | "bastion";
 
 /** palace: castle + gardens; fortress: barracks, training, stables; town: market, church, everything */
 export type CastleType = "palace" | "fortress" | "town";
@@ -39,8 +45,8 @@ export type CastleOptions = {
     seed: number;
     style: CastleStyle | "random";
     type: CastleType | "random";
-    /** wall corners every this many metres (towers on the sharp ones + every `towerEvery`) */
-    step: number;
+    /** wall corners every this many metres (towers on the sharp ones + every `towerEvery`), default per kit */
+    step?: number;
     towerEvery: number;
     /** how wobbly the outline is, 0..1 */
     wobble: number;

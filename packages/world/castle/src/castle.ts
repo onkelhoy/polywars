@@ -5,10 +5,10 @@ import { distance, facing, inside, mul, place } from "./math";
 import type { AreaName, CastleArea, CastleEdit, CastleLayout, CastleOptions, CastleStyle, CastleType, CastleZone, Ground, Line, Placement, Prop } from "./types";
 import { gateSpan, walls } from "./walls";
 
-export const CASTLE_STYLES = ["stone", "gothic", "ruin", "random"] as const;
+export const CASTLE_STYLES = ["stone", "gothic", "ruin", "bastion", "random"] as const;
 export const CASTLE_TYPES = ["town", "fortress", "palace", "random"] as const;
 export const DEFAULTS: CastleOptions = {
-    seed: 1, style: "random", type: "random", step: 7, towerEvery: 4, wobble: .4,
+    seed: 1, style: "random", type: "random", towerEvery: 4, wobble: .4,
     moat: true, inner: true, cannons: true, banners: true,
 };
 
@@ -37,9 +37,9 @@ type Slot = { side: number; u: number; v: number; w: number; d: number; corners:
 export function castle(area: CastleArea, ground: Ground, options: Partial<CastleOptions> = {}): CastleLayout {
     const o = { ...DEFAULTS, ...options };
     const rng = new Random(o.seed);
-    const style: CastleStyle = o.style === "random" ? rng.fork("style").pick(["stone", "gothic", "ruin"] as const)! : o.style;
+    const style: CastleStyle = o.style === "random" ? rng.fork("style").pick(["stone", "gothic", "ruin", "bastion"] as const)! : o.style;
     const type: CastleType = o.type === "random" ? rng.fork("type").pick(["town", "town", "fortress", "palace"] as const)! : o.type;
-    const kit = KITS[style], S = kit.outer.scale;
+    const kit = KITS[style], TOY = 2.5; // TOY: scale of the small castle kit props (bridge, targets)
     const pieces: Placement[] = [], props: Prop[] = [], edits: CastleEdit[] = [], zones: CastleZone[] = [], fences: CastleLayout["fences"] = [];
     const PROP = /^(props\/|nature\/|animals\/|buildings\/dungeon\/|buildings\/castle\/(Target|TargetWithArrows|Dummy|Well|Cannon|MarketTent|Gravestone|GraveCross|Guillotine)$)/;
     const put = (piece: string, x: number, y: number, z: number, deg = 0, s = 1) => {
@@ -48,7 +48,7 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     };
 
     // ---- outline: ccw ring, radius wobbled by a few slow waves ----
-    const R = area.radius, n = Math.max(8, Math.round(2 * Math.PI * R / o.step)), wr = rng.fork("outline");
+    const R = area.radius, n = Math.max(8, Math.round(2 * Math.PI * R / (o.step ?? kit.outer.step))), wr = rng.fork("outline");
     const waves = [2, 3, 5].map(k => ({ k, p: wr.float(0, 7), a: wr.float(.4, 1) / k }));
     const outline: Line = [];
     for (let i = 0; i < n; i++)
@@ -72,7 +72,9 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         outline[gate] = [mx - (b[0] - a[0]) / l * half, mz - (b[1] - a[1]) / l * half];
         outline[(gate + 1) % n] = [mx + (b[0] - a[0]) / l * half, mz + (b[1] - a[1]) / l * half];
     }
-    const towers = new Set<number>([gate, (gate + 1) % n]);
+    // gatehouse kits bring their own towers: keep the gate ends free
+    const towers = new Set<number>(kit.outer.gateLength ? [] : [gate, (gate + 1) % n]);
+    const gateEnds = new Set([gate, (gate + 1) % n]);
     const turn = (i: number) => {
         const a = outline[(i + n - 1) % n], b = outline[i], c = outline[(i + 1) % n];
         const d1 = Math.atan2(b[1] - a[1], b[0] - a[0]), d2 = Math.atan2(c[1] - b[1], c[0] - b[0]);
@@ -81,7 +83,7 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     for (let k = 0; k < n; k++)
     {
         const i = (gate + 1 + k) % n;
-        if (towers.has(i) || towers.has((i + n - 1) % n) || towers.has((i + 1) % n)) continue;
+        if (gateEnds.has(i) || towers.has(i) || towers.has((i + n - 1) % n) || towers.has((i + 1) % n)) continue;
         let since = 0;
         while (since < n && !towers.has((i + n - 1 - since) % n)) since++;
         if (turn(i) > .45 || since + 1 >= o.towerEvery) towers.add(i);
@@ -106,7 +108,7 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     if (o.moat)
     {
         edits.push({ kind: "moat", line: grow(5), width: 4, depth: 2.2 });
-        pieces.push({ piece: C + "Bridge", matrix: place(gx + gnx * .3 * S, ground.height(gx, gz) - .1, gz + gnz * .3 * S, facing(gnx, gnz), S * 1.1, S, 7 / .9) });
+        pieces.push({ piece: C + "Bridge", matrix: place(gx + gnx * 2, ground.height(gx, gz) - .1, gz + gnz * 2, facing(gnx, gnz), TOY * 1.1, TOY, 7 / .9) });
     }
     edits.push({ kind: "path", line: [[gx, gz], [gx + gnx * 30, gz + gnz * 30]], width: 3.5, paint: "dirt", closed: false });
 
@@ -134,14 +136,20 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     zones.push({ name: "castle", poly: circle(hx, hz, roomy ? RI : 11) });
     const front = toward(0, 1);
     put(C + "Hall", hx, hy - .1, hz, front);
-    for (const [cu, cv] of [[-7.4, -4.9], [7.4, -4.9], [-7.4, 5], [7.4, 5]]) { const [x, z] = at(cu, vh + cv); put(kit.inner.towers[0], x, hy - .2, z, front, S * 1.6); }
-    { const [x, z] = at(rng.fork("keep").pick([-5, 5])!, vh - 9); put(kit.keep, x, hy - .2, z, front, S * 1.7); }
+    for (const [cu, cv] of [[-7.4, -4.9], [7.4, -4.9], [-7.4, 5], [7.4, 5]]) { const [x, z] = at(cu, vh + cv); put(kit.corner, x, hy - .2, z, front, kit.cornerScale); }
+    { const [x, z] = at(rng.fork("keep").pick([-5, 5])!, vh - 9); put(kit.keep, x, hy - .2, z, front, kit.keepScale); }
     take(hx, hz, roomy ? RI + 1 : 12);
     if (roomy)
     {
         const m = 8, line: Line = [], a0 = Math.atan2(fz, fx) - Math.PI / m; // ccw, segment 0 centred toward the gate
         for (let i = 0; i < m; i++) { const t = a0 + i * 2 * Math.PI / m; line.push([hx + Math.cos(t) * RI, hz + Math.sin(t) * RI]); }
-        pieces.push(...walls(line, { height: () => hy }, kit.inner, { towers: new Set([0, 1, 3, 5, 7]), gates: new Set([0]), closed: true }, rng.fork("inner")).pieces);
+        {
+            // the gate segment fits the gate piece
+            const a = line[0], b = line[1], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]), half = gateSpan(kit.inner) / 2;
+            line[0] = [mx - (b[0] - a[0]) / l * half, mz - (b[1] - a[1]) / l * half];
+            line[1] = [mx + (b[0] - a[0]) / l * half, mz + (b[1] - a[1]) / l * half];
+        }
+        pieces.push(...walls(line, { height: () => hy }, kit.inner, { towers: new Set(kit.inner.gateLength ? [3, 5] : [0, 1, 3, 5, 7]), gates: new Set([0]), closed: true }, rng.fork("inner")).pieces);
     }
     if (o.cannons) for (const side of [-1, 1]) { const [x, z] = at(side * 3.2, vh + 8); put(C + "Cannon", x, hy, z, front); }
 
@@ -322,8 +330,8 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         {
             const u = q.u - w / 2 + (i + .5) * w / k;
             const [tx, tz] = at(u, q.v - d / 2 + 1.2);
-            put(C + (r.chance(.5) ? "TargetWithArrows" : "Target"), tx, y, tz, toward(0, -1), S);
-            if (i % 2 === 0) { const [dx, dz] = at(u, q.v + 1); put(C + "Dummy", dx, y, dz, toward(0, 1), S * .8); }
+            put(C + (r.chance(.5) ? "TargetWithArrows" : "Target"), tx, y, tz, toward(0, -1), TOY);
+            if (i % 2 === 0) { const [dx, dz] = at(u, q.v + 1); put(C + "Dummy", dx, y, dz, toward(0, 1), TOY * .8); }
         }
         const [bx, bz] = at(q.u, q.v + d / 2 - 1.2);
         put(V + "bench", bx, y, bz, toward(0, -1));

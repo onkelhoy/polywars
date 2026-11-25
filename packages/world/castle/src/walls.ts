@@ -13,7 +13,7 @@ export type WallOptions = {
 export type Tower = { x: number; z: number; y: number; top: number; piece: string; /** outward, degrees */ yaw: number };
 
 /** length a gate segment needs between two towers of `kit` */
-export const gateSpan = (kit: WallKit) => kit.length * kit.scale + 2 * .6 * Math.max(...kit.towers.map(t => RADIUS[name(t)] ?? .5)) * kit.scale;
+export const gateSpan = (kit: WallKit) => kit.gateLength ? kit.gateLength * kit.scale : kit.length * kit.scale + 2 * .6 * Math.max(...kit.towers.map(t => RADIUS[name(t)] ?? .5)) * kit.scale;
 
 /**
  * Wall along a polyline (castle ring, city wall): pieces stretched to fill each segment exactly,
@@ -52,14 +52,17 @@ export function walls(line: Line, ground: Ground, kit: WallKit, options: WallOpt
         const run = len - t0 - t1;
         if (run <= .5) continue;
         const gate = options.gates.has(i);
-        const count = gate ? 1 : Math.max(1, Math.round(run / (kit.length * S))), stretch = run / (count * kit.length * S);
-        const [nx, nz] = out(dx, dz), deg = facing(nx, nz) + kit.face;
+        const unit = (gate && kit.gateLength ? kit.gateLength : kit.length) * S;
+        const count = gate ? 1 : Math.max(1, Math.round(run / unit)), stretch = run / (count * unit);
+        const [nx, nz] = out(dx, dz), deg = facing(nx, nz) + kit.face + kit.turn;
         for (let k = 0; k < count; k++)
         {
             const s0 = t0 + k * run / count, s1 = s0 + run / count, sm = (s0 + s1) / 2;
             const x = a[0] + dx * sm, z = a[1] + dz * sm;
             const y = Math.min(ground.height(a[0] + dx * s0, a[1] + dz * s0), ground.height(a[0] + dx * s1, a[1] + dz * s1), ground.height(x, z)) - .2;
-            pieces.push({ piece: gate ? kit.gate : rng.pick(kit.wall)!, matrix: place(x, y, z, deg, S * stretch, S, S) });
+            // stretch along the piece's own length axis (x, or z when turned)
+            const m = kit.turn % 180 ? place(x, y, z, deg, S, S, S * stretch) : place(x, y, z, deg, S * stretch, S, S);
+            pieces.push({ piece: gate ? kit.gate : rng.pick(kit.wall)!, matrix: m });
         }
     }
     return { pieces, props, towers };

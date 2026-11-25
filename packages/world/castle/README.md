@@ -32,7 +32,7 @@ The castle marks areas, the city fills the rest. Fixed plan, the seed varies det
 5. Castle at the back: `Hall`, corner towers, keep tower, inner wall, two cannons by the steps.
 Output: `pieces` (walls, buildings), `props` (instanced), `fences` (lines for `@polywar/fence`), `zones` (areas with their street edge), `street`, `edits`.
 
-Styles: `stone`, `gothic`, `ruin` (`KITS` in `kit.ts`). View: `views/experiment`.
+Styles: `stone`, `gothic`, `ruin` (toy castle kit at 2.5x), `bastion` (SimplePolygon castle kit, real scale, in `assets/models/buildings/castle/simplepolygon/`: walls 12.9 / 25.3 m, round + square towers 12 m, gatehouses with their own towers, open or portcullis). `KITS` in `kit.ts`; `WallKit.turn` / `gateLength` / `step` cover kits modelled along z or with gatehouses. View: `views/experiment`.
 Own models (`tools/blender/packs/castle_props.py`, in `assets/models/buildings/castle/`): `Cannon`, `Stable`, `Hall`, `MarketTent`, `Church`, `Barracks`, `Guillotine`, `Gravestone`, `GraveCross`; stand-ins to edit + re-export.
 
 ## installation
