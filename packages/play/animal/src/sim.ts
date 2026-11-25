@@ -700,7 +700,8 @@ export class Animals {
         if (a.target && act !== "sleep" && act !== "dead") {
             const ox = a.target.x - a.x, oz = a.target.z - a.z, d = Math.hypot(ox, oz);
             // attacking you: run in to nose contact (centre is half a body back), not into your feet
-            const stop = a.target.entity && (act === "attack" || act === "defend" || act === "hunt") ? a.body.size * .5 + .3 : act === "hunt" || act === "attack" || act === "defend" ? 0 : act === "follow" ? 3 : .5;
+            const prey = a.target.animal ? this.byId.get(a.target.animal) : undefined;
+            const stop = (act === "attack" || act === "defend" || act === "hunt") && (a.target.entity || prey) ? a.body.size * .45 + (prey ? prey.body.size * .25 : .3) : act === "hunt" || act === "attack" || act === "defend" ? 0 : act === "follow" ? 3 : .5;
             if (d > stop) { const k = Math.min(1, (d - stop) / 3); dx = ox / d * speed * k; dz = oz / d * speed * k; }
             else if (act === "wander" || act === "play" || act === "investigate") a.target = undefined;
         }

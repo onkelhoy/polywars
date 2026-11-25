@@ -50,6 +50,22 @@ const CLIPS = {
 };
 const clipOf = (model, kind) => { for (const n of CLIPS[kind]) { const c = model.animation(n) ?? model.animations?.find(a => a.name.endsWith('_' + n) && !(kind !== 'dead' && a.name.endsWith('_Death'))); if (c) return c; } return model.animations?.find(a => /idle/i.test(a.name)) ?? model.animations?.[0]; };
 const anim = new Map();
+/** clip -> metres a stride covers per clip second (model units): the most a foot bone slides back in a cycle; 0 = unknown */
+const strides = new Map();
+const strideOf = (model, clip) => {
+    if (!clip || !model.rig) return 0;
+    let v = strides.get(clip);
+    if (v !== undefined) return v;
+    const all = model.rig.bones, feet = all.filter(b => /foot|hoof|^ff|toe/i.test(b.name)), list = feet.length ? feet : all;
+    const S = model.skeletonMatrix, lo = list.map(() => Infinity), hi = list.map(() => -Infinity), N = 32;
+    for (let i = 0; i < N; i++) {
+        model.pose(clip, clip.duration * i / N, true); model.rig.update();
+        list.forEach((b, j) => { const h = b.head, z = S ? S[2] * h[0] + S[6] * h[1] + S[10] * h[2] + S[14] : h[2]; lo[j] = Math.min(lo[j], z); hi[j] = Math.max(hi[j], z); });
+    }
+    const range = Math.max(...list.map((_, j) => hi[j] - lo[j]));
+    strides.set(clip, v = range > 0 && clip.duration > 0 ? range / clip.duration : 0);
+    return v;
+};
 /** id -> { doll, k } ragdoll of a dead one (null: no four legs found) */
 const dolls = new Map();
 window.dolls = dolls;
@@ -396,7 +412,9 @@ const draw = camera => {
             if (!st || st.kind !== kind) anim.set(a.id, st = { kind, clip: clipOf(model, kind), t: a.rnd() * 2 });
             // a strike: the attack clip from its start (the butt lands when you get hit)
             if (st.struck !== a.struck) { st.struck = a.struck; if (a.struck > 0 && kind === 'attack') st.t = 0; }
-            const rate = kind === 'run' ? v / (a.body.run * .7) : kind === 'walk' || kind === 'slow' ? Math.max(.4, v / a.body.walk) : 1;
+            // feet match the ground: clip speed = how fast it goes / how fast the clip's feet slide (scaled like the mesh)
+            const natural = (kind === 'run' || kind === 'walk' || kind === 'slow') ? strideOf(model, st.clip) * k : 0;
+            const rate = natural > .05 ? Math.min(3, Math.max(.3, v / natural)) : kind === 'run' ? v / (a.body.run * .7) : kind === 'walk' || kind === 'slow' ? Math.max(.4, v / a.body.walk) : 1;
             st.t += dt * rate;
             if (d < 120 || kind === 'dead') model.pose(st.clip, kind === 'dead' ? Math.min(st.t, (st.clip?.duration ?? 1) - .01) : st.t, kind !== 'dead');
             // no clips (the goose): waddle when walking, head down when eating, on its side dead
