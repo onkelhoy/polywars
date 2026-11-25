@@ -1,7 +1,6 @@
 import { loadGLTF, type GLTF } from "@papit/game-mesh";
 import { readMaps, type MapUrls } from "@polywar/textured";
 import type { PieceName } from "./catalog";
-import type { Placement } from "./types";
 
 /** where the kit glb files live, `<base>/<Piece>.glb` */
 export type PieceSource = (piece: PieceName) => string;
@@ -25,9 +24,9 @@ const load = (url: string) => {
  * Only real kit files are drawn; pieces whose glb fails to load are skipped and listed in `missing`.
  * `maps` holds the texture urls per mesh/primitive (baked pieces), as `@polywar/3d-asset-preview` reads them.
  */
-export async function compose(pieces: Placement[], source: PieceSource): Promise<GLTF & { missing: PieceName[]; maps: Maps }> {
-    const gltf: GLTF & { missing: PieceName[]; maps: Maps } = { meshes: [], nodes: [], skins: [], roots: [], animations: [], missing: [], maps: [] };
-    const roots = new Map<PieceName, number[]>();
+export async function compose<P extends string = PieceName>(pieces: { piece: P; matrix: number[] }[], source: (piece: P) => string): Promise<GLTF & { missing: P[]; maps: Maps }> {
+    const gltf: GLTF & { missing: P[]; maps: Maps } = { meshes: [], nodes: [], skins: [], roots: [], animations: [], missing: [], maps: [] };
+    const roots = new Map<P, number[]>();
     const names = [...new Set(pieces.map(p => p.piece))];
     const files = await Promise.all(names.map(n => load(source(n))));
     names.forEach((name, i) => {

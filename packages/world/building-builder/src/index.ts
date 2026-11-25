@@ -6,3 +6,4 @@ export * from "./building";
 export * from "./compose";
 export * from "./style";
 export * from "./glb";
+export * from "./castle";
