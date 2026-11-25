@@ -106,6 +106,8 @@ export interface Preset {
     males?: number;
     leaderMale?: boolean;
     activity: Activity;
+    /** how it calls (none: silent, e.g. fish) */
+    voice?: Voice;
     /** biome name -> how much it likes it (spawn weight, wander bias) */
     biomes?: Record<string, number>;
     /** game time scale for its needs: hours until hungry, thirsty, sleepy; hours a meal takes to digest */
@@ -180,3 +182,14 @@ export interface Segment { ax: number; az: number; bx: number; bz: number }
 /** a building / stall footprint: centre, width (x) / depth (z) in m, yaw in radians; `open` leaves sides out ("+z", "-x", ..: a stall door) */
 export interface Box { x: number; z: number; w: number; d: number; yaw?: number; open?: string[] }
 export interface Obstacles { circles?: Circle[]; segments?: Segment[]; boxes?: Box[] }
+
+/** what a call is about (the audio side picks a file per kind, falls back to `idle`) */
+export type CallKind = "idle" | "alarm" | "angry" | "hurt" | "death" | "young";
+export interface Voice {
+    /** metres it is heard */
+    range: number;
+    /** seconds between its own idle calls (rolled each time) */
+    every: [number, number];
+    /** chance each kin in earshot answers an idle call (answers never get answered: no chains) */
+    answer?: number;
+}

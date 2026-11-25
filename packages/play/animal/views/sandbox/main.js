@@ -12,6 +12,8 @@ import { loadNature } from '@polywar/nature-assets';
 import { WaterScreen } from '@polywar/water';
 import { linear } from '@polywar/terrain-material';
 import { Animals, PRESETS, STATES, TRAITS, ABILITIES } from '@polywar/animal';
+import { AudioMixer } from '@papit/audio';
+import { AnimalAudio } from '@polywar/animal-audio';
 
 const $ = s => document.querySelector(s);
 const demo = $('pw-viewport');
@@ -313,9 +315,17 @@ const ICON = { eat: '🌿', hunt: '🎯', drink: '💧', sleep: '💤', rest: '�
 let cardClock = 0, frames = 0, fpsClock = 0, fps = 0, ms = 0;
 let reported = false;
 const report = e => { if (!reported) { reported = true; console.error(e.stack); } };
+// calls: moos, bleats, roars now and then (files in assets/audio/animals/<id>/)
+const mixer = new AudioMixer();
+const calls = new AnimalAudio({ mixer, alias: { goat: 'sheep' } });
+calls.preload(Object.keys(PRESETS).filter(id => PRESETS[id].voice));
+sim.oncall = (a, kind, range) => calls.play(a, kind, range);
+addEventListener('pointerdown', () => mixer.context.resume?.(), { capture: true });
+window.calls = calls;
 demo.tick = dt => { try { tick(dt); } catch (e) { report(e); } };
 const tick = dt => {
     if (playing && player) playTick(dt);
+    if (demo.camera) { const p = demo.camera.position, ry = demo.camera.rotation?.y ?? 0; calls.setListener([p[0], p[1], p[2]], [-Math.sin(ry), 0, -Math.cos(ry)]); calls.update(); }
     sim.focus = demo.camera ? { x: demo.camera.position[0], y: demo.camera.position[1], z: demo.camera.position[2] } : you;
     ui.hour = (ui.hour + dt * daySpeed) % 24;
     hourEl.value = ui.hour; hourEl.nextElementSibling.textContent = ui.hour.toFixed(1);

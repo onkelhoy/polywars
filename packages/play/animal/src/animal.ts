@@ -1,5 +1,5 @@
 import { DEFAULT_RULES, mergeRules, ramp } from "./rules";
-import { ABILITIES, STATES, TRAITS, type Ability, type Action, type Body, type Preset, type Range, type Rule, type Sex, type Signal, type StateKey, type Tier, type Trait } from "./types";
+import { ABILITIES, STATES, TRAITS, type Ability, type Action, type Body, type CallKind, type Preset, type Range, type Rule, type Sex, type Signal, type StateKey, type Tier, type Trait } from "./types";
 
 /** small seeded random (mulberry32) */
 export function random(seed: number) {
@@ -93,6 +93,12 @@ export class Animal {
     still = false;
     /** sim time of its last strike (the game restarts the attack clip on it) */
     struck = -9;
+    /** sim time of its next idle call / its last call; a pending answer */
+    nextCall = -1;
+    lastCall = -9;
+    answer?: { at: number; kind: CallKind };
+    /** action it called on last (alarm / angry once per change) */
+    callAct?: Action;
     /** sim seconds of the next think */
     next = 0;
     /** offset from the group's centre (far tier) */

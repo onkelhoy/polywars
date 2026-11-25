@@ -1,6 +1,6 @@
 import { Animal, random, type AnimalOptions, type Tether } from "./animal";
 import { ramp } from "./rules";
-import type { Action, Box, Circle, Entity, Event, Obstacles, Point, Preset, Segment, Tier, World } from "./types";
+import type { Action, Box, CallKind, Circle, Entity, Event, Obstacles, Point, Preset, Segment, Tier, World } from "./types";
 
 export interface Group {
     id: number;
@@ -49,6 +49,8 @@ export class Animals {
     onstrike?: (a: Animal, e: Entity, hit: { speed: number; damage: number; direction: [number, number] }) => void;
     /** every event, for drawing / audio */
     onevent?: (e: Event) => void;
+    /** an animal calls (moo, bleat, roar): `range` m it carries; the game plays it */
+    oncall?: (a: Animal, kind: CallKind, range: number) => void;
     private byId = new Map<number, Animal>();
     private grid = new Map<number, Animal[]>();
     private meat = new Map<number, number>();
@@ -164,10 +166,12 @@ export class Animals {
         const src = typeof from === "number" ? this.byId.get(from) : this.entities.find(e => e.id === from);
         if (src) a.memory.threat = { x: src.x, z: src.z, id: from, at: this.time };
         if (damage > .02) a.next = this.time;
+        if (damage > .03 && a.alive && this.time - a.lastCall > .8) this.call(a, "hurt");
         if (!a.alive) {
             a.action = "dead"; a.phase = ""; a.vx = a.vz = a.vy = 0;
             a.y = this.world.height(a.x, a.z);
             this.meat.set(a.id, a.body.mass);
+            this.call(a, "death");
             this.emit({ kind: "death", x: a.x, y: a.y, z: a.z, loud: 60, about: a.id, source: from });
             return;
         }
@@ -221,9 +225,54 @@ export class Animals {
             if (a.bleed > 0) { this.hurt(a, a.bleed * dt, a.bleedFrom); if (!a.alive) continue; }
             if (this.time >= a.next) this.think(a);
             this.move(a, dt);
+            this.voice(a);
         }
         this.thinkClock += dt;
         if (this.thinkClock > 1) { this.stats.thinks = Math.round(this.thinkCount / this.thinkClock); this.thinkCount = 0; this.thinkClock = 0; }
+    }
+
+    // ---------------------------------------------------------------- calls
+    /** now and then: idle calls on a timer, alarm / angry on the change, a lost young cries, kin answer late */
+    private voice(a: Animal) {
+        const v = a.preset.voice, now = this.time;
+        if (!v) return;
+        const act = a.action;
+        if (a.nextCall < 0) a.nextCall = now + v.every[0] * a.rnd() + v.every[1] * a.rnd() * .5;
+        if (act !== a.callAct) {
+            const was = a.callAct; a.callAct = act;
+            if (was !== undefined && now - a.lastCall > 3) {
+                if (act === "flee" && a.rnd() < .5) return this.call(a, "alarm");
+                if ((act === "attack" || act === "defend") && a.rnd() < .7) return this.call(a, "angry");
+            }
+        }
+        if (act === "sleep") return;
+        if (a.answer && now >= a.answer.at) { const k = a.answer.kind; a.answer = undefined; return this.call(a, k, true); }
+        if (now < a.nextCall) return;
+        a.nextCall = now + v.every[0] + (v.every[1] - v.every[0]) * a.rnd();
+        const mother = a.young && a.mother ? this.byId.get(a.mother) : undefined;
+        if (mother && Math.hypot(mother.x - a.x, mother.z - a.z) > 15) { a.nextCall = now + 4 + a.rnd() * 6; return this.call(a, "young"); }
+        this.call(a, "idle");
+    }
+
+    /** it calls: the game hears it; kin in earshot may answer (answers aren't answered) */
+    call(a: Animal, kind: CallKind, isAnswer = false) {
+        const v = a.preset.voice;
+        if (!v) return;
+        a.lastCall = this.time;
+        const range = v.range * (a.young ? .6 : 1) * (kind === "alarm" || kind === "angry" || kind === "hurt" ? 1.3 : 1);
+        this.oncall?.(a, kind, range);
+        if (isAnswer || (kind !== "idle" && kind !== "young")) return;
+        let n = 0;
+        for (const b of this.animals) {
+            if (b === a || !b.alive || b.preset !== a.preset || b.action === "sleep" || b.answer || this.time - b.lastCall < 5) continue;
+            const d = Math.hypot(b.x - a.x, b.z - a.z);
+            if (d > range * .6) continue;
+            const mom = kind === "young" && a.mother === b.id;
+            if (!mom && (n >= 2 || b.rnd() > (v.answer ?? 0))) continue;
+            n++;
+            b.answer = { at: this.time + .7 + b.rnd() * 2.5 + d / 340, kind: "idle" };
+            b.nextCall = Math.max(b.nextCall, this.time + v.every[0]);
+        }
     }
 
     // ---------------------------------------------------------------- detail

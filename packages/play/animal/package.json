@@ -66,7 +66,9 @@
     "@polywar/world": "*",
     "@polywar/nature-assets": "*",
     "@polywar/water": "*",
-    "@polywar/ragdoll": "*"
+    "@polywar/ragdoll": "*",
+    "@polywar/animal-audio": "*",
+    "@papit/audio": "*"
   },
   "browserslist": [
     "defaults",

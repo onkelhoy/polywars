@@ -1,4 +1,4 @@
-import type { Body, Preset } from "./types";
+import type { Body, Preset, Voice } from "./types";
 
 /** a medium sized land body to start from */
 const body = (b: Partial<Body>): Body => ({
@@ -185,3 +185,15 @@ export const PRESETS: Record<string, Preset> = {
         traits: { aggression: [.7, .9], flock: 0, curiosity: [.3, .5], fear: [0, .05], empathy: 0, playful: 0, intelligence: .4, territorial: [.7, .9], berserk: [.5, .8], wary: .2, wild: 1, focus: [.6, .8], patience: [.3, .5], stealth: .1, risk: [.6, .8] },
     },
 };
+
+/** range m, idle gap s, answer chance: one moo now and then, a kin or two may answer */
+const VOICES: Record<string, Voice> = {
+    cattle: { range: 160, every: [60, 240], answer: .3 }, sheep: { range: 90, every: [40, 160], answer: .35 }, goat: { range: 90, every: [50, 180], answer: .3 },
+    chicken: { range: 50, every: [20, 90], answer: .2 }, goose: { range: 90, every: [30, 120], answer: .4 }, pig: { range: 60, every: [40, 150], answer: .25 },
+    horse: { range: 150, every: [90, 300], answer: .3 }, deer: { range: 120, every: [120, 400], answer: .2 }, wolf: { range: 600, every: [180, 600], answer: .7 },
+    fox: { range: 200, every: [200, 600] }, bear: { range: 200, every: [150, 500] }, dog: { range: 200, every: [60, 240], answer: .2 }, cat: { range: 40, every: [120, 400] },
+    crow: { range: 200, every: [15, 60], answer: .4 }, dolphin: { range: 80, every: [30, 120], answer: .3 },
+    velociraptor: { range: 200, every: [40, 140], answer: .5 }, triceratops: { range: 300, every: [90, 300], answer: .3 }, stegosaurus: { range: 250, every: [120, 400], answer: .2 },
+    apatosaurus: { range: 800, every: [120, 400], answer: .4 }, parasaurolophus: { range: 1000, every: [60, 240], answer: .5 }, trex: { range: 800, every: [120, 360] },
+};
+for (const [id, v] of Object.entries(VOICES)) if (PRESETS[id]) PRESETS[id].voice ??= v;
