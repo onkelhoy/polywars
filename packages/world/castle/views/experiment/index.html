@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>castle | experiment</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+<body>
+    <pw-viewport near=".3" far="3000" speed="20">
+    <aside>
+        <h1>castle</h1>
+        <output id="info"></output>
+        <label>seed <input id="seed" type="number" min="0" step="1" value="1" /></label>
+        <label>style <select id="style"><option>random</option><option>stone</option><option>gothic</option><option>ruin</option></select></label>
+        <label>radius m <input id="radius" type="range" min="25" max="80" step="5" value="45" /></label>
+        <label>hill m <input id="hill" type="range" min="0" max="25" step="1" value="8" /></label>
+        <label>wobble <input id="wobble" type="range" min="0" max="1" step=".1" value=".5" /></label>
+        <label>houses max <input id="houses" type="number" min="0" max="20" value="6" /></label>
+        <label>moat <input id="moat" type="checkbox" checked /></label>
+        <label>inner wall <input id="inner" type="checkbox" checked /></label>
+        <label>stables <input id="stables" type="checkbox" checked /></label>
+        <label>training <input id="training" type="checkbox" checked /></label>
+        <label>artillery <input id="artillery" type="checkbox" checked /></label>
+        <label>garden <input id="garden" type="checkbox" checked /></label>
+        <label>market <input id="market" type="checkbox" checked /></label>
+        <label>banners <input id="banners" type="checkbox" checked /></label>
+        <label>show grid <input id="grid" type="checkbox" /></label>
+    </aside>
+    </pw-viewport>
+</body>
+</html>

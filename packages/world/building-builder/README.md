@@ -57,20 +57,6 @@ View: **export all .glb** writes every variant shown as `<build code>.glb` into 
 
 tri = `off` / `on` / `random` (chance in `CHANCE`, default .5). A feature that does not fit is reported `false` in `features`.
 
-## castle
-
-```js
-import { castle, CASTLE_DEFAULTS, castleSource, compose } from "@polywar/building-builder";
-const c = castle({ ...CASTLE_DEFAULTS, style: "gothic" }, 7); // { pieces, zones, features }
-const gltf = await compose(c.pieces, castleSource("/assets/models"));
-```
-
-Castle kit + village / farm / dungeon / nature / horse props. Metres, centre at origin, gate on +Z. View `views/castle`.
-Outer wall polygon (`sides`, radius `size`), towers on corners, gate + door, optional inner ring round the keep (`rings` 2), moat (zone + bridge), banners.
-Courtyard quadrants -> `stables` (fenced pen, stall dividers, hay, horses), `training` (targets, dummies), `garden` (trees, rocks), `market` (stalls, near the gate); `artillery` = cannon stand-ins + stone piles. `zones` returns the rects (for the city builder: hill + village).
-Styles: `fort` (plain, watchtowers), `stone` (bricks, square towers), `gothic` (tall walls, round / pointy), `ruin` (gaps, broken columns, bones).
-Rough: flat ground, no moat mesh, no cannon asset (log on a crate).
-
 ## code
 
 `encode(settings, seed)` -> `m2.<seed>.<width depth floors min/max>.<shape roof windows>.<tris base 3>` (base 36). `decode` reads it back.

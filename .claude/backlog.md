@@ -93,7 +93,7 @@ Imported from the owner's .blend (`tools/blender/packs/training-camp.py`), view 
 - [ ] tents / trees collision (decor now)
 
 ## World
-- [ ] Castle follow ups: castle on a hill + village below (city builder, uses `castle().zones`), moat water mesh, cannon asset, rename `building-builder` -> `builder`.
+- [ ] Castle follow ups (`@polywar/castle`): city places a castle in an area (hill + village below), city walls via `walls()`, moat water mesh, cannon asset, wooden palisade (fort) style, side paths in the yard.
 - Save / load a generated world (skip generation): bake to a file / model, later pass over the network.
 - Pistol two hand hold: support hand cups the grip hand (now palm up like a fore end); aimed the right forearm crosses the view (pistol held close, arms bent).
 - Per gun hand frames (axis / palm / radius / finger targets) in weapon.json `hands`, set from the hand editor (H).
