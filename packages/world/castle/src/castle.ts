@@ -40,6 +40,7 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     const style: CastleStyle = o.style === "random" ? rng.fork("style").pick(["stone", "gothic", "ruin", "bastion"] as const)! : o.style;
     const type: CastleType = o.type === "random" ? rng.fork("type").pick(["town", "town", "fortress", "palace"] as const)! : o.type;
     const kit = KITS[style], TOY = 2.5; // TOY: scale of the small castle kit props (bridge, targets)
+    const standins: Placement[] = [];
     const pieces: Placement[] = [], props: Prop[] = [], edits: CastleEdit[] = [], zones: CastleZone[] = [], fences: CastleLayout["fences"] = [];
     const PROP = /^(props\/|nature\/|animals\/|buildings\/dungeon\/|buildings\/castle\/(Target|TargetWithArrows|Dummy|Well|Cannon|MarketTent|Gravestone|GraveCross|Guillotine)$)/;
     const put = (piece: string, x: number, y: number, z: number, deg = 0, s = 1) => {
@@ -233,7 +234,7 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         }
     if (o.banners) for (const t of ring.towers) if (kit.outer.flat.includes(t.piece)) put(V + "banner", t.x, t.top - .2, t.z, t.yaw - 90);
 
-    return { seed: o.seed, style, type, outline, gates, zones, pieces, props, fences, street, edits };
+    return { seed: o.seed, style, type, outline, gates, zones, pieces, standins, props, fences, street, edits };
 
     // ---- areas: q.side = which side of the street; "in" = -side (toward the street), "out" = +side ----
     function yOf(q: Slot) { return h(...at(q.u, q.v)); }
@@ -409,6 +410,12 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         put(V + "woodpile", wx, h(wx, wz), wz, toward(-q.side, 0));
     }
     function fill(q: Slot, r: Random) {
+        if (o.fill)
+        {
+            const [x, z] = at(q.u, q.v), out = o.fill({ poly: q.corners, street: { line: street, width: STREET }, y: h(x, z), seed: r.uint() >>> 0 });
+            pieces.push(...out.pieces); standins.push(...(out.standins ?? [])); props.push(...out.props); edits.push(...out.edits);
+            return;
+        }
         // left for the city; until then a house row on the street edge
         const d = 6;
         houseRow(q.u - q.side * (q.w / 2 - d / 2 - .5), q.v - q.d / 2, q.v + q.d / 2, -q.side, d, r);

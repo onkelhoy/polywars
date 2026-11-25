@@ -11,8 +11,11 @@ export type Quality = "low" | "medium" | "high";
 export type WorldSettings = { terrain: Partial<TerrainSettings>; ecosystem: Partial<EcosystemSettings>; sites?: Partial<SitesOptions>; roads?: Partial<RoadsOptions>; hydrology?: Partial<HydrologyOptions>;
     /** extra farm areas (metres), beside the ones on farm sites */
     farms?: { x: number; z: number; radius: number }[];
-    /** castles on hills by the cities (`@polywar/castle`): `perCity` 0 = none, `radius` metres, `farms` round each */
-    castles?: { perCity?: number; radius?: number; farms?: number } };
+    /**
+     * towns on the town sites (`@polywar/settlement`): village sites become hamlets / villages, city sites towns, cities,
+     * castle towns (`castle` chance) or hill towns (`hill` chance, when a hill is near); `off` = none
+     */
+    settlements?: { castle?: number; hill?: number; off?: boolean } };
 
 /** Per player, not part of the world: how much is drawn. */
 export type WorldView = {

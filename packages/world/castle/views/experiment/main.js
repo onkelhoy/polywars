@@ -20,22 +20,22 @@ await demo.ready;
 const layer = demo.layer, gl = layer.gl;
 const renderer = new Renderer(layer);
 // painterly post pass over the scene; grass is drawn after it (stays crisp)
-const paint = new Painterly(layer, { mode: 'plain', radius: 3, shift: .8 });
+const paint = new Painterly(layer, { shift: .8, posterize: 4 });
 renderer.light.fogDensity = .0012;
 renderer.light.fogColor = linear('#a9bfd3');
 renderer.light.sunDirection = [.45, .64, .62];
 // warmer, more contrast: less flat blue ambient, stronger warm sun
 Object.assign(renderer.light, { sunColor: [1, .86, .66], sunStrength: 1.3, ambient: .42, sky: [.5, .58, .72], ground: [.36, .3, .22] });
-// castle stone: warm and a bit darker, toon bands + grit like the props
-const STONE = { tint: [.88, .83, .75, 1], surface: { bands: 3, soft: .4, grit: .09 } };
+// castle stone: warm and a bit darker, toon bands like the props
+const STONE = { tint: [.88, .83, .75, 1], surface: { bands: 3, soft: .4 } };
 
 // castle props (paths under models; nature has LOD files)
 const url = (name, lod) => lod && !name.startsWith('nature/') && !name.startsWith('buildings/farm/') ? undefined : `/assets/models/${name}${lod ? `.lod${lod}` : ''}.glb`;
 const KIND = a => a.startsWith('nature/Rock') ? 'rock' : a.startsWith('nature/') ? 'tree' : 'prop';
-const scatter = new Scatter(renderer, url, { quality: $('#quality').value, surface: { grit: .08 }, distance: { building: 1500, tree: 900, rock: 400, prop: 300, crop: 120, default: 300 } });
+const scatter = new Scatter(renderer, url, { quality: $('#quality').value, distance: { building: 1500, tree: 900, rock: 400, prop: 300, crop: 120, default: 300 } });
 // the land round it: the world's ecosystem
 const nature = await loadNature();
-const wild = new Scatter(renderer, (name, lod) => modelUrl(nature, name, lod), { quality: $('#quality').value, surface: { grit: .08 } });
+const wild = new Scatter(renderer, (name, lod) => modelUrl(nature, name, lod), { quality: $('#quality').value });
 const eco = new Ecosystem(nature, { seed: 1 });
 const GRASS = { settings: { density: 32, sizeScale: 2.6, softBands: .25, lod: 0, falloff: 2 }, look: { bands: 3 }, bladeShare: .25, variation: .16 };
 const grass = new Grass(layer, { ...GRASS, settings: { ...GRASS.settings, distance: 200, maxTufts: 700_000 }, quality: $('#quality').value });
@@ -208,7 +208,7 @@ function plant() {
     });
 }
 
-for (const el of document.querySelectorAll('aside input, aside select')) if (!['grass', 'quality', 'grid', 'paint', 'pmode', 'pradius', 'pshift'].includes(el.id)) el.onchange = build;
+for (const el of document.querySelectorAll('aside input, aside select')) if (!['grass', 'quality', 'grid', 'paint', 'pmode', 'pradius', 'psize', 'pposter', 'pamount', 'pshift'].includes(el.id)) el.onchange = build;
 $('#quality').onchange = e => { for (const s of [scatter, wild]) s.set({ quality: e.target.value }); grass.set({ quality: e.target.value }); };
 build();
 
@@ -223,11 +223,11 @@ const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 demo.draw = camera => {
     const painted = on('paint');
     if (painted) {
-        Object.assign(paint.options, { mode: $('#pmode').value, radius: +$('#pradius').value, shift: +$('#pshift').value });
+        Object.assign(paint.options, { mode: $('#pmode').value, radius: +$('#pradius').value, size: +$('#psize').value, posterize: +$('#pposter').value, amount: +$('#pamount').value, shift: +$('#pshift').value });
         paint.begin();
     }
     renderer.begin(camera, [...renderer.light.fogColor.map(c => Math.pow(c, 1 / 2.2)), 1]);
-    if (!terrain) { if (painted) paint.end(); return; }
+    if (!terrain) { if (painted) paint.end(camera); return; }
     if (bake) { const a = terrain.bakeAlbedo(2048, renderer.light); if (a) { grass.ground(a); bake = false; } }
     terrain.draw(camera, renderer.light, demo.time);
     const e = camera.worldPosition, ex = e ? e.x ?? e[0] : 0, ez = e ? e.z ?? e[2] : 0, ey = e ? e.y ?? e[1] : 0;
@@ -239,7 +239,7 @@ demo.draw = camera => {
     if (fenceGPU) renderer.draw(fenceGPU, I);
     scatter.draw(camera, demo.time);
     wild.draw(camera, demo.time);
-    if (painted) paint.end();
+    if (painted) paint.end(camera);
     if (e) grass.follow(ex, ez);
     if (on('grass')) grass.draw(camera, renderer.light, demo.time);
 };

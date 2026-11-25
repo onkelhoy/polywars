@@ -9,7 +9,9 @@ import type { CityArea, CityEdit, CityKind, CityLayout, CityOptions, CitySize, G
 
 export const CITY_SIZES = ["hamlet", "village", "town", "city"] as const;
 export const CITY_KINDS = ["whole", "centre", "oldtown", "village"] as const;
-export const CITY_DEFAULTS: CityOptions = { seed: 1, size: "town", kind: "whole", farms: true, skip: [] };
+export const CITY_DEFAULTS: CityOptions = { seed: 1, size: "town", kind: "whole", farms: true, skip: [], walls: "auto", wallStep: 13, wallGate: 24.6, avoid: [], streets: [], maxSlope: .28 };
+/** walls per size when "auto": villages open, towns one ring, cities an old inner ring + an outer one */
+const AUTO_WALLS: Record<CitySize, number> = { hamlet: 0, village: 0, town: 1, city: 2 };
 
 const VILLAGE = "buildings/modular-village/", C = "buildings/castle/", V = "props/village/", N = "nature/";
 const kit = (p: string) => BAKED.has(p) ? `${VILLAGE}baked/${p}/model` : VILLAGE + p;
@@ -38,8 +40,9 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     const h = (x: number, z: number) => ground.height(x, z);
     const n1 = simplex(o.seed * 7 + 1), n2 = simplex(o.seed * 7 + 2), wig = simplex(o.seed * 7 + 3);
     const hc = h(cx, cz);
-    const allowed = (x: number, z: number) => area.poly ? inside(area.poly, x, z) : Math.hypot(x - cx, z - cz) < R * 1.25;
-    const urban = (x: number, z: number) => area.poly ? inside(area.poly, x, z) : Math.hypot(x - cx, z - cz) < R;
+    const kept = (x: number, z: number) => o.avoid.every(a => Math.hypot(x - a.x, z - a.z) > a.r);
+    const allowed = (x: number, z: number) => kept(x, z) && (area.poly ? inside(area.poly, x, z) : Math.hypot(x - cx, z - cz) < R * 1.25);
+    const urban = (x: number, z: number) => kept(x, z) && (area.poly ? inside(area.poly, x, z) : Math.hypot(x - cx, z - cz) < R);
 
     const density = (x: number, z: number) => {
         const r = Math.hypot(x - cx, z - cz) / R;
@@ -60,10 +63,11 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     const put = (asset: string, x: number, z: number, yaw = 0, scale = 1, y = h(x, z)) => props.push({ asset, x, y, z, yaw, scale });
     const piece = (p: string, x: number, z: number, yaw: number, s = 1, y = h(x, z)) => pieces.push({ piece: p, matrix: place(x, y, z, yaw, s) });
 
-    function addStreet(line: Line, kind: StreetKind) {
+    const given = new Set<Street>();
+    function addStreet(line: Line, kind: StreetKind, width = WIDTH[kind], hw = width / 2) {
         if (line.length < 2) return;
-        const i = streets.length, hw = WIDTH[kind] / 2;
-        streets.push({ line, width: WIDTH[kind], kind });
+        const i = streets.length;
+        streets.push({ line, width, kind });
         for (let k = 0; k + 1 < line.length; k++)
         {
             const [ax, az] = line[k], [bx, bz] = line[k + 1];
@@ -123,6 +127,9 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
         addStreet([...sq, sq[0]], "ring");
     }
 
+    // streets that are already there (a castle's main street): houses line them, no paint
+    for (const g of o.streets) { addStreet(g.line, g.kind, g.width); given.add(streets[streets.length - 1]); }
+
     // ---- main roads out (and in from the entries) ----
     const a0 = rng.float(0, Math.PI * 2), mains: Line[] = [];
     for (let i = 0; i < S.mains; i++)
@@ -136,6 +143,11 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
         const line = walk(ex, ez, Math.atan2(cz - ez, cx - ex), Math.hypot(cx - ex, cz - ez) * 1.5, "main", { join: true, target: [cx, cz] });
         mains.push(line); addStreet(line, "main");
     }
+    // ---- city walls: rings just outside the ring roads, a gate where a main road crosses; segments block houses and lanes ----
+    const wallCount = area.poly ? 0 : o.walls === "auto" ? AUTO_WALLS[o.size] : o.walls === "two" ? 2 : o.walls === "one" ? 1 : 0;
+    const wallAt = wallCount === 2 ? [S.rings[0] ?? .33, S.rings[1] ?? .66] : wallCount === 1 ? [S.rings[S.rings.length - 1] ?? .6] : [];
+    const cityWalls: CityLayout["walls"] = [];
+    for (const f of wallAt) cityWalls.push(wallRing(f));
     // ---- rings: wobbly loops that keep to the contour a bit ----
     for (const f of S.rings)
     {
@@ -170,6 +182,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     }
     for (const s of streets)
     {
+        if (given.has(s)) continue;
         const centre = s.line.some(([x, z]) => density(x, z) > .5);
         edits.push({ kind: "path", line: s.line, width: s.width, paint: s.kind === "alley" || s.kind === "lane" ? (centre ? "cobble" : "dirt") : (centre || s.kind === "main" ? "cobble" : "gravel"), closed: false });
     }
@@ -356,6 +369,8 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
                 if (placed) break;
             }
             if (!placed) { u += 1.5; continue; }
+            // too steep for a house: leave it green
+            { const ys = placed.poly.map(([x, z]) => h(x, z)); if (Math.max(...ys) - Math.min(...ys) > o.maxSlope * Math.max(w, d) + .4) { u += 2; continue; } }
             const floors = clamp(Math.round(.6 + dens * 2.2 + rich * 1.1 + (gable ? .5 : 0) + hr.float(-.6, .6)), 1, o.size === "hamlet" ? 2 : 4);
             const main = s.kind === "main" || s.kind === "ring";
             const big = o.size !== "hamlet";
@@ -427,7 +442,41 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     const edited = cityGround(ground, edits);
     for (const p of props) p.y += edited.height(p.x, p.z) - h(p.x, p.z);
 
-    return { seed: o.seed, size: o.size, kind: o.kind, x: cx, z: cz, radius: R, streets, lots, landmarks, pieces, standins, props, edits, farms, yards: yardCount, wealth, density };
+    return { seed: o.seed, size: o.size, kind: o.kind, x: cx, z: cz, radius: R, walls: cityWalls, streets: streets.filter(s => !given.has(s)), lots, landmarks, pieces, standins, props, edits, farms, yards: yardCount, wealth, density };
+
+    /** a wall ring at f * R + 8 m (outside the ring road of that radius), gates of `wallGate` metres where the mains cross */
+    function wallRing(f: number) {
+        const ringR = (a: number) => (f * R + 8) * (1 + .16 * n2(Math.cos(a) * 1.3 + f * 9, Math.sin(a) * 1.3));
+        const pt = (a: number): [number, number] => [cx + Math.cos(a) * ringR(a), cz + Math.sin(a) * ringR(a)];
+        // crossings with the main roads: angle where a main's point passes the ring radius
+        const cross: number[] = [];
+        for (const line of mains) for (let k = 0; k + 1 < line.length; k++)
+        {
+            const [ax, az] = line[k], [bx, bz] = line[k + 1];
+            const da = Math.hypot(ax - cx, az - cz) - ringR(Math.atan2(az - cz, ax - cx)), db = Math.hypot(bx - cx, bz - cz) - ringR(Math.atan2(bz - cz, bx - cx));
+            if (Math.sign(da) === Math.sign(db)) continue;
+            const t = da / (da - db), x = ax + (bx - ax) * t, z = az + (bz - az) * t, a = Math.atan2(z - cz, x - cx);
+            if (!cross.some(c => Math.abs(angDiff(c, a)) < .2)) cross.push(a);
+            break;
+        }
+        const half = cross.map(a => o.wallGate / 2 / ringR(a));
+        const line: Line = [], gates: number[] = [];
+        const r0 = f * R + 8, steps = Math.max(12, Math.round(Math.PI * 2 * r0 / o.wallStep));
+        // walk the angles; inside a gate's span emit its two ends only
+        const marks: { a: number; gate?: number }[] = [];
+        for (let i = 0; i < steps; i++) { const a = -Math.PI + (i + .5) / steps * Math.PI * 2; if (cross.every((c, g) => Math.abs(angDiff(c, a)) > half[g] + o.wallStep * .45 / r0)) marks.push({ a }); }
+        cross.forEach((c, g) => { marks.push({ a: norm(c - half[g]), gate: g }); marks.push({ a: norm(c + half[g]) }); });
+        marks.sort((p, q) => p.a - q.a);
+        for (const m of marks) { if (m.gate !== undefined) gates.push(line.length); line.push(pt(m.a)); }
+        // the wall blocks lanes and houses (lanes stop at it, the mains pass the gates)
+        for (let i = 0; i < line.length; i++)
+        {
+            if (gates.includes(i)) continue;
+            const [ax, az] = line[i], [bx, bz] = line[(i + 1) % line.length], hw = 3;
+            segs.add({ ax, az, bx, bz, hw, street: -2 }, Math.min(ax, bx) - hw, Math.min(az, bz) - hw, Math.max(ax, bx) + hw, Math.max(az, bz) + hw);
+        }
+        return { line, gates, radius: r0 };
+    }
 
     function yards() {
         const b = { x0: cx - R * 1.3, z0: cz - R * 1.3 }, n = Math.ceil(R * 2.6), cell = 1, N = n * n;
@@ -521,6 +570,8 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
 
 /** wall paints (renderer PAINTS index) by wealth: white / sky / lilac / rose for the rich, plaster / ochre / sand for the poor */
 const RICH = [4, 4, 3, 8, 2, 0], MID = [0, 0, 1, 7, 2, 5, 9, 6], POOR = [0, 0, 7, 1, 6];
+const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const norm = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const RANK: Record<StreetKind, number> = { main: 0, ring: 1, lane: 2, alley: 3 };
 /** density by distance (0 centre .. 1 edge) per kind */
 const KIND: Record<CityKind, (r: number) => number> = {

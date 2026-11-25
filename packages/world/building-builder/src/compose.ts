@@ -51,3 +51,18 @@ export async function compose<P extends string = PieceName>(pieces: { piece: P; 
     }
     return gltf;
 }
+
+/** kit piece kinds for drawing: far stand-ins, small bits (near only), walls + roofs (shell) */
+const DETAIL = /(Wall_Prop|Prop_|Accent|Support|Wood_|Chimney|Canopy|Kit_Window|Baseboard|Curb|Waterwheel|Sewer|Gravestone|GraveCross|Banner|Torch)/;
+export const kitKind = (piece: string) => piece.includes("/standin/") ? "far" : DETAIL.test(piece) ? "detail" : "shell";
+/**
+ * Where a placed piece's lod lives (`<base><piece>.lodN.glb`, base like `/assets/models/`): stand-ins and baked pieces have none,
+ * roofs never thin out (a house is its roof from afar), castle kit pieces go to lod 3, the rest to lod 2.
+ */
+export const kitLodUrl = (base: string) => (piece: string, lod: number): string | undefined => {
+    const full = `${base}${piece}.glb`;
+    if (!lod) return full;
+    if (piece.includes("/standin/") || piece.includes("/baked/") || /\/Roof_/.test(piece)) return undefined;
+    if (lod > (piece.includes("/simplepolygon/") ? 3 : 2)) return undefined;
+    return `${base}${piece}.lod${lod}.glb`;
+};

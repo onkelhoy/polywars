@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>settlement | experiment</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+<body>
+    <pw-viewport near=".3" far="3000" speed="25">
+    <aside>
+        <h1>settlement</h1>
+        <output id="info"></output>
+        <label>terrain seed <input id="tseed" type="number" min="0" step="1" value="1" /></label>
+        <label>hills m <input id="height" type="range" min="0" max="80" step="2" value="24" /></label>
+        <label>seed <input id="seed" type="number" min="0" step="1" value="1" /></label>
+        <label>kind <select id="csize"><option>hamlet</option><option>village</option><option selected>town</option><option>city</option><option>castle</option><option>hill</option></select></label>
+        <label>hill m <input id="hill" type="range" min="0" max="60" step="2" value="0" /></label>
+        <label>walls <select id="walls"><option>auto</option><option>none</option><option>one</option><option>two</option></select></label>
+        <label>farms <input id="farms" type="checkbox" checked /></label>
+        <label>grass <input id="grass" type="checkbox" checked /></label>
+        <label>quality <select id="quality"><option>low</option><option selected>medium</option><option>high</option></select></label>
+        <label>painterly <input id="paint" type="checkbox" checked /></label>
+        <label>show wealth <input id="overlay" type="checkbox" /></label>
+        <div><button id="dice" type="button">🎲 seed</button></div>
+    </aside>
+    </pw-viewport>
+</body>
+</html>

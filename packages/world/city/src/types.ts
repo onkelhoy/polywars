@@ -26,6 +26,17 @@ export type CityOptions = {
     farms: boolean;
     /** landmarks to leave out (the castle has its own church / market) */
     skip: Landmark[];
+    /** city wall rings ("auto": by size; none with an `area.poly`) */
+    walls: "auto" | "none" | "one" | "two";
+    /** wall corner spacing and gate length (the wall kit's), metres */
+    wallStep: number;
+    wallGate: number;
+    /** keep-out circles (a castle on the hill top) */
+    avoid: { x: number; z: number; r: number }[];
+    /** streets already there: houses line them, the city paints nothing on them */
+    streets: Street[];
+    /** steepest ground a house goes on (rise / run over its lot) */
+    maxSlope: number;
 };
 
 export type Landmark = "square" | "church" | "hall" | "market" | "library" | "university" | "monument" | "stage" | "park";
@@ -45,6 +56,8 @@ export type CityEdit =
 export type CityLayout = {
     seed: number; size: CitySize; kind: CityKind;
     x: number; z: number; radius: number;
+    /** wall rings for a wall kit (castle `walls()`): closed line, gate segment indices (i -> i + 1 is one gate piece) */
+    walls: { line: Line; gates: number[]; radius: number }[];
     streets: Street[];
     lots: Lot[];
     landmarks: { kind: Landmark; x: number; z: number }[];

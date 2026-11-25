@@ -88,6 +88,14 @@ Then: ww2 tank, ww2 truck, ww2 fighter (plan each when we get there).
 - `@polywar/backyard` (world): yard mask + edges (walls / ways in) + wealth -> paths in, tree / well / coop in the open middle, clutter on the walls, washing lines, lamps. View `backyard/views/experiment` (2D). City rasterises the free ground behind houses into yards.
 - Rough: dev server needs a restart (new packages), detail kinds by name regex in the view, no shadows on kit pieces, stage still a guillotine.
 
+## Settlements round (feature/castle): needs in-game check (owner)
+- Roofs never thin out (`kitLodUrl`: no lod for `Roof_*`, stand-ins, baked; castle kit to lod 3, rest lod 2); `kitKind` shared (building-builder).
+- City: `walls` auto (hamlet / village none, town one ring, city two: old inner + outer) just outside the ring roads, gates where mains cross (`wallGate` / `wallStep` = the kit's), walls block lanes + houses; `avoid` circles, `maxSlope` (steep lots stay green), `streets` already there (roads, a castle street: lined, not painted).
+- Castle: `fill` callback (the composer builds the zone), `standins`, `Placement.paint`.
+- `@polywar/settlement` (world): hamlet / village / town / city / castle (old town in the fill zones, village at the gate outside, farms) / hill (fortress on the top, town on the slopes, main road climbs to the gate). Walls from the castle kit (`walls()`), `settlementGround`. View `settlement/views/experiment` (kind, hill, walls).
+- World: castles-everywhere gone; each town site gets a settlement (village sites: hamlet / village; city sites: hill town when a hill is near (35%), castle town (30%), else town / city), roads through become streets, pressed into the grid (moat via `pressCastle`), farms on its farm sites, nature + grass keep off, all pieces in one `KitDraw`. Setting `settlements: { castle, hill, off }` (replaces `castles`).
+- Rough: world view not looked at (headless too slow), roads still run through castle walls, the view's raised hill turns the ground pale (biome by height).
+
 ## Notes
 - Steel targets from 200 m (`STEEL_FROM` in training-camp.ts), metal sparks seen to 900 m.
 - Grass look = `assets/grass/range.json` (120 m, falloff 3).

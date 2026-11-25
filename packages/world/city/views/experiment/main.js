@@ -3,6 +3,7 @@ import { upload, loadGLTF } from '@papit/game-mesh';
 import { fencePieces, fenceGeometry, fenceModel, fenceUrl } from '@polywar/fence';
 import { Renderer } from '@polywar/renderer';
 import { KitDraw } from '@polywar/kit-draw';
+import { kitKind, kitLodUrl } from '@polywar/building-builder';
 import { city, cityGround } from '@polywar/city';
 import { generateFarm, groundEdits, cropRows } from '@polywar/farm';
 import { Scatter } from '@polywar/scatter';
@@ -25,10 +26,7 @@ renderer.light.fogColor = linear('#a9bfd3');
 renderer.light.sunDirection = [.45, .64, .62];
 Object.assign(renderer.light, { sunColor: [1, .86, .66], sunStrength: 1.3, ambient: .42, sky: [.5, .58, .72], ground: [.36, .3, .22] });
 // houses: kit pieces instanced; walls + roofs (shell) far, small bits (detail) near, one stretched block + roof (far) past the shell
-const DETAIL = /(Wall_Prop|Prop_|Accent|Support|Wood_|Chimney|Canopy|Kit_Window|Baseboard|Curb|Waterwheel|Sewer|Gravestone|GraveCross)/;
-const kindOf = p => p.includes('/standin/') ? 'far' : DETAIL.test(p) ? 'detail' : 'shell';
-const kitUrl = (p, lod) => p.includes('/standin/') || p.includes('/baked/') ? (lod ? undefined : `/assets/models/${p}.glb`) : `/assets/models/${p}${lod ? `.lod${lod}` : ''}.glb`;
-const kit = new KitDraw(renderer, kitUrl, kindOf);
+const kit = new KitDraw(renderer, kitLodUrl('/assets/models/'), kitKind);
 
 const url = (name, lod) => lod && !name.startsWith('nature/') && !name.startsWith('buildings/farm/') ? undefined : `/assets/models/${name}${lod ? `.lod${lod}` : ''}.glb`;
 const KIND = a => a.startsWith('nature/Rock') ? 'rock' : a.startsWith('nature/') ? 'tree' : 'prop';

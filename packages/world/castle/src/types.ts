@@ -9,7 +9,9 @@ export type CastleArea = {
 };
 
 /** one model: asset path under `assets/models` (no `.glb`), column-major 4x4 */
-export type Placement = { piece: string; matrix: number[] };
+export type Placement = { piece: string; matrix: number[]; /** wall paint (renderer PAINTS index) */ paint?: number };
+/** what a `fill` callback builds in a zone (a city's old town): same shapes as the castle's own */
+export type CastleFill = (zone: { poly: Line; street: { line: Line; width: number }; y: number; seed: number }) => { pieces: Placement[]; standins?: Placement[]; props: Prop[]; edits: CastleEdit[] };
 
 /** closed or open polyline, xz metres */
 export type Line = [number, number][];
@@ -60,6 +62,8 @@ export type CastleOptions = {
     banners: boolean;
     /** `fill` areas become an orchard (a small planted wood) */
     orchard?: boolean;
+    /** builds the `fill` zones (else a plain house row): the composer hands in a city */
+    fill?: CastleFill;
 };
 
 /** a named area inside the walls (xz polygon) */
@@ -87,6 +91,8 @@ export type CastleLayout = {
     zones: CastleZone[];
     /** walls, towers, buildings: may be stretched, drawn as they are */
     pieces: Placement[];
+    /** far stand-ins of the fill's houses */
+    standins: Placement[];
     /** trees, rocks, props, animals: uniform scale, instanced */
     props: Prop[];
     /** fence lines for @polywar/fence */

@@ -1,6 +1,6 @@
 import '@polywar/viewport';
 import { Renderer } from '@polywar/renderer';
-import { building, DEFAULTS } from '@polywar/building-builder';
+import { building, DEFAULTS, kitKind, kitLodUrl } from '@polywar/building-builder';
 import { KitDraw } from '@polywar/kit-draw';
 
 // a field of kit houses (instanced, full matrices, lod, far stand-ins); wall paint per house
@@ -9,8 +9,7 @@ await demo.ready;
 const renderer = new Renderer(demo.layer);
 const K = 'buildings/modular-village/', BAKED = /^(Cobblestone|Stone_Floor|Stone_Wall_)/;
 const path = p => BAKED.test(p) ? `${K}baked/${p}/model` : K + p;
-const kit = new KitDraw(renderer, (p, lod) => p.includes('/standin/') || p.includes('/baked/') ? (lod ? undefined : `/assets/models/${p}.glb`) : `/assets/models/${p}${lod ? `.lod${lod}` : ''}.glb`,
-    p => p.includes('/standin/') ? 'far' : /(Wall_Prop|Prop_|Accent|Support|Wood_|Chimney)/.test(p) ? 'detail' : 'shell');
+const kit = new KitDraw(renderer, kitLodUrl('/assets/models/'), kitKind);
 const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
 function place() {
     const n = +$('#n').value, out = [];
