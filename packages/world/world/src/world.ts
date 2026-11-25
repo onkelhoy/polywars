@@ -11,6 +11,9 @@ import { fencePieces, fenceGeometry, fenceModel, fenceUrl, type FenceModel } fro
 import { bounds } from "@polywar/sweep";
 import { roadEdge, roadHooks, type RoadHooks } from "@polywar/ways";
 import { generateSites } from "@polywar/sites";
+import { castle as layCastle, pressCastle, castleGrass, clearInstances, type CastleLayout } from "@polywar/castle";
+import { compose } from "@polywar/building-builder";
+import { Model } from "@polywar/renderer";
 import { cropRows, generateFarm, groundEdits, zoneAt, type FarmLayout } from "@polywar/farm";
 import { hydrologyHooks, type HydrologyHooks } from "@polywar/hydrology";
 import type { TerrainHooks } from "@polywar/terrain";
@@ -100,6 +103,12 @@ export class World {
     private extraFarms: { x: number; z: number; radius: number }[] = [];
     /** farms on the farm sites (laid out in the terrain pipeline, after roads) */
     farms: { layout: FarmLayout; edits: ReturnType<typeof groundEdits>; zone: ReturnType<typeof zoneAt> }[] = [];
+    /** castles by the cities (laid out in the terrain pipeline, before the farms) */
+    castles: { layout: CastleLayout; edits: ReturnType<typeof pressCastle>; x: number; z: number; radius: number }[] = [];
+    /** castle walls + buildings, one composed model per LOD level each */
+    private castleModels: { x: number; z: number; r: number; levels: Model[] }[] = [];
+    private castleTicket = 0;
+    private castleOptions: { perCity: number; radius: number; farms: number };
     /** made on first use of `view.wire` */
     private wire?: Wire;
     /** after the nature is grown (terrain or ecosystem change) */
@@ -109,6 +118,7 @@ export class World {
         this.v = { quality: "medium", grass: true, props: true, roads: true, rivers: true, sites: false, style: "pixel", wire: "off", ...view };
         const s = typeof settings === "string" ? World.parse(settings) : settings;
         this.extraFarms = s.farms ?? [];
+        this.castleOptions = { perCity: 1, radius: 55, farms: 2, ...(s.castles ?? {}) };
         this.ecosystem = new Ecosystem(nature, s.ecosystem ?? {});
         this.scatter = new Scatter(renderer, (name, lod) => modelUrl(nature, name, lod), { quality: this.v.quality });
         const models = nature.base.replace(/[^/]+\/$/, "");
@@ -202,6 +212,18 @@ export class World {
         if (this.v.sites && this.siteMesh) this.renderer.draw(this.siteMesh, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], { unlit: true }, this.renderer.gl.LINES);
         p?.begin("props");
         if (this.v.roads) this.built.draw(view, time, wire ? { fill, part: (m, model, instances) => parts.push([m, model, { ...instances }]) } : {});
+        if (this.v.props && fill && this.castleModels.length)
+        {
+            const e = view.worldPosition ?? { x: 0, y: 0, z: 0 }, planes = frustum(view.projectionMatrix, view.viewMatrix);
+            for (const c of this.castleModels)
+            {
+                const y = this.terrain.groundAt(c.x, c.z);
+                if (!visible(planes, c.x, y, c.z, c.r + 20)) continue;
+                const dist = Math.hypot(c.x - e.x, y - e.y, c.z - e.z) - c.r;
+                const l = dist > 650 ? 3 : dist > 320 ? 2 : dist > 140 ? 1 : 0;
+                c.levels[Math.min(l, c.levels.length - 1)].draw(this.renderer, undefined, { tint: [.88, .83, .75, 1] });
+            }
+        }
         if (this.v.props) this.farmBuilt.draw(view, time, wire ? { fill, part: (m, model, instances) => parts.push([m, model, { ...instances }]) } : {});
         if (this.v.props) this.scatter.draw(view, time, wire ? { fill, part: (m, model, instances) => parts.push([m, model, { ...instances }]) } : {});
         p?.end();
@@ -347,7 +369,7 @@ export class World {
     /** farm fences from the fence kit (`@polywar/fence`): pieces sheared to the ground, posts never doubled; added to the fence tiles when loaded */
     private async farmFences() {
         const mine = ++this.fenceTicket;
-        const lines = this.farms.flatMap(({ layout }) => layout.fences.map((points, i) => ({ points, style: layout.fenceStyles[i] ?? "1" })));
+        const lines = [...this.farms.flatMap(({ layout }) => layout.fences.map((points, i) => ({ points, style: layout.fenceStyles[i] ?? "1" }))), ...this.castles.flatMap(c => c.layout.fences)];
         if (!lines.length) return;
         const pieces = fencePieces(lines), loaded = new Map<string, FenceModel | null>();
         const base = `${this.modelsBase}buildings/farm/fences`;
@@ -366,8 +388,9 @@ export class World {
     }
 
     /** farm sites: lay out a farm each and press its flatten pads into the height grid */
-    private layFarms(d: { n: number; cell: number; size: number; height: Float32Array; water: Uint8Array }) {
+    private layFarms(d: { n: number; cell: number; size: number; height: Float32Array; water: Uint8Array; surface: Float32Array; rivers?: { points: [number, number, number, number][] }[] }) {
         this.farms = [];
+        this.layCastles(d);
         const base = d.height.slice(), h0 = d.size / 2;
         const at = (a: Float32Array | Uint8Array, x: number, z: number) => {
             const fx = Math.max(0, Math.min(d.n - 1.001, (x + h0) / d.cell)), fz = Math.max(0, Math.min(d.n - 1.001, (z + h0) / d.cell));
@@ -396,8 +419,18 @@ export class World {
             this.farms.push({ layout, edits, zone: zoneAt(layout) });
             placed.push({ x, z, r: room });
         };
-        const placed: { x: number; z: number; r: number }[] = [];
+        const placed: { x: number; z: number; r: number }[] = this.castles.map(c => ({ x: c.x, z: c.z, r: c.radius + 35 }));
         for (const f of this.extraFarms) lay(f.x, f.z, f.radius, 1);
+        // farms round each castle, toward its gate side
+        for (const c of this.castles) {
+            const g = c.layout.gates[0], ga = Math.atan2(g.x - c.x, g.z - c.z), fr = FARM_RADIUS;
+            for (let f = 0; f < this.castleOptions.farms; f++) {
+                const a = ga + (f % 2 ? 1 : -1) * (.7 + Math.floor(f / 2) * .9), dist = c.radius + 40 + fr, x = c.x + Math.sin(a) * dist, z = c.z + Math.cos(a) * dist;
+                if (Math.abs(x) > h0 - fr || Math.abs(z) > h0 - fr || ground.water(x, z)) continue;
+                if (placed.some(o => Math.hypot(o.x - x, o.z - z) < o.r + fr * .8)) continue;
+                lay(x, z, fr, c.layout.seed * 7 + f);
+            }
+        }
         const towns = this.roads.sites.filter(s => s.kind === "city" || s.kind === "village");
         // heaviest farm sites first; a farm too close to a placed one is dropped (its land is that farm's)
         for (const s of this.roads.sites.filter(s => s.kind === "farm").sort((a, b) => b.weight - a.weight)) {
@@ -406,6 +439,81 @@ export class World {
             for (const o of placed) room = Math.min(room, Math.hypot(o.x - s.x, o.z - s.z) - o.r);
             if (room < FARM_MIN) continue;
             lay(s.x, s.z, room, s.id + 1);
+        }
+    }
+
+    /** a castle on the best hill by each city: high over its surroundings, flat on top, dry, off the roads */
+    private layCastles(d: { n: number; cell: number; size: number; height: Float32Array; water: Uint8Array; surface: Float32Array; rivers?: { points: [number, number, number, number][] }[] }) {
+        this.castles = [];
+        const o = this.castleOptions;
+        if (!o.perCity) return;
+        const base = d.height.slice(), h0 = d.size / 2, R = o.radius;
+        const height = (x: number, z: number) => {
+            const fx = Math.max(0, Math.min(d.n - 1.001, (x + h0) / d.cell)), fz = Math.max(0, Math.min(d.n - 1.001, (z + h0) / d.cell));
+            const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * d.n + i;
+            return (base[k] * (1 - u) + base[k + 1] * u) * (1 - v) + (base[k + d.n] * (1 - u) + base[k + d.n + 1] * u) * v;
+        };
+        const wet = (x: number, z: number) => d.water[Math.round((z + h0) / d.cell) * d.n + Math.round((x + h0) / d.cell)] > 0;
+        const edge = this.roads.roads ? roadEdge(this.roads.roads, R + 20) : undefined;
+        const ways = this.roads.roads?.network.roads ?? [];
+        // nearer the city scores a bit more (a castle watches its town)
+        const towns = this.roads.sites.filter(s => s.kind === "city" || s.kind === "village");
+        for (const city of this.roads.sites.filter(s => s.kind === "city"))
+            for (let n = 0; n < o.perCity; n++)
+            {
+                let best: { x: number; z: number; score: number } | null = null;
+                for (let ring = 30; ring <= 450; ring += 40) for (let k = 0; k < 32; k++)
+                {
+                    const a = (k + (ring / 40) * .5) / 32 * Math.PI * 2, dist = city.radius + R + ring, x = city.x + Math.cos(a) * dist, z = city.z + Math.sin(a) * dist;
+                    if (Math.abs(x) > h0 - R - 60 || Math.abs(z) > h0 - R - 60) continue;
+                    if (edge && edge(x, z) < R + 8) continue;
+                    if (towns.some(t => Math.hypot(t.x - x, t.z - z) < t.radius + R + 20)) continue;
+                    if (this.castles.some(c => Math.hypot(c.x - x, c.z - z) < c.radius + R + 120)) continue;
+                    // no river through the walls
+                    if ((d.rivers ?? []).some(rv => rv.points.some(p => Math.hypot(p[0] - x, p[2] - z) < R + 25 + p[3]))) continue;
+                    const top = height(x, z);
+                    let dry = !wet(x, z), lo = top, hi = top, around = 0;
+                    for (let q = 0; q < 16 && dry; q++)
+                    {
+                        const b = q / 16 * Math.PI * 2;
+                        const yi = height(x + Math.cos(b) * R * .9, z + Math.sin(b) * R * .9);
+                        lo = Math.min(lo, yi); hi = Math.max(hi, yi);
+                        if (wet(x + Math.cos(b) * (R + 15), z + Math.sin(b) * (R + 15))) dry = false;
+                        around += height(x + Math.cos(b) * R * 2.2, z + Math.sin(b) * R * 2.2) / 16;
+                    }
+                    if (!dry || hi - lo > R * .5) continue;
+                    // a hill: high over the land round it, flat enough on top
+                    const score = (top - around) - (hi - lo) * .6 - ring * .01;
+                    if (!best || score > best.score) best = { x, z, score };
+                }
+                if (!best) continue;
+                let entry: { x: number; z: number } | undefined, near = Infinity;
+                for (const w of ways) for (const p of w.points) { const dd = Math.hypot(p[0] - best.x, p[2] - best.z); if (dd < near) { near = dd; entry = { x: p[0], z: p[2] }; } }
+                if (!entry) entry = { x: city.x, z: city.z };
+                const layout = layCastle({ x: best.x, z: best.z, radius: R, entry }, { height }, { seed: city.id * 13 + n + 1 });
+                const edits = pressCastle(d, layout, height);
+                this.castles.push({ layout, edits, x: best.x, z: best.z, radius: R });
+            }
+    }
+
+    /** the castles' walls and buildings as models (one per LOD level), props into the built scatter */
+    private async buildCastles() {
+        const mine = ++this.castleTicket;
+        for (const c of this.castleModels) for (const m of c.levels) m.destroy?.();
+        this.castleModels = [];
+        const base = this.modelsBase;
+        for (const c of this.castles)
+        {
+            const levels: Model[] = [];
+            for (let l = 0; l < 4; l++)
+            {
+                const gltf = await compose(c.layout.pieces, p => `${base}${p}${l && p.includes("/simplepolygon/") ? `.lod${l}` : ""}.glb`);
+                const m = new Model(this.layer.gl, gltf);
+                await m.ready;
+                levels.push(m);
+            }
+            if (mine !== this.castleTicket) { for (const m of levels) m.destroy?.(); return; }
+            this.castleModels.push({ x: c.x, z: c.z, r: c.radius, levels });
         }
     }
 
@@ -422,7 +530,17 @@ export class World {
 
     /** farm paint (dirt, soil, gravel) stamped into the ways paint grid */
     private farmPaint(p: { data: Uint8Array; n: number; size: number }) {
-        const cell = p.size / p.n, h0 = p.size / 2, G = { dirt: 0, soil: 40, gravel: 255 };
+        const cell = p.size / p.n, h0 = p.size / 2, G: Record<string, number> = { dirt: 0, soil: 40, cobble: 170, gravel: 255 };
+        for (const c of this.castles) {
+            const r = c.radius + 60;
+            for (let j = Math.max(0, Math.floor((c.z - r + h0) / cell)); j <= Math.min(p.n - 1, Math.ceil((c.z + r + h0) / cell)); j++)
+                for (let i = Math.max(0, Math.floor((c.x - r + h0) / cell)); i <= Math.min(p.n - 1, Math.ceil((c.x + r + h0) / cell)); i++) {
+                    const paint = c.edits.paint((i + .5) * cell - h0, (j + .5) * cell - h0);
+                    if (!paint || paint === "water") continue;
+                    const k = (j * p.n + i) * 2;
+                    p.data[k] = 255; p.data[k + 1] = G[paint];
+                }
+        }
         for (const f of this.farms) {
             const a = f.layout.area, r = a.radius + 5;
             for (let j = Math.max(0, Math.floor((a.z - r + h0) / cell)); j <= Math.min(p.n - 1, Math.ceil((a.z + r + h0) / cell)); j++)
@@ -472,6 +590,8 @@ export class World {
             for (const b of layout.buildings) add(`buildings/farm/${b.asset}`, "farm", b.x, b.z, 1, b.yaw);
             for (const p of layout.props) add(p.asset, "farmprop", p.x, p.z, p.scale, p.yaw, p.lift);
         }
+        for (const { layout } of this.castles) for (const p of layout.props) add(p.asset, p.asset.startsWith("nature/") ? "farm" : "farmprop", p.x, p.z, p.scale, p.yaw * Math.PI / 180);
+        void this.buildCastles();
         this.farmBuilt.place([...batch.values()].map(b => ({ model: b.model, kind: b.kind, data: new Float32Array(b.list), count: b.list.length / 8 })));
     }
 
@@ -497,7 +617,8 @@ export class World {
 
     /** ecosystem grown: hand props to the scatter and replant the grass */
     private planted() {
-        this.scatter.place([...this.ecosystem.batches, ...this.farmTrees()]);
+        // nature keeps off the castles (open fields round the walls, the gate road)
+        this.scatter.place([...clearInstances(this.ecosystem.batches, this.castles.map(c => c.layout), 35), ...this.farmTrees()]);
         this.plantGrass();
         this.onchange?.(this);
     }
@@ -513,10 +634,13 @@ export class World {
     private plantGrass() {
         const d = this.data;
         if (!d) return;
+        // the castles only say where no grass grows (paths, yards, moat); the ground decides the rest
+        const castleNo = this.castles.map(c => ({ x: c.x, z: c.z, r: c.radius + 60, no: castleGrass(c.edits) }));
         const farm = (x: number, z: number) => { let k = 1; for (const f of this.farms) if (Math.abs(x - f.layout.area.x) < f.layout.area.radius + 10 && Math.abs(z - f.layout.area.z) < f.layout.area.radius + 10) k *= f.edits.grass(x, z); return k; };
         this.terrain.cover(coverMap(d.size, COVER[this.v.quality], (x, z, out) => {
             this.ecosystem.grassAt(x, z, out);
             if (out.density > 0) out.density *= farm(x, z);
+            if (out.density > 0) for (const c of castleNo) if (Math.abs(x - c.x) < c.r && Math.abs(z - c.z) < c.r) out.density *= c.no(x, z);
         }));
         this.bake = true;
         const out = { density: 0, height: 1, dry: 0, flowers: 0 };
