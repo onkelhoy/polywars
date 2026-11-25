@@ -73,7 +73,8 @@
     "@polywar/terrain-material": "*",
     "@polywar/grass": "*",
     "@polywar/ecosystem": "*",
-    "@polywar/nature-assets": "*"
+    "@polywar/nature-assets": "*",
+    "@polywar/painterly": "*"
   },
   "browserslist": [
     "defaults",

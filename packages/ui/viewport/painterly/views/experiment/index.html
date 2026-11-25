@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>painterly</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+<body>
+    <pw-viewport id="view">
+        <aside>
+            <h1>painterly</h1>
+            <label><input id="on" type="checkbox" checked /> on</label>
+            <label>mode <select id="mode"><option>anisotropic</option><option>plain</option></select></label>
+            <label>radius <input id="radius" type="range" min="1" max="12" step="1" value="5" /></label>
+            <label>sharpness <input id="sharpness" type="range" min="1" max="18" step="1" value="8" /></label>
+            <label>stretch <input id="alpha" type="range" min=".2" max="4" step=".1" value="1" /></label>
+            <label>colour shift <input id="shift" type="range" min="0" max="1" step=".05" value=".6" /></label>
+            <label>saturation <input id="saturation" type="range" min="0" max="2" step=".05" value="1.1" /></label>
+        </aside>
+    </pw-viewport>
+</body>
+</html>

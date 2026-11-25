@@ -10,6 +10,7 @@ import { BIOMES, linear, coverMap } from '@polywar/terrain-material';
 import { Grass } from '@polywar/grass';
 import { Ecosystem } from '@polywar/ecosystem';
 import { loadNature, modelUrl } from '@polywar/nature-assets';
+import { Painterly } from '@polywar/painterly';
 
 // a castle on a small real terrain (biomes, ecosystem nature, grass); the castle is laid out inside the terrain pipeline
 const $ = s => document.querySelector(s);
@@ -17,6 +18,8 @@ const demo = $('pw-viewport');
 await demo.ready;
 const layer = demo.layer, gl = layer.gl;
 const renderer = new Renderer(layer);
+// painterly post pass over the scene; grass is drawn after it (stays crisp)
+const paint = new Painterly(layer);
 renderer.light.fogDensity = .0012;
 renderer.light.fogColor = linear('#a9bfd3');
 renderer.light.sunDirection = [.45, .64, .62];
@@ -176,7 +179,7 @@ function plant() {
     });
 }
 
-for (const el of document.querySelectorAll('aside input, aside select')) if (!['grass', 'quality', 'grid'].includes(el.id)) el.onchange = build;
+for (const el of document.querySelectorAll('aside input, aside select')) if (!['grass', 'quality', 'grid', 'paint', 'pmode', 'pradius', 'pshift'].includes(el.id)) el.onchange = build;
 $('#quality').onchange = e => { for (const s of [scatter, wild]) s.set({ quality: e.target.value }); grass.set({ quality: e.target.value }); };
 build();
 
@@ -189,8 +192,13 @@ demo.tick = dt => {
 };
 const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 demo.draw = camera => {
+    const painted = on('paint');
+    if (painted) {
+        Object.assign(paint.options, { mode: $('#pmode').value, radius: +$('#pradius').value, shift: +$('#pshift').value });
+        paint.begin();
+    }
     renderer.begin(camera, [...renderer.light.fogColor.map(c => Math.pow(c, 1 / 2.2)), 1]);
-    if (!terrain) return;
+    if (!terrain) { if (painted) paint.end(); return; }
     if (bake) { const a = terrain.bakeAlbedo(2048, renderer.light); if (a) { grass.ground(a); bake = false; } }
     terrain.draw(camera, renderer.light, demo.time);
     const e = camera.worldPosition, ex = e ? e.x ?? e[0] : 0, ez = e ? e.z ?? e[2] : 0, ey = e ? e.y ?? e[1] : 0;
@@ -202,6 +210,7 @@ demo.draw = camera => {
     if (fenceGPU) renderer.draw(fenceGPU, I);
     scatter.draw(camera, demo.time);
     wild.draw(camera, demo.time);
+    if (painted) paint.end();
     if (e) grass.follow(ex, ez);
     if (on('grass')) grass.draw(camera, renderer.light, demo.time);
 };
