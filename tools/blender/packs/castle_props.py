@@ -81,28 +81,26 @@ def save(name):
     bpy.ops.object.join()
     bpy.context.object.name = name
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    # origin on the world origin (ground centre)
+    bpy.context.scene.cursor.location = (0, 0, 0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
     os.makedirs(ROOT, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, name + ".blend"))
     bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT, name + ".glb"), export_format="GLB", export_yup=True, export_apply=True)
 
 
 def cannon():
+    """low poly field cannon, barrel points -Y (forward), no shot"""
     reset()
-    wood, iron = mat("wood", (.36, .22, .12)), mat("iron", (.12, .12, .13), .5)
-    # carriage: two cheeks + axle, barrel points -Y (forward)
-    for s in (-1, 1):
-        box("cheek", (.12, 1.5, .45), (s * .3, .2, .55), wood, rot=(math.radians(-8), 0, 0))
-        cyl("wheel", .55, .12, (s * .5, -.1, .55), wood, rot=(0, math.pi / 2, 0), verts=14)
-        cyl("hub", .12, .2, (s * .56, -.1, .55), iron, rot=(0, math.pi / 2, 0), verts=8)
-    cyl("axle", .07, 1.2, (0, -.1, .55), iron, rot=(0, math.pi / 2, 0), verts=8)
-    box("trail", (.4, .5, .1), (0, 1.05, .12), wood)
-    # barrel: tapered (cone) + muzzle ring + back knob
-    bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=.22, radius2=.16, depth=2.0, location=(0, -.35, .85), rotation=(math.pi / 2, 0, 0))
-    o = bpy.context.object
-    o.data.materials.append(iron)
-    cyl("muzzle", .2, .12, (0, -1.35, .85), iron, rot=(math.pi / 2, 0, 0), verts=14)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=.2, location=(0, .65, .85))
+    wood, iron = mat("wood", (.4, .25, .13)), mat("iron", (.16, .16, .18), .5)
+    for side in (-1, 1):
+        box("cheek", (.1, 1.4, .35), (side * .26, .25, .5), wood, rot=(math.radians(-10), 0, 0))
+        cyl("wheel", .5, .1, (side * .45, -.05, .5), wood, rot=(0, math.pi / 2, 0), verts=8)
+    cyl("axle", .06, .9, (0, -.05, .5), iron, rot=(0, math.pi / 2, 0), verts=6)
+    box("trail", (.3, .5, .08), (0, 1.0, .1), wood)
+    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=.2, radius2=.14, depth=1.8, location=(0, -.3, .8), rotation=(math.pi / 2, 0, 0))
     bpy.context.object.data.materials.append(iron)
+    cyl("muzzle", .17, .1, (0, -1.2, .8), iron, rot=(math.pi / 2, 0, 0), verts=8)
     save("Cannon")
 
 

@@ -51,14 +51,14 @@ async function build() {
     const fake = fakeGround(+$('#seed').value, +$('#hill').value, radius);
     const on = id => $('#' + id).checked;
     const c = castle({ x: 0, z: 0, radius }, fake, {
-        seed: +$('#seed').value, style: $('#style').value, wobble: +$('#wobble').value, houses: [Math.min(3, +$('#houses').value), +$('#houses').value],
-        moat: on('moat'), inner: on('inner'), stables: on('stables'), training: on('training'), artillery: on('artillery'), garden: on('garden'), market: on('market'), banners: on('banners'),
+        seed: +$('#seed').value, style: $('#style').value, wobble: +$('#wobble').value, houses: +$('#houses').value,
+        moat: on('moat'), inner: on('inner'), stables: on('stables'), training: on('training'), artillery: on('artillery'), garden: on('garden'), orchard: on('orchard'), market: on('market'), banners: on('banners'),
     });
     window.castleLayout = c;
     const g = castleGround(fake, c.edits);
     const t1 = performance.now();
     // grid edges in red (debug)
-    const lines = on('grid') ? (x, z) => c.cells.some(cell => cell.corners.some((a, i) => { const b = cell.corners[(i + 1) % 4], ex = b[0] - a[0], ez = b[1] - a[1], q = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez))); return Math.hypot(a[0] + ex * q - x, a[1] + ez * q - z) < .25; })) : null;
+    const lines = on('grid') ? (x, z) => c.zones.some(cell => cell.poly.some((a, i) => { const b = cell.poly[(i + 1) % cell.poly.length], ex = b[0] - a[0], ez = b[1] - a[1], q = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez))); return Math.hypot(a[0] + ex * q - x, a[1] + ez * q - z) < .25; })) : null;
     const mesh = terrain(g.height, g.paint, lines);
     const gltf = await compose(c.pieces, p => `/assets/models/${p}.glb`);
     const m = new Model(gl, gltf);
@@ -75,9 +75,7 @@ async function build() {
     if (mine !== ticket) return;
     ground?.destroy?.(); ground = mesh;
     model = m;
-    const uses = {};
-    for (const cell of c.cells) uses[cell.use] = (uses[cell.use] ?? 0) + 1;
-    stats = `${c.style} · ${c.pieces.length} pieces, ${c.props.length} props\nlayout+ground ${(t1 - t).toFixed(0)} ms\n${Object.entries(uses).map(([k, v]) => `${k} ${v}`).join(', ')}` + (gltf.missing.length ? `\nmissing: ${gltf.missing.join(', ')}` : '');
+        stats = `${c.style} · ${c.pieces.length} pieces, ${c.props.length} props\nlayout+ground ${(t1 - t).toFixed(0)} ms\n${c.zones.map(z => z.name).join(', ')}` + (gltf.missing.length ? `\nmissing: ${gltf.missing.join(', ')}` : '');
 }
 
 for (const el of document.querySelectorAll('aside input, aside select')) el.onchange = build;

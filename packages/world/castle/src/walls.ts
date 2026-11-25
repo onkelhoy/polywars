@@ -9,8 +9,6 @@ export type WallOptions = {
     /** segment indices (i -> i + 1) that are one gate piece (make them gate length + tower trims) */
     gates: Set<number>;
     closed: boolean;
-    /** rock heaps at the outer foot of towers, 0..1 chance */
-    heaps?: number;
 };
 export type Tower = { x: number; z: number; y: number; top: number; piece: string; /** outward, degrees */ yaw: number };
 
@@ -20,7 +18,7 @@ export const gateSpan = (kit: WallKit) => kit.length * kit.scale + 2 * .6 * Math
 /**
  * Wall along a polyline (castle ring, city wall): pieces stretched to fill each segment exactly,
  * towers on the chosen corners (turned with the wall) hide the joints, walls sink into slopes (set at the lower end).
- * Outside = the outward normal of a counter clockwise ring. Rubble (ruin gaps, tower feet) comes back as props.
+ * Outside = the outward normal of a counter clockwise ring. Always closed walls, no gaps.
  */
 export function walls(line: Line, ground: Ground, kit: WallKit, options: WallOptions, rng: Random) {
     const pieces: Placement[] = [], props: Prop[] = [], towers: Tower[] = [];
@@ -30,13 +28,6 @@ export function walls(line: Line, ground: Ground, kit: WallKit, options: WallOpt
     const ccw = area > 0;
     const out = (dx: number, dz: number): [number, number] => ccw ? [dz, -dx] : [-dz, dx];
     const dir = (i: number): [number, number] => { const a = line[i], b = line[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-    const heap = (x: number, z: number, nx: number, nz: number, count: number, size: number) => {
-        for (let k = 0; k < count; k++)
-        {
-            const px = x + nx * rng.float(0, 2) + rng.float(-1.5, 1.5), pz = z + nz * rng.float(0, 2) + rng.float(-1.5, 1.5);
-            props.push({ asset: rng.pick(kit.rubble)!, x: px, y: ground.height(px, pz) - .3, z: pz, yaw: rng.float(0, 360), scale: size * rng.float(.6, 1.3) });
-        }
-    };
     const radius: number[] = line.map(() => 0);
     for (const i of options.towers)
     {
@@ -51,7 +42,6 @@ export function walls(line: Line, ground: Ground, kit: WallKit, options: WallOpt
         const yaw = facing(nx / nl, nz / nl);
         pieces.push({ piece, matrix: place(x, y, z, yaw + kit.face, S) });
         towers.push({ x, z, y, top: y + (HEIGHT[name(piece)] ?? 3) * S, piece, yaw });
-        if (options.heaps && rng.chance(options.heaps)) heap(x + nx / nl * radius[i], z + nz / nl * radius[i], nx / nl, nz / nl, rng.int(2, 5), rng.float(1.2, 2.4));
     }
     for (let i = 0; i < segs; i++)
     {
@@ -69,11 +59,6 @@ export function walls(line: Line, ground: Ground, kit: WallKit, options: WallOpt
             const s0 = t0 + k * run / count, s1 = s0 + run / count, sm = (s0 + s1) / 2;
             const x = a[0] + dx * sm, z = a[1] + dz * sm;
             const y = Math.min(ground.height(a[0] + dx * s0, a[1] + dz * s0), ground.height(a[0] + dx * s1, a[1] + dz * s1), ground.height(x, z)) - .2;
-            if (!gate && kit.gaps && rng.chance(kit.gaps))
-            {
-                heap(x, z, nx, nz, rng.int(4, 8), rng.float(1.5, 3));
-                continue;
-            }
             pieces.push({ piece: gate ? kit.gate : rng.pick(kit.wall)!, matrix: place(x, y, z, deg, S * stretch, S, S) });
         }
     }

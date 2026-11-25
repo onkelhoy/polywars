@@ -54,7 +54,6 @@
   },
   "dependencies": {
     "@papit/random": "*",
-    "@papit/irregular-grid": "*",
     "@polywar/building-builder": "*"
   },
   "devDependencies": {

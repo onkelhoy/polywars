@@ -22,17 +22,18 @@ const g = castleGround(ground, c.edits); // height + paint with pads, moat, road
 // c.props: trees / rocks / props / animals { asset, x, y, z, yaw°, scale }, scatter them (LOD)
 ```
 
-The world (later the city) hands over an area + ground. Steps:
-1. Outline: smooth wobbly ring (`wobble`, corners every `step` m), gate on the segment facing `entry`.
-2. `walls(line, ground, kit, { towers, gates, closed })`: pieces stretched to fill each segment, towers on the gate pair + sharp corners + every `towerEvery`, sunk into slopes. Reusable for city walls.
-3. Moat (edit) + drawbridge, dirt road out of the gate.
-4. Irregular grid inside (`cell` m): keep on the highest inner cell (inner wall ring round it), cobble road gate -> keep (BFS over cells).
-5. Uses per cell: market (by the gate, on the road), stables (stalls backed on the wall, hay, horses), a few houses on the road (`@polywar/building-builder`), artillery (far wall), training (targets, dummies), garden (trees), yard (well, clusters against the wall, trees).
+The world (later the city) hands over an area + ground. A fixed plan, the seed varies the details (local frame: `v` toward the gate):
+1. Wall ring: wobbly outline, towers on the gate pair + sharp corners + every `towerEvery`, turned with the wall, always closed. `walls(line, ground, kit, ...)` is reusable for city walls.
+2. Gate toward `entry`: one gate piece, drawbridge over the moat, dirt road out.
+3. Main street (cobble) gate -> castle, plaza halfway (well, 4 market tents facing in, goods), houses beside the plaza and along the street (doors to the street, life at the door), lamps, tree alley plaza -> castle.
+4. Lane (gravel) round the inside of the wall: trees on its inner edge, stores (barrels, wood, hay) against the wall, cannons aimed out.
+5. Quarters beside the street, shrunk / shifted to fit: stable yard (`Stable` + fenced paddock, horses), training yard (fenced, targets, dummies), formal garden (hedges, gravel cross, trees, benches, lantern), orchard (trees in rows).
+6. Castle at the back: `Hall`, towers on its corners, keep tower, inner wall with its own gate.
+Everything placed checks a simple occupancy (circles + roads), nothing lands on a road or another thing.
 
-Styles: `stone`, `gothic`, `ruin` (`KITS` in `kit.ts`). View: `views/experiment` (fake hill, all options, grid debug).
+Styles: `stone`, `gothic`, `ruin` (`KITS` in `kit.ts`). View: `views/experiment` (fake hill, all options, zone outlines).
 Own models (`tools/blender/packs/castle_props.py`, in `assets/models/buildings/castle/`): `Cannon`, `Stable`, `Hall`, `MarketTent`, stand-ins to edit + re-export.
-Castle = `Hall` + kit towers on its corners + keep tower, inside the inner wall. Gate quarter: market tents, stable against the wall, houses. Ruins / tower feet: heaps of `nature/Rock_*`.
-Rough: no wooden palisade style, yard paths only via the main road.
+Rough: no wooden palisade style; quarters are rectangles.
 
 ## installation
 

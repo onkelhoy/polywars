@@ -28,10 +28,6 @@ export type WallKit = {
     /** 180 when the kit's walls face -Z (outside) */
     face: number;
     scale: number;
-    /** chance a wall piece is missing (ruins) */
-    gaps: number;
-    /** rocks heaped in a gap and at tower feet (props, scaled) */
-    rubble: string[];
 };
 
 export type CastleStyle = "stone" | "gothic" | "ruin";
@@ -39,33 +35,35 @@ export type CastleStyle = "stone" | "gothic" | "ruin";
 export type CastleOptions = {
     seed: number;
     style: CastleStyle | "random";
-    /** irregular grid cell size inside the walls, metres */
-    cell: number;
     /** wall corners every this many metres (towers on the sharp ones + every `towerEvery`) */
     step: number;
     towerEvery: number;
     /** how wobbly the outline is, 0..1 */
     wobble: number;
-    /** houses inside, [min, max] */
-    houses: [number, number];
+    /** houses inside (street + plaza), max */
+    houses: number;
     moat: boolean;
-    /** inner wall round the keep */
+    /** inner wall round the castle */
     inner: boolean;
     stables: boolean;
     training: boolean;
-    artillery: boolean;
     garden: boolean;
+    orchard: boolean;
     market: boolean;
+    artillery: boolean;
     banners: boolean;
 };
 
-export type CellUse = "keep" | "road" | "house" | "stables" | "market" | "training" | "artillery" | "garden" | "yard";
-export type CastleCell = { id: number; corners: Line; x: number; z: number; y: number; use: CellUse; /** touches the wall */ edge: boolean };
+/** a named area inside the walls (xz polygon) */
+export type CastleZone = { name: "plaza" | "stables" | "training" | "garden" | "orchard" | "castle"; poly: Line };
 
+export type Paint = "gravel" | "dirt" | "cobble";
 /** ground edits the castle asks for */
 export type CastleEdit =
     | { kind: "flatten"; poly: Line; y: number; blend: number }
-    | { kind: "paint"; poly: Line; paint: "gravel" | "dirt" | "cobble" }
+    | { kind: "paint"; poly: Line; paint: Paint }
+    /** a path: polyline (closed: ring) with a width */
+    | { kind: "path"; line: Line; width: number; paint: Paint; closed: boolean }
     | { kind: "moat"; line: Line; width: number; depth: number };
 
 /** an instanceable model (the world scatters these with LOD): yaw in degrees, turns local +Z toward (sin, cos) */
@@ -76,7 +74,7 @@ export type CastleLayout = {
     style: CastleStyle;
     outline: Line;
     gates: { x: number; z: number; yaw: number }[];
-    cells: CastleCell[];
+    zones: CastleZone[];
     /** walls, towers, buildings: may be stretched, drawn as they are */
     pieces: Placement[];
     /** trees, rocks, props, animals: uniform scale, instanced */
