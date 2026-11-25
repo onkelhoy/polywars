@@ -41,6 +41,8 @@
             <legend>spawn</legend>
             <label>animal <select id="kind"></select></label>
             <label>count <input id="count" type="number" min="1" max="200" value="1" /></label>
+            <label>tether m <input id="tether" type="number" min="0" max="200" value="0" title="0 = free" /></label>
+            <label><input id="still" type="checkbox" /> still (stall)</label>
             <label>sex <select id="sex"><option value="">rolled</option><option>male</option><option>female</option></select></label>
             <label><input class="pin" data-for="age" type="checkbox" /> age (years) <input id="age" type="range" min="0" max="30" step=".1" value="1" /><span></span></label>
             <label><input class="pin" data-for="hunger" type="checkbox" /> hunger <input id="hunger" type="range" min="0" max="1" step=".01" value=".8" /><span></span></label>

@@ -29,7 +29,13 @@ export interface AnimalOptions {
     owner?: string;
     /** anything the game wants to hang on it (model, clips, mixer) */
     model?: unknown;
+    /** kept to a spot: never further than `r` m from x / z (a paddock, a rope) */
+    tether?: Tether;
+    /** stands where it is (a horse in a stall): turns, looks, eats, rests, never walks off */
+    still?: boolean;
 }
+
+export interface Tether { x: number; z: number; r: number }
 
 type BodyValues = Record<keyof Body, number>;
 let ids = 0;
@@ -81,6 +87,12 @@ export class Animal {
     bleedFrom?: number | string;
     /** seconds pushing without getting anywhere (drops the target) */
     stuck = 0;
+    /** kept to a spot (see AnimalOptions.tether) */
+    tether?: Tether;
+    /** stands put (see AnimalOptions.still) */
+    still = false;
+    /** sim time of its last strike (the game restarts the attack clip on it) */
+    struck = -9;
     /** sim seconds of the next think */
     next = 0;
     /** offset from the group's centre (far tier) */
@@ -89,6 +101,7 @@ export class Animal {
 
     constructor(o: AnimalOptions) {
         const p = this.preset = o.preset;
+        this.tether = o.tether; this.still = !!o.still;
         const rnd = this.rnd = random(o.seed ?? Math.floor(Math.random() * 2 ** 31));
         this.sex = o.sex ?? (rnd() < (p.males ?? .5) ? "male" : "female");
         this.body = Object.fromEntries(Object.entries(p.body).map(([k, r]) => [k, roll(r, rnd)])) as BodyValues;

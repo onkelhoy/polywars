@@ -177,4 +177,6 @@ export interface Event extends Point {
 /** solid things on the ground: trees / rocks as circles, fences / walls as segments */
 export interface Circle { x: number; z: number; r: number }
 export interface Segment { ax: number; az: number; bx: number; bz: number }
-export interface Obstacles { circles?: Circle[]; segments?: Segment[] }
+/** a building / stall footprint: centre, width (x) / depth (z) in m, yaw in radians; `open` leaves sides out ("+z", "-x", ..: a stall door) */
+export interface Box { x: number; z: number; w: number; d: number; yaw?: number; open?: string[] }
+export interface Obstacles { circles?: Circle[]; segments?: Segment[]; boxes?: Box[] }

@@ -211,6 +211,7 @@ const spawnPreset = () => {
 };
 const spawnOptions = () => ({
     count: Math.max(1, +$('#count').value || 1), sex: $('#sex').value || undefined,
+    tether: +$('#tether').value || undefined, still: $('#still').checked || undefined,
     age: pinned('age') ? +$('#age').value : undefined, state: pinned('hunger') ? { hunger: +$('#hunger').value } : undefined,
 });
 const placeAt = (x, z) => { const g = spawnAt($('#kind').value, x, z, spawnOptions(), spawnPreset()); if (g?.members.length === 1) selectAnimal(g.members[0]); };
@@ -389,10 +390,12 @@ const draw = camera => {
             }
             // clip from what it does + how fast it goes
             const v = Math.hypot(a.vx, a.vz), act = a.action;
-            const kind = !a.alive ? 'dead' : (act === 'attack' || act === 'defend' || (act === 'hunt' && a.phase === 'bite')) && v < a.body.walk * 2 ? 'attack'
+            const kind = !a.alive ? 'dead' : sim.time - a.struck < .8 ? 'attack' : (act === 'attack' || act === 'defend' || (act === 'hunt' && a.phase === 'bite')) && v < a.body.walk * 2 ? 'attack'
                 : v > a.body.walk * 2.2 ? 'run' : v > a.body.walk * .6 ? 'walk' : v > .12 ? 'slow' : act === 'eat' ? 'eat' : act === 'sleep' || act === 'rest' ? 'rest' : 'idle';
             let st = anim.get(a.id);
             if (!st || st.kind !== kind) anim.set(a.id, st = { kind, clip: clipOf(model, kind), t: a.rnd() * 2 });
+            // a strike: the attack clip from its start (the butt lands when you get hit)
+            if (st.struck !== a.struck) { st.struck = a.struck; if (a.struck > 0 && kind === 'attack') st.t = 0; }
             const rate = kind === 'run' ? v / (a.body.run * .7) : kind === 'walk' || kind === 'slow' ? Math.max(.4, v / a.body.walk) : 1;
             st.t += dt * rate;
             if (d < 120 || kind === 'dead') model.pose(st.clip, kind === 'dead' ? Math.min(st.t, (st.clip?.duration ?? 1) - .01) : st.t, kind !== 'dead');

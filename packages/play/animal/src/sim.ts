@@ -1,6 +1,6 @@
-import { Animal, random, type AnimalOptions } from "./animal";
+import { Animal, random, type AnimalOptions, type Tether } from "./animal";
 import { ramp } from "./rules";
-import type { Action, Circle, Entity, Event, Obstacles, Point, Preset, Segment, Tier, World } from "./types";
+import type { Action, Box, Circle, Entity, Event, Obstacles, Point, Preset, Segment, Tier, World } from "./types";
 
 export interface Group {
     id: number;
@@ -79,7 +79,8 @@ export class Animals {
     }
 
     /** a group the size the preset says (young linked to mothers, a grown male first if `leaderMale`) */
-    spawn(preset: Preset, x: number, z: number, o: { count?: number; owner?: string; traits?: AnimalOptions["traits"]; sex?: AnimalOptions["sex"]; age?: number; state?: Partial<Animal["state"]> } = {}) {
+    spawn(preset: Preset, x: number, z: number, o: { count?: number; owner?: string; traits?: AnimalOptions["traits"]; sex?: AnimalOptions["sex"]; age?: number; state?: Partial<Animal["state"]>; tether?: number | Tether; still?: boolean } = {}) {
+        const tether = typeof o.tether === "number" ? { x, z, r: o.tether } : o.tether;
         const g: Group = { id: ++this.groupIds, preset, members: [], home: { x, z } };
         this.groups.set(g.id, g);
         const [lo, hi] = preset.group ?? [1, 1];
@@ -95,7 +96,7 @@ export class Animals {
                 preset, x: x + Math.cos(ang) * r, z: z + Math.sin(ang) * r, owner: o.owner,
                 sex: i === 0 && preset.leaderMale ? "male" : i > 0 && i < count - young && preset.leaderMale ? "female" : undefined,
                 age: o.age ?? (isYoung ? adultAge * (.1 + .7 * this.rnd()) : undefined), traits: o.traits,
-                ...(o.sex ? { sex: o.sex } : {}),
+                ...(o.sex ? { sex: o.sex } : {}), tether, still: o.still,
             }, g);
             if (o.state) Object.assign(a.state, o.state);
             if (isYoung) {
@@ -642,7 +643,8 @@ export class Animals {
             for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) f(cell(i, j));
         };
         for (const c of o.circles ?? []) cover(c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r, k => k.c.push(c));
-        for (const s of o.segments ?? []) cover(Math.min(s.ax, s.bx) - 1, Math.min(s.az, s.bz) - 1, Math.max(s.ax, s.bx) + 1, Math.max(s.az, s.bz) + 1, k => k.s.push(s));
+        const segs = [...(o.segments ?? []), ...(o.boxes ?? []).flatMap(boxSegments)];
+        for (const s of segs) cover(Math.min(s.ax, s.bx) - 1, Math.min(s.az, s.bz) - 1, Math.max(s.ax, s.bx) + 1, Math.max(s.az, s.bz) + 1, k => k.s.push(s));
     }
     private stamp = 0;
     private seen = new WeakMap<object, number>();
@@ -697,7 +699,8 @@ export class Animals {
         let dx = 0, dz = 0;
         if (a.target && act !== "sleep" && act !== "dead") {
             const ox = a.target.x - a.x, oz = a.target.z - a.z, d = Math.hypot(ox, oz);
-            const stop = act === "hunt" || act === "attack" || act === "defend" ? 0 : act === "follow" ? 3 : .5;
+            // attacking you: run in to nose contact (centre is half a body back), not into your feet
+            const stop = a.target.entity && (act === "attack" || act === "defend" || act === "hunt") ? a.body.size * .5 + .3 : act === "hunt" || act === "attack" || act === "defend" ? 0 : act === "follow" ? 3 : .5;
             if (d > stop) { const k = Math.min(1, (d - stop) / 3); dx = ox / d * speed * k; dz = oz / d * speed * k; }
             else if (act === "wander" || act === "play" || act === "investigate") a.target = undefined;
         }
@@ -745,6 +748,14 @@ export class Animals {
             dx += Math.cos(a.heading) * back; dz -= Math.sin(a.heading) * back;
             if (a.target && !this.medium(a, a.target.x, a.target.z)) a.target = undefined;
         }
+        // tethered: pulled home near the edge
+        const tt = a.tether;
+        if (tt) {
+            const ox = a.x - tt.x, oz = a.z - tt.z, d = Math.hypot(ox, oz);
+            if (d > tt.r * .7) { const k = (d - tt.r * .7) / (tt.r * .3 || 1), walk = a.speed(false); dx -= ox / d * walk * 2 * k; dz -= oz / d * walk * 2 * k; }
+            if (a.target && Math.hypot(a.target.x - tt.x, a.target.z - tt.z) > tt.r + 2 && !a.target.entity && !a.target.animal) a.target = undefined;
+        }
+        if (a.still) { dx = 0; dz = 0; }
         // tiny wishes = stand still (settles a herd instead of shuffling)
         if (Math.hypot(dx, dz) < a.body.walk * .15) { dx = 0; dz = 0; }
         // limited push + turn, heavier = slower to change
@@ -758,6 +769,7 @@ export class Animals {
         const nx = a.x + a.vx * dt, nz = a.z + a.vz * dt;
         const solid = a.preset.medium === "land" && this.crosses(a.x, a.z, nx, nz);
         if (!solid && (this.medium(a, nx, nz) || !this.medium(a, a.x, a.z))) { a.x = nx; a.z = nz; } else { a.vx *= -.3; a.vz *= -.3; }
+        if (tt) { const ox = a.x - tt.x, oz = a.z - tt.z, d = Math.hypot(ox, oz); if (d > tt.r) { a.x = tt.x + ox / d * tt.r; a.z = tt.z + oz / d * tt.r; } }
         if (a.preset.medium === "land") {
             const rad = Math.max(.15, a.body.size * .3);
             this.obstacles(a.x, a.z, rad, (nx, nz, gap) => { if (gap < rad) { a.x += nx * (rad - gap); a.z += nz * (rad - gap); } });
@@ -767,8 +779,10 @@ export class Animals {
         a.stuck = wantV > .5 && Math.hypot(a.vx, a.vz) < wantV * .25 ? a.stuck + dt : Math.max(0, a.stuck - dt);
         if (a.stuck > 2.5) { a.stuck = 0; a.target = undefined; a.next = Math.min(a.next, this.time + .1); }
         // face where it really goes (no twitching from small shoves while standing)
-        if (v > Math.max(.1, a.body.walk * .3)) {
-            const want = Math.atan2(a.vx, a.vz), turn = 8 / (1 + Math.cbrt(a.body.mass) / 4) * dt;
+        const fight = a.target && (act === "attack" || act === "defend" || act === "hunt" || (a.still && act !== "sleep" && act !== "rest"));
+        const slow = v <= Math.max(.1, a.body.walk * .3);
+        if (!slow || (fight && Math.hypot(a.target!.x - a.x, a.target!.z - a.z) > .3)) {
+            const want = slow ? Math.atan2(a.target!.x - a.x, a.target!.z - a.z) : Math.atan2(a.vx, a.vz), turn = 8 / (1 + Math.cbrt(a.body.mass) / 4) * dt;
             let dh = want - a.heading;
             dh = Math.atan2(Math.sin(dh), Math.cos(dh));
             a.heading += clamp(dh * Math.min(1, dt * 5), -turn, turn);
@@ -784,8 +798,10 @@ export class Animals {
         if (te && (act === "attack" || act === "defend" || act === "hunt")) {
             const ox = te.x - a.x, oz = te.z - a.z, d = Math.hypot(ox, oz) || .01;
             const last = this.lastStrike.get(a.id) ?? -9;
-            if (d < a.body.reach + .4 && this.time - last > 1.1) {
-                this.lastStrike.set(a.id, this.time);
+            // range from the nose (size is nose to tail), facing it
+            const facing = (Math.sin(a.heading) * ox + Math.cos(a.heading) * oz) / d > .5;
+            if (d < a.body.size * .5 + a.body.reach * .3 + .5 && facing && this.time - last > 1.1) {
+                this.lastStrike.set(a.id, this.time); a.struck = this.time;
                 const closing = Math.max(0, (a.vx * ox + a.vz * oz) / d);
                 this.onstrike?.(a, te, { speed: closing, damage: clamp(a.body.damage * Math.sqrt(a.body.mass / 80) * (.6 + t.aggression) * (1 + closing * .15)), direction: [ox / d, oz / d] });
                 // butted: back off a step, then come again
@@ -832,4 +848,12 @@ export class Animals {
         if (lead !== undefined && p.medium !== "land") return lead;
         return want;
     }
+}
+
+/** a box footprint as wall segments (minus its open sides) */
+function boxSegments(b: Box): Segment[] {
+    const c = Math.cos(b.yaw ?? 0), s = Math.sin(b.yaw ?? 0), hw = b.w / 2, hd = b.d / 2;
+    const p = (x: number, z: number) => [b.x + x * c + z * s, b.z - x * s + z * c];
+    const sides: [string, number, number, number, number][] = [["+z", -hw, hd, hw, hd], ["-z", -hw, -hd, hw, -hd], ["+x", hw, -hd, hw, hd], ["-x", -hw, -hd, -hw, hd]];
+    return sides.filter(q => !b.open?.includes(q[0])).map(([, x0, z0, x1, z1]) => { const [ax, az] = p(x0, z0), [bx, bz] = p(x1, z1); return { ax, az, bx, bz }; });
 }
