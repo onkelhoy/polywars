@@ -32,8 +32,9 @@ export type Face = {
     bays: number[];
     /** metres the upper storeys stand out (jetty) */
     shift: number;
-    /** a feature that owns this face (windmill, jetty, ...) */
+    /** a feature that owns this face (windmill, jetty, ...), or its role ("party" / "blank": no features) */
     taken?: string;
+    role: "front" | "back" | "blank" | "party";
     at(i: number): V;
     out(i: number): V;
 };
@@ -70,7 +71,7 @@ export function faceOf(box: Box, side: number): Face {
     const start: V[] = [[box.x + box.w - 1, box.z], [box.x + box.w - 1, box.z + box.d - 1], [box.x, box.z + box.d - 1], [box.x, box.z]];
     const at = (i: number): V => [start[side][0] + s.run[0] * i, start[side][1] + s.run[1] * i];
     return {
-        box, side, ...s, bays: [], shift: 0, length: side % 2 ? box.w : box.d, gable: (box.ridge === "x") === (side % 2 === 0),
+        box, side, ...s, bays: [], shift: 0, role: "front", length: side % 2 ? box.w : box.d, gable: (box.ridge === "x") === (side % 2 === 0),
         at, out: i => { const [x, z] = at(i); return [x + s.n[0], z + s.n[1]]; },
     };
 }

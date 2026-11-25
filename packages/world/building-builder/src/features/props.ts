@@ -19,7 +19,7 @@ export const props: Feature = {
         if (side(sign) && rng.chance(.4)) { const [x, z] = df.out(sign); put("Wall_Prop_Sign_1", x, 1.6, z, df.deg); }
 
         const free: [Face, number][] = [];
-        for (const face of ctx.faces) if (face.side !== 3 && face.taken !== "waterwheel")
+        for (const face of ctx.faces) if (face.side !== 3 && face.taken !== "waterwheel" && face.role !== "party")
             for (let i = 0; i < face.length; i++)
             {
                 if (hidden(ctx, face, i)) continue;

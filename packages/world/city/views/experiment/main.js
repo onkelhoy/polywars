@@ -1,8 +1,8 @@
 import '@polywar/viewport';
 import { upload, loadGLTF } from '@papit/game-mesh';
 import { fencePieces, fenceGeometry, fenceModel, fenceUrl } from '@polywar/fence';
-import { Model, Renderer } from '@polywar/renderer';
-import { compose } from '@polywar/building-builder';
+import { Renderer } from '@polywar/renderer';
+import { KitDraw } from '@polywar/kit-draw';
 import { city, cityGround } from '@polywar/city';
 import { generateFarm, groundEdits, cropRows } from '@polywar/farm';
 import { Scatter } from '@polywar/scatter';
@@ -19,23 +19,27 @@ const demo = $('pw-viewport');
 await demo.ready;
 const layer = demo.layer, gl = layer.gl;
 const renderer = new Renderer(layer);
-const paint = new Painterly(layer, { mode: 'plain', radius: 3, shift: .8 });
+const paint = new Painterly(layer, { shift: .8, posterize: 4 });
 renderer.light.fogDensity = .0011;
 renderer.light.fogColor = linear('#a9bfd3');
 renderer.light.sunDirection = [.45, .64, .62];
 Object.assign(renderer.light, { sunColor: [1, .86, .66], sunStrength: 1.3, ambient: .42, sky: [.5, .58, .72], ground: [.36, .3, .22] });
-const HOUSES = { surface: { bands: 3, soft: .4, grit: .07 } };
+// houses: kit pieces instanced; walls + roofs (shell) far, small bits (detail) near, one stretched block + roof (far) past the shell
+const DETAIL = /(Wall_Prop|Prop_|Accent|Support|Wood_|Chimney|Canopy|Kit_Window|Baseboard|Curb|Waterwheel|Sewer|Gravestone|GraveCross)/;
+const kindOf = p => p.includes('/standin/') ? 'far' : DETAIL.test(p) ? 'detail' : 'shell';
+const kitUrl = (p, lod) => p.includes('/standin/') || p.includes('/baked/') ? (lod ? undefined : `/assets/models/${p}.glb`) : `/assets/models/${p}${lod ? `.lod${lod}` : ''}.glb`;
+const kit = new KitDraw(renderer, kitUrl, kindOf);
 
 const url = (name, lod) => lod && !name.startsWith('nature/') && !name.startsWith('buildings/farm/') ? undefined : `/assets/models/${name}${lod ? `.lod${lod}` : ''}.glb`;
 const KIND = a => a.startsWith('nature/Rock') ? 'rock' : a.startsWith('nature/') ? 'tree' : 'prop';
-const scatter = new Scatter(renderer, url, { quality: $('#quality').value, surface: { grit: .08 }, distance: { building: 1500, tree: 900, rock: 400, prop: 300, crop: 120, default: 300 } });
+const scatter = new Scatter(renderer, url, { quality: $('#quality').value, distance: { building: 1500, tree: 900, rock: 400, prop: 300, crop: 120, default: 300 } });
 const nature = await loadNature();
-const wild = new Scatter(renderer, (name, lod) => modelUrl(nature, name, lod), { quality: $('#quality').value, surface: { grit: .08 } });
+const wild = new Scatter(renderer, (name, lod) => modelUrl(nature, name, lod), { quality: $('#quality').value });
 const eco = new Ecosystem(nature, { seed: 1 });
 const GRASS = { settings: { density: 32, sizeScale: 2.6, softBands: .25, lod: 0, falloff: 2, distance: 200, maxTufts: 700_000 }, look: { bands: 3 }, bladeShare: .25, variation: .16 };
 const grass = new Grass(layer, { ...GRASS, quality: $('#quality').value });
 
-let farms = [], terrain, layout, ground, model = null, fenceGPU = null, stats = '', ticket = 0, data = null;
+let farms = [], terrain, layout, ground, fenceGPU = null, stats = '', ticket = 0, data = null;
 const on = id => $('#' + id).checked;
 const SIZE = { hamlet: 300, village: 400, town: 560, city: 800 };
 
@@ -119,9 +123,7 @@ async function dress(d, t0, mine) {
     const t1 = performance.now();
     paintGround(d);
     eco.grow({ ...d, biomes: BIOMES, rockSlope: .55, snowHeight: 400, groundAt: (x, z) => terrain.groundAt(x, z), cities: [] });
-    const gltf = await compose(layout.pieces, p => `/assets/models/${p}.glb`);
-    const m = new Model(gl, gltf);
-    await m.ready;
+    await kit.place([...layout.pieces, ...layout.standins]);
     const fp = fencePieces(farms.flatMap(({ layout: f }) => f.fences.map((points, i) => ({ points, style: f.fenceStyles[i] ?? '1' })))), fm = new Map();
     for (const p of fp) for (const kind of [p.kind, 'close']) if (!fm.has(p.style + kind)) fm.set(p.style + kind, await loadGLTF(fenceUrl('/assets/models/buildings/farm/fences', p.style, kind)).then(g => fenceModel(g.meshes.flatMap(m => m.primitives))).catch(() => null));
     const fg = fenceGeometry(fp, (st, k) => fm.get(st + k) ?? null, (x, z) => terrain.groundAt(x, z));
@@ -150,9 +152,8 @@ async function dress(d, t0, mine) {
     if (mine !== ticket) return;
     fenceGPU?.destroy?.();
     fenceGPU = fg.indices.length ? upload(gl, { positions: fg.positions, normals: fg.normals, colors: fg.colors, indices: fg.indices }) : null;
-    model = m;
     const uses = {}; for (const l of layout.lots) uses[l.use] = (uses[l.use] ?? 0) + 1;
-    stats = `${layout.size} ${layout.kind} · ${layout.streets.length} streets, ${layout.lots.length} lots\n${Object.entries(uses).map(([k, v]) => `${k} ${v}`).join(', ')}\n${layout.landmarks.map(l => l.kind).join(', ')}\n${layout.pieces.length} pieces, ${layout.props.length} props, ${farms.length} farms\nterrain ${(t1 - t0) | 0} ms, dress ${(performance.now() - t1) | 0} ms` + (gltf.missing.length ? `\nmissing: ${gltf.missing.join(', ')}` : '');
+    stats = `${layout.size} ${layout.kind} · ${layout.streets.length} streets, ${layout.lots.length} lots\n${Object.entries(uses).map(([k, v]) => `${k} ${v}`).join(', ')}\n${layout.landmarks.map(l => l.kind).join(', ')}\n${layout.pieces.length} pieces, ${layout.yards} yards, ${layout.props.length} props, ${farms.length} farms\nterrain ${(t1 - t0) | 0} ms, dress ${(performance.now() - t1) | 0} ms`;
 }
 
 let bake = false;
@@ -182,7 +183,7 @@ let frames = 0, clock = 0;
 demo.tick = dt => {
     frames++; clock += dt;
     if (clock < .5) return;
-    $('#info').value = `${stats}\n${(frames / clock).toFixed(0)} fps`;
+    $('#info').value = `${stats}\nkit ${kit.drawn} drawn, ${kit.calls} calls\n${(frames / clock).toFixed(0)} fps`;
     frames = clock = 0;
 };
 const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -190,14 +191,14 @@ demo.draw = camera => {
     const painted = on('paint');
     if (painted) paint.begin();
     renderer.begin(camera, [...renderer.light.fogColor.map(c => Math.pow(c, 1 / 2.2)), 1]);
-    if (!terrain) { if (painted) paint.end(); return; }
+    if (!terrain) { if (painted) paint.end(camera); return; }
     if (bake) { const a = terrain.bakeAlbedo(2048, renderer.light); if (a) { grass.ground(a); bake = false; } }
     terrain.draw(camera, renderer.light, demo.time);
-    model?.draw(renderer, undefined, HOUSES);
+    kit.draw(camera);
     if (fenceGPU) renderer.draw(fenceGPU, I);
     scatter.draw(camera, demo.time);
     wild.draw(camera, demo.time);
-    if (painted) paint.end();
+    if (painted) paint.end(camera);
     const e = camera.worldPosition;
     if (e) grass.follow(e.x ?? e[0], e.z ?? e[2]);
     if (on('grass')) grass.draw(camera, renderer.light, demo.time);

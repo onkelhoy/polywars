@@ -78,6 +78,16 @@ Then: ww2 tank, ww2 truck, ww2 fighter (plan each when we get there).
 - View `city/views/experiment`: hilly terrain, farms via @polywar/farm, "show wealth" overlay. Not seen by me (sandbox blocks the browser).
 - Rough: no stage model (guillotine stand-in), city size = 214k pieces in one model (perf), castle not wired to it yet.
 
+## City round 2: buildings + LOD (feature/castle): needs in-game check (owner)
+- LOD files: all village kit + castle pieces (`lod.py` .5 / .2 -> `.lod1` / `.lod2`).
+- `@polywar/renderer`: `drawMatrices` (full matrix per instance: mirrored / stretched kit pieces), wall `PAINTS` (10 colours, kit plaster recoloured per instance); instanced props: extra.w < 0 mirrors, >= 1000 paints.
+- `@polywar/kit-draw` (ui/viewport): kit pieces instanced, 48 m chunks, frustum cull, lod by distance, kinds shell 450 m / detail 140 m / far 430-3000 m (stand-ins). View `kit-draw/views/experiment`.
+- Stand-ins: `standin/Block` + `standin/Roof` (unit glbs, `node tools/standins.mjs`), one stretched pair per house box (`Building.standin`).
+- building-builder v2: `sides` roles (front / back / blank / party: nothing built), `ridge: "gable"` (gable to the street), `exact` size (no more width >= depth: the overlap bug), back door, `Building.footprint`. Party walls ~halve the pieces.
+- City: lots first then houses: joined neighbours get party walls (blank if the neighbour is lower), narrow tall gable houses in the dense parts, paint by wealth, passages (tunnels) to yards, monument = big old tree + lanterns + benches (tower gone).
+- `@polywar/backyard` (world): yard mask + edges (walls / ways in) + wealth -> paths in, tree / well / coop in the open middle, clutter on the walls, washing lines, lamps. View `backyard/views/experiment` (2D). City rasterises the free ground behind houses into yards.
+- Rough: dev server needs a restart (new packages), detail kinds by name regex in the view, no shadows on kit pieces, stage still a guillotine.
+
 ## Notes
 - Steel targets from 200 m (`STEEL_FROM` in training-camp.ts), metal sparks seen to 900 m.
 - Grass look = `assets/grass/range.json` (120 m, falloff 3).

@@ -1,13 +1,41 @@
 import { Random } from "@papit/random";
-import { matrix, type Ctx } from "./core";
+import { FOOT, matrix, top, type Ctx } from "./core";
+import { roofOf } from "./roof";
 import { FEATURES } from "./features";
 import { massing } from "./massing";
 import { roof } from "./roof";
 import { CHANCE } from "./settings";
-import type { Building, Placement, Settings, Tri } from "./types";
+import type { Building, Footprint, Placement, Settings, Tri } from "./types";
 import { plan, walls } from "./walls";
 
 export { matrix } from "./core";
+
+/** eaves overhang past the walls, metres */
+const EAVES = .45;
+function footprint(ctx: Ctx): Footprint {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, height = 0;
+    for (const b of ctx.boxes)
+    {
+        const r = roofOf(ctx, b), j = (s: number) => ctx.faces.find(f => f.box === b && f.side === s)?.shift ?? 0;
+        x0 = Math.min(x0, b.x - .5 - EAVES - j(2)); x1 = Math.max(x1, b.x + b.w - .5 + EAVES + j(0));
+        z0 = Math.min(z0, b.z - .5 - EAVES - j(3)); z1 = Math.max(z1, b.z + b.d - .5 + EAVES + j(1));
+        height = Math.max(height, r.peak);
+    }
+    return { x0, z0, x1, z1, height };
+}
+/** one stretched block (walls) + one stretched roof per box */
+function standin(ctx: Ctx) {
+    const out: { piece: string; matrix: number[] }[] = [];
+    for (const b of ctx.boxes)
+    {
+        const r = roofOf(ctx, b), cx = b.x + b.w / 2 - .5, cz = b.z + b.d / 2 - .5, h = top(b);
+        out.push({ piece: "standin/Block", matrix: [b.w, 0, 0, 0, 0, h, 0, 0, 0, 0, b.d, 0, cx, 0, cz, 1] });
+        const rise = r.peak - FOOT - h;
+        // unit roof: ridge along local x
+        out.push({ piece: "standin/Roof", matrix: b.ridge === "x" ? [b.w, 0, 0, 0, 0, rise, 0, 0, 0, 0, b.d, 0, cx, h, cz, 1] : [0, 0, -b.d, 0, 0, rise, 0, 0, b.w, 0, 0, 0, cx, h, cz, 1] });
+    }
+    return out;
+}
 
 /**
  * One medieval house from the Modular Village kit, same settings + seed = same house.
@@ -54,5 +82,5 @@ export function building(settings: Settings, seed: number): Building {
     walls(ctx);
     for (const box of ctx.boxes) roof(ctx, box);
     for (const f of active) f.build?.(ctx, rng.fork(`build:${f.name}`));
-    return { seed, pieces, features: ctx.features };
+    return { seed, pieces, features: ctx.features, footprint: footprint(ctx), standin: standin(ctx) };
 }

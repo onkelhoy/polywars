@@ -4,3 +4,4 @@ export * from "./model";
 export * from "./grid";
 export * from "./wire";
 export * from "./thumbnail";
+export { PAINTS } from "./shaders";

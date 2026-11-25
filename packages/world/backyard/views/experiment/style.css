@@ -1,0 +1,3 @@
+body { margin: 0; display: flex; font: 13px system-ui; }
+aside { width: 220px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+canvas { background: #ddd; }

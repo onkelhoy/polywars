@@ -55,7 +55,8 @@
   "dependencies": {
     "@papit/random": "*",
     "@polywar/building-builder": "*",
-    "@polywar/noise": "*"
+    "@polywar/noise": "*",
+    "@polywar/backyard": "*"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
@@ -76,7 +77,8 @@
     "@polywar/nature-assets": "*",
     "@polywar/painterly": "*",
     "@polywar/farm": "*",
-    "@polywar/fence": "*"
+    "@polywar/fence": "*",
+    "@polywar/kit-draw": "*"
   },
   "browserslist": [
     "defaults",

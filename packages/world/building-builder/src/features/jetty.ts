@@ -6,12 +6,14 @@ export const jetty: Feature = {
     name: "jetty", key: "jetty",
     fits: ctx => ctx.boxes[0].floors >= 2,
     plan(ctx, rng) {
-        const box = ctx.boxes[0], free = [0, 2].filter(s => !ctx.faces[s].taken);
+        // a gable end that is free; the street front first
+        const box = ctx.boxes[0], free = [0, 1, 2, 3].filter(s => ctx.faces[s].gable && !ctx.faces[s].taken && ctx.faces[s].role !== "back");
         if (!free.length) return;
-        const side = rng.pick(free)!;
+        const side = free.includes(1) ? 1 : rng.pick(free)!;
         ctx.faces[side].shift = .5;
         ctx.faces[side].taken = "jetty";
-        box.jetty = side === 0 ? "end" : "start";
+        // roof u = 0 end: -X (ridge x) or +Z (ridge z)
+        box.jetty = side === (box.ridge === "x" ? 2 : 1) ? "start" : "end";
     },
     build(ctx) {
         const face = ctx.faces.find(f => f.shift)!;

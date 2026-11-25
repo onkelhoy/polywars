@@ -15,6 +15,11 @@ export function plan(ctx: Ctx) {
             i += wide ? 3 : 2;
         }
         ctx.faces.push(face);
+        if (box !== ctx.boxes[0] || !ctx.settings.sides) continue;
+        face.role = ctx.settings.sides[side];
+        if (face.role === "party" || face.role === "blank") { face.bays.fill(0); face.taken = face.role; }
+        // backs: every other bay
+        if (face.role === "back") { let n = 0; face.bays = face.bays.map((b, i) => b && face.bays[i - 1] !== 2 ? (n++ % 2 ? 0 : b) : b); }
     }
     const front = ctx.faces[1];
     ctx.door = { face: front, i: Math.max(1, Math.min(front.length - 3, rng.int(1, front.length - 2))) };
@@ -48,8 +53,24 @@ export function walls(ctx: Ctx) {
         put(ctx.features.ornate ? "Wall_Prop_Door_Ornate" : "Wall_Prop_Door_Simple", x + df.run[0] * .5, 0, z + df.run[1] * .5, df.deg);
     }
 
+    // back door: a narrow doorway in the middle of the back
+    const back = ctx.faces[3];
+    if (back.role === "back" && back.length >= 3)
+    {
+        let i = back.length >> 1;
+        if (back.bays[i - 1] === 2) i++;
+        back.bays[i] = 0; if (back.bays[i - 1] === 2) back.bays[i - 1] = 1;
+        const [x, z] = back.at(i);
+        if (!hidden(ctx, back, i) && !filled.has(key(x, 0, z)))
+        {
+            for (const y of [0, 1]) { filled.add(key(x, y, z)); bare.add(key(x, y, z)); }
+            put("Stucco_Doorway_Narrow_Tall", x, 0, z, back.deg);
+        }
+    }
+
     for (const face of ctx.faces)
     {
+        if (face.role === "party") continue;
         const box = face.box, isFront = face === df;
         const next = ctx.faces.find(f => f.box === box && f.side === (face.side + 1) % 4)!, prev = ctx.faces.find(f => f.box === box && f.side === (face.side + 3) % 4)!;
         for (let s = 0; s < box.floors; s++)

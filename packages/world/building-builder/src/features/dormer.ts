@@ -9,7 +9,7 @@ export const dormer: Feature = {
     fits: ctx => { const r = roofOf(ctx, ctx.boxes[0]); return ctx.boxes[0].w >= 5 && r.peak - r.base >= (ctx.profile === "Straight" ? 3.2 : 2.7); },
     plan(ctx, rng) {
         const box = ctx.boxes[0], y = top(box);
-        for (const face of ctx.faces.filter(f => f.box === box && !f.gable))
+        for (const face of ctx.faces.filter(f => f.box === box && !f.gable && f.role !== "party"))
         {
             // window bays with a free neighbour cell, away from the gables and other boxes
             const spots: number[] = [];

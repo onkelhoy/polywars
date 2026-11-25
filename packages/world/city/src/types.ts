@@ -1,5 +1,5 @@
 /** column-major 4x4; piece = asset path under `assets/models` (no `.glb`) */
-export type Placement = { piece: string; matrix: number[] };
+export type Placement = { piece: string; matrix: number[]; /** wall paint (renderer PAINTS index) */ paint?: number };
 /** an instanceable model: yaw in degrees (local +Z toward (sin, cos)) */
 export type Prop = { asset: string; x: number; y: number; z: number; yaw: number; scale: number };
 export type Line = [number, number][];
@@ -50,6 +50,10 @@ export type CityLayout = {
     landmarks: { kind: Landmark; x: number; z: number }[];
     /** buildings (kit pieces): drawn as they are */
     pieces: Placement[];
+    /** far stand-ins (one stretched block + roof per house), drawn where the pieces end */
+    standins: Placement[];
+    /** backyards dressed */
+    yards: number;
     /** trees, stalls, lamps, ...: instanced */
     props: Prop[];
     edits: CityEdit[];

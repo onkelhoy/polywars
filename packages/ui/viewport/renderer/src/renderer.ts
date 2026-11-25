@@ -67,7 +67,7 @@ export type Drawable = { size: Vec3 | [number, number, number]; draw(view: View,
 export type Scene = (layer: Layer3D) => Drawable;
 
 /** `maps`: albedo / normal / spec / ao textures (see @polywar/textured), none = vertex colour only */
-/** `surface`: toon bands / grit / gloss like instanced props (off when unset) */
+/** `surface`: toon bands / gloss like instanced props (off when unset) */
 export type DrawOptions = { joints?: Float32Array; tint?: [number, number, number, number]; unlit?: boolean; maps?: Maps; surface?: Partial<Surface> };
 
 /**
@@ -78,11 +78,14 @@ export type DrawOptions = { joints?: Float32Array; tint?: [number, number, numbe
 export type Instances = { buffer: WebGLBuffer; first: number; count: number; time?: number; wind?: Vec3; swayHeight?: number; fade?: [number, number]; surface?: Partial<Surface>; billboard?: boolean };
 /**
  * Instanced prop surface: `bands` toon bands with `soft` edges 0..1 (0 = light's own `toon` / smooth),
- * `grit` brightness noise in world space 0..1 (a few % is plenty), `gloss` sun highlight 0..1.
+ * `gloss` sun highlight 0..1.
  * Given a surface, the default view highlight is off (matte unless `gloss`).
  */
-export type Surface = { bands: number; soft: number; grit: number; gloss: number };
+export type Surface = { bands: number; soft: number; gloss: number };
+/** x y z scale, yaw tint sway w (w: negative = mirror x; |w| >= 1000: |w| - 1001 = wall paint index, see `PAINTS`) */
 export const INSTANCE_STRIDE = 8;
+/** `drawMatrices`: 16 matrix + `tint paint _ _` */
+export const MATRIX_STRIDE = 20;
 
 /**
  * Far cards for `drawCards`: `CARD_STRIDE` floats each in `buffer` (see the cards shader):
@@ -95,7 +98,7 @@ export const CARD_STRIDE = 16;
 type Program = { program: WebGLProgram; uniforms: Record<string, WebGLUniformLocation | null> };
 
 const NAMES = ["model", "view", "projection", "jointMatrices", "sunDirection", "sunColor", "sunStrength", "sky", "ground", "ambient",
-    "lampPosition", "lampColor", "lampStrength", "lampRange", "fogColor", "fogDensity", "fogFalloff", "fogBase", "toon", "eye", "tint", "unlit", "mirrored", "wind", "fade", "time", "swayHeight", "bands", "soft", "grit", "gloss", "surfaced", "billboard", "fadePart", "lightPos", "lightColor", "lightCount", ...TEXTURED_UNIFORMS, ...SHADOW_UNIFORMS];
+    "lampPosition", "lampColor", "lampStrength", "lampRange", "fogColor", "fogDensity", "fogFalloff", "fogBase", "toon", "eye", "tint", "unlit", "mirrored", "wind", "fade", "time", "swayHeight", "bands", "soft", "gloss", "surfaced", "billboard", "fadePart", "lightPos", "lightColor", "lightCount", ...TEXTURED_UNIFORMS, ...SHADOW_UNIFORMS];
 
 let renderers = 0;
 
@@ -107,7 +110,7 @@ export class Renderer {
     readonly gl: WebGL2RenderingContext;
     /** resolves once the shader programs are linked; draws before that are skipped */
     readonly ready: Promise<void>;
-    private programs?: { mesh: Program; skin: Program; instanced: Program; cards: Program };
+    private programs?: { mesh: Program; skin: Program; instanced: Program; cards: Program; matrices: Program };
     /** unit quad for `drawCards` (made on first use) */
     private quad?: { vao: WebGLVertexArrayObject; index: WebGLBuffer; vertex: WebGLBuffer };
     private current?: Program;
@@ -117,8 +120,8 @@ export class Renderer {
     constructor(readonly layer: Layer3D) {
         this.gl = layer.gl;
         const id = `pw-renderer-${renderers++}`;
-        this.ready = Promise.all([this.compile(id + "-mesh", SHADERS.mesh), this.compile(id + "-skin", SHADERS.skin), this.compile(id + "-instanced", SHADERS.instanced), this.compile(id + "-cards", SHADERS.cards)])
-            .then(([mesh, skin, instanced, cards]) => { this.programs = { mesh, skin, instanced, cards }; });
+        this.ready = Promise.all([this.compile(id + "-mesh", SHADERS.mesh), this.compile(id + "-skin", SHADERS.skin), this.compile(id + "-instanced", SHADERS.instanced), this.compile(id + "-cards", SHADERS.cards), this.compile(id + "-matrices", SHADERS.matrices)])
+            .then(([mesh, skin, instanced, cards, matrices]) => { this.programs = { mesh, skin, instanced, cards, matrices }; });
     }
 
     /** Clear (optional colour) and set the camera for the next draws. */
@@ -149,7 +152,6 @@ export class Renderer {
         const f = options.surface ?? {};
         gl.uniform1f(p.uniforms.bands, f.bands ?? 0);
         gl.uniform1f(p.uniforms.soft, f.soft ?? 0);
-        gl.uniform1f(p.uniforms.grit, f.grit ?? 0);
         gl.uniform1f(p.uniforms.gloss, f.gloss ?? 0);
         gl.uniform1i(p.uniforms.surfaced, options.surface ? 1 : 0);
         // a mirroring matrix (negative determinant) flips the triangle winding: front faces then read as back faces
@@ -178,7 +180,6 @@ export class Renderer {
         const f = i.surface ?? {};
         gl.uniform1f(p.uniforms.bands, f.bands ?? 0);
         gl.uniform1f(p.uniforms.soft, f.soft ?? 0);
-        gl.uniform1f(p.uniforms.grit, f.grit ?? 0);
         gl.uniform1f(p.uniforms.gloss, f.gloss ?? 0);
         gl.uniform1i(p.uniforms.surfaced, i.surface ? 1 : 0);
         gl.uniform1i(p.uniforms.billboard, i.billboard ? 1 : 0);
@@ -200,6 +201,39 @@ export class Renderer {
         gl.bindVertexArray(null);
     }
 
+    /**
+     * Many copies of one static mesh, a full matrix each (kit pieces: mirrored / stretched): `MATRIX_STRIDE` floats per instance
+     * in `buffer` (16 matrix, then `tint paint _ _`, see `PAINTS`), from instance `first`.
+     */
+    drawMatrices(mesh: GPUMesh, model: ArrayLike<number>, buffer: WebGLBuffer, first: number, count: number, options: { maps?: Maps; surface?: Partial<Surface> } = {}) {
+        if (!this.programs || count <= 0) return;
+        const p = this.use(this.programs.matrices), gl = this.gl;
+        this.f32.model.set(model);
+        gl.uniformMatrix4fv(p.uniforms.model, false, this.f32.model);
+        gl.uniform4fv(p.uniforms.tint, [1, 1, 1, 1]);
+        gl.uniform1i(p.uniforms.unlit, 0);
+        gl.uniform1i(p.uniforms.mirrored, 0);
+        const f = options.surface ?? {};
+        gl.uniform1f(p.uniforms.bands, f.bands ?? 0);
+        gl.uniform1f(p.uniforms.soft, f.soft ?? 0);
+        gl.uniform1f(p.uniforms.gloss, f.gloss ?? 0);
+        gl.uniform1i(p.uniforms.surfaced, options.surface ? 1 : 0);
+        bindMaps(gl, p.uniforms, options.maps);
+        gl.bindVertexArray(mesh.vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        const bytes = MATRIX_STRIDE * 4, at = first * bytes;
+        for (let k = 0; k < 5; k++)
+        {
+            gl.enableVertexAttribArray(6 + k);
+            gl.vertexAttribPointer(6 + k, 4, gl.FLOAT, false, bytes, at + k * 16);
+            gl.vertexAttribDivisor(6 + k, 1);
+        }
+        if (mesh.indexType === null) gl.drawArraysInstanced(gl.TRIANGLES, 0, mesh.count, count);
+        else gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, mesh.indexType, 0, count);
+        for (let k = 0; k < 5; k++) { gl.vertexAttribDivisor(6 + k, 0); gl.disableVertexAttribArray(6 + k); }
+        gl.bindVertexArray(null);
+    }
+
     /** Far cards of any number of models in one call (all camera facing, shaped and coloured per instance). */
     drawCards(cards: Cards) {
         if (!this.programs || cards.count <= 0) return;
@@ -213,7 +247,6 @@ export class Renderer {
         const f = c.surface ?? {};
         gl.uniform1f(p.uniforms.bands, f.bands ?? 0);
         gl.uniform1f(p.uniforms.soft, f.soft ?? 0);
-        gl.uniform1f(p.uniforms.grit, f.grit ?? 0);
         gl.uniform1f(p.uniforms.gloss, f.gloss ?? 0);
         gl.uniform1i(p.uniforms.surfaced, c.surface ? 1 : 0);
         bindMaps(gl, p.uniforms, undefined);

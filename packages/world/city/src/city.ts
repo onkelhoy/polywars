@@ -3,6 +3,8 @@ import { BAKED, DEFAULTS as HOUSE, building } from "@polywar/building-builder";
 import { simplex } from "@polywar/noise";
 import { cityGround } from "./ground";
 import { Buckets, bounds, circle, facing, inside, mul, overlap, place, rect, segDist } from "./math";
+import { backyard } from "@polywar/backyard";
+import type { Settings, SideRole } from "@polywar/building-builder";
 import type { CityArea, CityEdit, CityKind, CityLayout, CityOptions, CitySize, Ground, Landmark, Line, Lot, Placement, Prop, Street, StreetKind } from "./types";
 
 export const CITY_SIZES = ["hamlet", "village", "town", "city"] as const;
@@ -49,6 +51,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
         return clamp(.45 + .38 * n1(x / 110, z / 110) + .25 * (1 - r) * (1 - r) - .1 + clamp((h(x, z) - hc) / 25, -1, 1) * .15);
     };
 
+    const standins: Placement[] = [];
     const streets: Street[] = [], lots: Lot[] = [], pieces: Placement[] = [], props: Prop[] = [], edits: CityEdit[] = [];
     const landmarks: CityLayout["landmarks"] = [];
     const segs = new Buckets<{ ax: number; az: number; bx: number; bz: number; hw: number; street: number }>(12);
@@ -226,23 +229,27 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     const flat = (poly: Line, blend = 2.5) => { const y = Math.min(...poly.map(([x, z]) => h(x, z))); edits.push({ kind: "flatten", poly, y, blend }); return y; };
     const distC = (x: number, z: number) => Math.hypot(x - cx, z - cz) / R;
 
-    /** a kit building: w x d cells, local +Z (front) toward yaw */
-    function house(x: number, z: number, y: number, yaw: number, w: number, d: number, floors: number, rich: number, r: Random, extra: Partial<typeof HOUSE> = {}) {
+    /** a kit building: exactly w x d (walls), local +Z (front) toward yaw; sides: +X, front, -X, back (see building-builder SideRole) */
+    function house(x: number, z: number, y: number, yaw: number, w: number, d: number, floors: number, rich: number, r: Random, extra: Partial<Settings> = {}, paint?: number) {
         const b = building({
-            ...HOUSE, width: [w, w], depth: [d, d], floors: [floors, floors], shape: "rect",
+            ...HOUSE, width: [w, w], depth: [d, d], floors: [floors, floors], shape: "rect", exact: true,
             windmill: "off", waterwheel: "off", tunnel: "off", ground: "off", props: "off",
             stone: rich > .55 ? "on" : rich < .3 ? "off" : "random", timber: rich > .8 && r.chance(.5) ? "off" : "on",
             chimney: rich > .4 ? "on" : "random", jetty: floors > 1 ? "random" : "off", balcony: rich > .6 ? "random" : "off", awning: "off",
             windows: rich > .7 ? "Rounded" : rich < .3 ? "Single" : "random", ...extra,
         }, r.uint() >>> 0);
         const m = mul(place(x, y, z, yaw), place(-(w - 1) / 2, 0, -(d - 1) / 2));
-        for (const p of b.pieces) pieces.push({ piece: kit(p.piece), matrix: mul(m, p.matrix) });
+        for (const p of b.pieces) pieces.push({ piece: kit(p.piece), matrix: mul(m, p.matrix), paint });
+        for (const p of b.standin) standins.push({ piece: VILLAGE + p.piece, matrix: mul(m, p.matrix), paint });
+        return { b, m };
     }
     const local = (x: number, z: number, yaw: number, u: number, v: number): [number, number] => {
         const r = yaw * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
         return [x + c * u + s * v, z - s * u + c * v];
     };
-    const mark = (kind: Landmark, x: number, z: number, poly: Line) => { addSolid(poly); landmarks.push({ kind, x, z }); };
+    const landmarkPolys: Line[] = [];
+    let yardCount = 0;
+    const mark = (kind: Landmark, x: number, z: number, poly: Line) => { addSolid(poly); landmarkPolys.push(poly); landmarks.push({ kind, x, z }); };
 
     // ---- landmarks ----
     const lr = rng.fork("landmarks");
@@ -297,7 +304,8 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
             if (!p) continue;
             const y = flat(p.poly, 3), sq = circle(p.x, p.z, r, 9, .1, lr.float(0, 9));
             edits.push({ kind: "paint", poly: sq, paint: m === "park" ? "gravel" : "cobble" }); mark(m, p.x, p.z, p.poly);
-            if (m === "monument") { piece(C + "PointyTower", p.x, p.z, lr.float(0, 90), 1.3, y); for (let i = 0; i < 4; i++) { const [x, z] = local(p.x, p.z, i * 90, 0, 3.5); put(V + "flower-pot", x, z, 0, 1, y); } }
+            // memorial: one big old tree, stone lanterns round it, benches facing it
+            if (m === "monument") { put(TREES[lr.int(0, TREES.length)], p.x, p.z, lr.float(0, 360), 2.6, y); for (let i = 0; i < 4; i++) { const [x, z] = local(p.x, p.z, i * 90 + 45, 0, 4.2); put(V + (i % 2 ? "bench" : "stone-lantern"), x, z, i * 90 + 45 + 180, 1, y); } }
             else if (m === "stage") { piece(C + "Guillotine", ...local(p.x, p.z, p.yaw, 0, -2), p.yaw, 1, y); for (let i = 0; i < 6; i++) { const [x, z] = local(p.x, p.z, p.yaw, (i % 3 - 1) * 2, 2.5 + Math.floor(i / 3) * 1.6); put(V + "bench", x, z, p.yaw + 180, 1, y); } }
             else for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, [x, z] = [p.x + Math.cos(a) * r * .65, p.z + Math.sin(a) * r * .65]; put(i % 2 ? V + "bench" : TREES[lr.int(0, TREES.length)], x, z, i % 2 ? facing(p.x - x, p.z - z) : lr.float(0, 360), i % 2 ? 1 : lr.float(1.3, 1.8), y); }
         }
@@ -316,48 +324,79 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
         for (let i = 0; i < 4; i++) { const a = a0 + i * Math.PI / 2 + .4, x = cx + Math.cos(a) * sqR * .9, z = cz + Math.sin(a) * sqR * .9; put(V + "street-lamp", x, z, 0, 1, hc); }
     }
 
-    // ---- houses along every street: main roads first (they get the shops) ----
+    // ---- houses along every street: main roads first (they get the shops). Lots first, then the houses (they need their neighbours) ----
+    type Plan = { p: ReturnType<typeof frontage>; w: number; d: number; floors: number; rich: number; dens: number; use: Lot["use"]; s: Street; side: number; gable: boolean; y: number; prev?: Plan; next?: Plan };
     const order = [...streets].sort((a, b) => RANK[a.kind] - RANK[b.kind]);
-    const hr = rng.fork("houses");
+    const hr = rng.fork("houses"), plans: Plan[] = [];
     for (const s of order) for (const side of [1, -1])
     {
         const line = s.line;
-        // arc walk with a cursor; each lot takes its width + gap
-        let k = 0, u = hr.float(0, 3);
+        // arc walk with a cursor; each lot takes its width + gap; `end` = where the last lot ended (joined if the next starts there)
+        let k = 0, u = hr.float(0, 3), arc = 0, last: Plan | undefined, end = -1;
         while (k + 1 < line.length)
         {
             const [ax, az] = line[k], [bx, bz] = line[k + 1], len = Math.hypot(bx - ax, bz - az);
-            if (u >= len) { u -= len; k++; continue; }
+            if (u >= len) { u -= len; arc += len; k++; continue; }
             const tx = (bx - ax) / (len || 1), tz = (bz - az) / (len || 1), px = ax + tx * u, pz = az + tz * u;
             const dens = density(px, pz), rich = wealth(px, pz);
             if (!urban(px, pz) || !hr.chance(.15 + dens * 1.1)) { u += 2 + (1 - dens) * 6; continue; }
             const villa = dens < .35 && rich > .6;
-            let w = villa ? hr.int(7, 10) : rich > .65 ? hr.int(6, 9) : rich < .3 ? hr.int(4, 6) : hr.int(5, 8);
-            let d = villa ? hr.int(7, 9) : clamp(Math.round(5 + rich * 4 + hr.float(-1, 1)), 4, 9);
+            // narrow, tall, gable to the street in the dense parts (town houses); wide, eaves to the street elsewhere
+            const gable = !villa && dens > .45 && hr.chance(.35 + dens * .3);
+            let w = villa ? hr.int(7, 10) : gable ? hr.pick([4, 6, 6])! : rich > .65 ? hr.int(6, 10) : rich < .3 ? hr.int(4, 7) : hr.int(5, 9);
+            let d = villa ? hr.int(7, 9) : gable ? hr.int(8, 12) : clamp(Math.round(6 + rich * 3 + dens * 2 + hr.float(-1, 1)), 4, 10);
+            if (!gable) d -= d % 2;
             const setback = villa ? hr.float(2, 4) : dens > .6 ? .2 : .2 + hr.float(0, (1 - dens) * 3);
             let placed: ReturnType<typeof frontage> | null = null;
-            // the lot is centred w/2 ahead of the cursor; shrink till it fits
-            for (; w >= 4 && !placed; w--)
+            // the lot runs w ahead of the cursor; shrink (keeping the even side even) till it fits
+            for (; w >= 4 && !placed; w -= gable ? 2 : 1)
             {
                 const [qx, qz] = [px + tx * w / 2, pz + tz * w / 2];
-                for (let dd = d; dd >= 4 && !placed; dd--) { const p = frontage(qx, qz, tx, tz, side, s.width / 2, w, dd, setback); if (free(p.poly)) { placed = p; d = dd; } }
+                for (let dd = d; dd >= 4 && !placed; dd -= gable ? 1 : 2) { const p = frontage(qx, qz, tx, tz, side, s.width / 2, w, dd, setback); if (free(p.poly)) { placed = p; d = dd; } }
                 if (placed) break;
             }
             if (!placed) { u += 1.5; continue; }
-            const floors = clamp(Math.round(.6 + dens * 2.2 + rich * 1.1 + hr.float(-.6, .6)), 1, o.size === "hamlet" ? 2 : 4);
+            const floors = clamp(Math.round(.6 + dens * 2.2 + rich * 1.1 + (gable ? .5 : 0) + hr.float(-.6, .6)), 1, o.size === "hamlet" ? 2 : 4);
             const main = s.kind === "main" || s.kind === "ring";
             const big = o.size !== "hamlet";
             const use: Lot["use"] = villa ? "villa" : big && main && dens > .35 && hr.chance(.32) ? "shop" : main && dens > .3 && hr.chance(big ? .1 : .05) ? "inn" : "house";
             addSolid(placed.poly);
-            const y = flat(placed.poly, dens > .6 ? 1.5 : 2.5);
-            lots.push({ x: placed.x, z: placed.z, y, yaw: placed.yaw, w, d, floors, wealth: rich, density: dens, use });
-            house(placed.x, placed.z, y, placed.yaw, w, d, floors, rich, hr, use === "shop" ? { awning: "on" } : {});
-            dress(placed, w, d, y, use, rich, dens, s, hr);
+            const plan: Plan = { p: placed, w, d, floors, rich, dens, use, s, side, gable, y: flat(placed.poly, dens > .6 ? 1.5 : 2.5) };
+            if (last && Math.abs(arc + u - end) < .05) { plan.prev = last; last.next = plan; }
+            plans.push(plan); last = plan;
             // joined in the centre, gaps outward, wide gardens at the edge
             const gap = dens > .62 ? 0 : dens > .4 ? hr.pick([0, 0, 1, 2])! : hr.float(2, 4 + (1 - dens) * 10);
+            end = arc + u + w;
             u += w + gap;
         }
     }
+    // build: a side against a neighbour as tall is a party wall (nothing built), against a lower one a blank wall
+    const passages: Line[] = [];
+    for (const q of plans)
+    {
+        // the cursor runs along +t: local -X when side 1, +X when side -1 (see `frontage`)
+        const ahead = q.side > 0 ? 2 : 0, behind = q.side > 0 ? 0 : 2;
+        const role = (n?: Plan): SideRole => !n ? (q.dens > .55 ? "blank" : "front") : n.floors >= q.floors ? "party" : "blank";
+        const sides: [SideRole, SideRole, SideRole, SideRole] = ["front", "front", "front", "back"];
+        sides[ahead] = role(q.next); sides[behind] = role(q.prev);
+        const palette = q.rich > .65 ? RICH : q.rich < .3 ? POOR : MID;
+        const tunnel = q.dens > .5 && q.w >= 6 && q.floors >= 2 && hr.chance(.15);
+        const { b, m } = house(q.p.x, q.p.z, q.y, q.p.yaw, q.w, q.d, q.floors, q.rich, hr, {
+            sides, ridge: q.gable ? "gable" : "along", awning: q.use === "shop" ? "on" : "off", tunnel: tunnel ? "on" : "off",
+            jetty: q.floors > 1 && q.dens > .4 ? "random" : "off", roof: q.rich > .7 ? "random" : "Straight",
+        }, palette[hr.int(0, palette.length)]);
+        lots.push({ x: q.p.x, z: q.p.z, y: q.y, yaw: q.p.yaw, w: q.w, d: q.d, floors: q.floors, wealth: q.rich, density: q.dens, use: q.use });
+        if (b.features.tunnel)
+        {
+            // the passage, front to back, in building cells: x = w - 1.5 - tunnelAt
+            const ti = b.features.tunnelAt as number, xc = q.w - 1.5 - ti, at = (zc: number): [number, number] => [m[0] * xc + m[8] * zc + m[12], m[2] * xc + m[10] * zc + m[14]];
+            passages.push([at(q.d + .5), at(-1.5)]);
+        }
+        dress(q.p, q.w, q.d, q.y, q.use, q.rich, q.dens, q.s, hr);
+    }
+
+    // ---- backyards: the free ground behind the houses (1 m raster), walls = houses, ways in = streets + passages ----
+    yards();
 
     // ---- hangings: washing lines across narrow alleys in the poor, dense parts; lamps along the big streets ----
     for (const f of frontages(1.0))
@@ -388,7 +427,70 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     const edited = cityGround(ground, edits);
     for (const p of props) p.y += edited.height(p.x, p.z) - h(p.x, p.z);
 
-    return { seed: o.seed, size: o.size, kind: o.kind, x: cx, z: cz, radius: R, streets, lots, landmarks, pieces, props, edits, farms, wealth, density };
+    return { seed: o.seed, size: o.size, kind: o.kind, x: cx, z: cz, radius: R, streets, lots, landmarks, pieces, standins, props, edits, farms, yards: yardCount, wealth, density };
+
+    function yards() {
+        const b = { x0: cx - R * 1.3, z0: cz - R * 1.3 }, n = Math.ceil(R * 2.6), cell = 1, N = n * n;
+        const grid = new Uint8Array(N); // 0 free, 2 house / landmark, 3 street / passage
+        const cellsOf = (x0: number, z0: number, x1: number, z1: number, f: (i: number, j: number, x: number, z: number) => void) => {
+            for (let j = Math.max(0, Math.floor(z0 - b.z0)); j <= Math.min(n - 1, Math.ceil(z1 - b.z0)); j++)
+                for (let i = Math.max(0, Math.floor(x0 - b.x0)); i <= Math.min(n - 1, Math.ceil(x1 - b.x0)); i++) f(i, j, b.x0 + i + .5, b.z0 + j + .5);
+        };
+        for (const l of lots) { const poly = rect(l.x, l.z, l.yaw, l.w, l.d), bb = bounds(poly); cellsOf(bb.x0, bb.z0, bb.x1, bb.z1, (i, j, x, z) => { if (inside(poly, x, z)) grid[j * n + i] = 2; }); }
+        for (const poly of landmarkPolys) { const bb = bounds(poly); cellsOf(bb.x0, bb.z0, bb.x1, bb.z1, (i, j, x, z) => { if (inside(poly, x, z)) grid[j * n + i] = 2; }); }
+        const lines: [Line, number][] = [...streets.map(s => [s.line, s.width / 2 + .3] as [Line, number]), ...passages.map(p => [p, 1.2] as [Line, number])];
+        for (const [line, hw] of lines) for (let k = 0; k + 1 < line.length; k++)
+        {
+            const [ax, az] = line[k], [bx, bz] = line[k + 1];
+            cellsOf(Math.min(ax, bx) - hw, Math.min(az, bz) - hw, Math.max(ax, bx) + hw, Math.max(az, bz) + hw, (i, j, x, z) => { if (segDist(x, z, ax, az, bx, bz) < hw && grid[j * n + i] !== 2) grid[j * n + i] = 3; });
+        }
+        // near a house (BFS 9 m from house cells over free ground), dense enough, inside the town
+        const near = new Uint8Array(N).fill(255), q: number[] = [];
+        for (let k = 0; k < N; k++) if (grid[k] === 2) { near[k] = 0; q.push(k); }
+        for (let h0 = 0; h0 < q.length; h0++)
+        {
+            const k = q[h0], i = k % n, j = (k / n) | 0;
+            if (near[k] >= 9) continue;
+            for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+            {
+                const ii = i + a, jj = j + c, kk = jj * n + ii;
+                if (ii < 0 || jj < 0 || ii >= n || jj >= n || grid[kk] || near[kk] <= near[k] + 1) continue;
+                near[kk] = near[k] + 1; q.push(kk);
+            }
+        }
+        const seen = new Uint8Array(N);
+        const yr = rng.fork("yards");
+        for (let k0 = 0; k0 < N; k0++)
+        {
+            if (seen[k0] || grid[k0] || near[k0] > 9) continue;
+            const x = b.x0 + k0 % n + .5, z = b.z0 + ((k0 / n) | 0) + .5;
+            if (!urban(x, z) || density(x, z) < .3) { seen[k0] = 1; continue; }
+            // one yard: flood the free cells near houses
+            const comp: number[] = [k0]; seen[k0] = 1;
+            let i0 = n, j0 = n, i1 = 0, j1 = 0, rich = 0;
+            for (let h0 = 0; h0 < comp.length; h0++)
+            {
+                const k = comp[h0], i = k % n, j = (k / n) | 0;
+                i0 = Math.min(i0, i); j0 = Math.min(j0, j); i1 = Math.max(i1, i); j1 = Math.max(j1, j);
+                for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+                {
+                    const ii = i + a, jj = j + c, kk = jj * n + ii;
+                    if (ii < 0 || jj < 0 || ii >= n || jj >= n || seen[kk] || grid[kk] || near[kk] > 9) continue;
+                    seen[kk] = 1; comp.push(kk);
+                }
+            }
+            if (comp.length < 12) continue;
+            for (const k of comp.slice(0, 50)) rich += wealth(b.x0 + k % n + .5, b.z0 + ((k / n) | 0) + .5) / Math.min(50, comp.length);
+            // the yard's own window (+1 ring for its edges)
+            const W = i1 - i0 + 3, M = j1 - j0 + 3, mask = new Uint8Array(W * M), edge = new Uint8Array(W * M);
+            for (const k of comp) mask[((k / n | 0) - j0 + 1) * W + (k % n) - i0 + 1] = 1;
+            for (let j = 0; j < M; j++) for (let i = 0; i < W; i++) { const gi = i0 - 1 + i, gj = j0 - 1 + j; if (gi >= 0 && gj >= 0 && gi < n && gj < n) edge[j * W + i] = grid[gj * n + gi]; }
+            const y = backyard({ x0: b.x0 + i0 - 1, z0: b.z0 + j0 - 1, cell, n: W, m: M, mask, edge, wealth: rich, seed: yr.uint() >>> 0 });
+            for (const p of y.props) put(p.asset, p.x, p.z, p.yaw, p.scale, h(p.x, p.z) + (p.lift ?? 0));
+            for (const p of y.paths) edits.push({ kind: "path", line: p.line, width: p.width, paint: p.paint, closed: false });
+            yardCount++;
+        }
+    }
 
     /** what stands in front of / behind a lot */
     function dress(p: { x: number; z: number; yaw: number }, w: number, d: number, y: number, use: Lot["use"], rich: number, dens: number, s: Street, r: Random) {
@@ -417,6 +519,8 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     }
 }
 
+/** wall paints (renderer PAINTS index) by wealth: white / sky / lilac / rose for the rich, plaster / ochre / sand for the poor */
+const RICH = [4, 4, 3, 8, 2, 0], MID = [0, 0, 1, 7, 2, 5, 9, 6], POOR = [0, 0, 7, 1, 6];
 const RANK: Record<StreetKind, number> = { main: 0, ring: 1, lane: 2, alley: 3 };
 /** density by distance (0 centre .. 1 edge) per kind */
 const KIND: Record<CityKind, (r: number) => number> = {

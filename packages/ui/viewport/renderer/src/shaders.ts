@@ -29,6 +29,8 @@ void main() {
  * Sway bends the top along `wind.xy` (strength `wind.z`), more the higher (`swayHeight` model units = full);
  * past `fade.x` metres instances shrink away until `fade.y`.
  */
+/** wall paints (linear), index = |instance extra.w| - 1001: plaster, ochre, rose, sky, white, sage, salmon, sand, lilac, mint */
+export const PAINTS: [number, number, number][] = [[.94, .89, .82], [.86, .66, .32], [.88, .6, .56], [.66, .74, .82], [.97, .96, .93], [.7, .76, .6], [.9, .55, .42], [.9, .8, .6], [.76, .68, .8], [.68, .82, .74]];
 const instanced = `#version 300 es
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
@@ -41,11 +43,16 @@ uniform vec3 wind, eye;
 uniform vec2 fade;
 uniform float time, swayHeight;
 uniform bool billboard;
+const vec3 PAINTS[10] = vec3[10](${PAINTS.map(c => `vec3(${c.map(v => v.toFixed(3)).join(", ")})`).join(", ")});
 out vec3 vNormal;
 out vec4 vColor;
 out vec3 vWorld;
 void main() {
     vec4 local = model * vec4(position, 1.0);
+    // extra.w: negative = mirror (x flipped, kit pieces); |w| >= 1000: |w| - 1001 = wall paint index (1000 = none); other values free (ecosystem)
+    float flip = extra.w < 0.0 ? -1.0 : 1.0;
+    int paint = abs(extra.w) >= 1000.0 ? int(abs(extra.w) + .5) - 1001 : -1;
+    local.x *= flip;
     // billboard: the model's +z turns to the eye (cards), else the instance yaw
     vec2 toEye = eye.xz - instance.xz;
     float yaw = billboard ? atan(toEye.x, toEye.y) : extra.x;
@@ -59,9 +66,13 @@ void main() {
     vec4 world = vec4(r + instance.xyz, 1.0);
     vWorld = world.xyz;
     vec3 n = mat3(model) * normal;
-    vNormal = vec3(n.x * c + n.z * s, n.y, -n.x * s + n.z * c);
+    n.x *= flip;
+    // mirrored faces turn their back to the eye: the fragment shader flips back faces, so hand it the flipped normal
+    vNormal = vec3(n.x * c + n.z * s, n.y, -n.x * s + n.z * c) * flip;
     if (billboard) vNormal = normalize(vNormal + vec3(0.0, 1.2, 0.0)); // flat cards: light them like a round crown
     vColor = color * vec4(vec3(extra.y), 1.0);
+    // wall paint: the kit's pale plaster takes one of the town colours
+    if (paint >= 0 && color.r > .85 && color.g > .78 && color.b > .68) vColor.rgb = PAINTS[paint % 10] * extra.y;
     texturedVertex();
     gl_Position = projection * view * world;
 }`;
@@ -114,25 +125,16 @@ uniform vec3 sunDirection, sunColor, sky, ground, eye, lampPosition, lampColor;
 uniform float toon, ambient, sunStrength, lampStrength, lampRange;
 uniform vec4 tint;
 uniform bool unlit, mirrored;
-// surface (instanced props): soft toon bands, world space grit, gloss; all 0 = off
-uniform float bands, soft, grit, gloss;
+// surface (instanced props): soft toon bands, gloss; all 0 = off
+uniform float bands, soft, gloss;
 uniform bool surfaced;
 out vec4 outColor;
 ${TEXTURED_FRAGMENT_GLSL}
 ${LIGHTS_GLSL}
-float hash3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-float vnoise(vec3 p) {
-    vec3 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
-               mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
 void main() {
     vec4 base = texturedColor(vColor * tint);
     // textured cut-outs (fence mesh, leaves): see-through texels are gone, not blended
     if (mapsOn.x > 0.5 && base.a < 0.5) discard;
-    // grit: a few % brightness from world space noise, so it stays put when the camera moves
-    if (grit > 0.0) base.rgb *= 1.0 + grit * ((vnoise(vWorld * 1.7) * .6 + vnoise(vWorld * 6.3) * .4) * 2.0 - 1.0);
     // canvases composite premultiplied alpha
     if (unlit) { vec3 c = pow(base.rgb, vec3(1.0 / 2.2)); outColor = vec4(c * base.a, base.a); return; }
     vec3 n = texturedNormal(normalize(gl_FrontFacing != mirrored ? vNormal : -vNormal), vWorld);
@@ -159,9 +161,43 @@ void main() {
     outColor = vec4(c * base.a, base.a);
 }`;
 
+/**
+ * Kit pieces: a full matrix per instance (locations 6..9 = columns), 10 = `tint paint _ _` (paint: wall paint index + 1, 0 none).
+ * Mirroring matrices (negative determinant) hand the fragment shader a flipped normal (it flips back faces).
+ */
+const matrices = `#version 300 es
+layout(location = 0) in vec3 position;
+layout(location = 1) in vec3 normal;
+layout(location = 2) in vec4 color;
+layout(location = 6) in vec4 c0;
+layout(location = 7) in vec4 c1;
+layout(location = 8) in vec4 c2;
+layout(location = 9) in vec4 c3;
+layout(location = 10) in vec4 extra;
+${TEXTURED_VERTEX_GLSL}
+uniform mat4 model, view, projection;
+const vec3 PAINTS[10] = vec3[10](${PAINTS.map(c => `vec3(${c.map(v => v.toFixed(3)).join(", ")})`).join(", ")});
+out vec3 vNormal;
+out vec4 vColor;
+out vec3 vWorld;
+void main() {
+    mat4 inst = mat4(c0, c1, c2, c3);
+    vec4 world = inst * (model * vec4(position, 1.0));
+    vWorld = world.xyz;
+    mat3 m = mat3(inst) * mat3(model);
+    float flip = determinant(m) < 0.0 ? -1.0 : 1.0;
+    vNormal = normalize(m * normal) * flip;
+    vColor = color * vec4(vec3(extra.x), 1.0);
+    int paint = int(extra.y + .5) - 1;
+    if (paint >= 0 && color.r > .85 && color.g > .78 && color.b > .68) vColor.rgb = PAINTS[paint % 10] * extra.x;
+    texturedVertex();
+    gl_Position = projection * view * world;
+}`;
+
 export const SHADERS = {
     mesh: { vertex: vertex(false), fragment },
     skin: { vertex: vertex(true), fragment },
     instanced: { vertex: instanced, fragment },
+    matrices: { vertex: matrices, fragment },
     cards: { vertex: cards, fragment },
 };

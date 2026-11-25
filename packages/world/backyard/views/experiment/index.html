@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>backyard | experiment</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+<body>
+    <aside>
+        <h1>backyard</h1>
+        <label>seed <input id="seed" type="number" value="1" /></label>
+        <label>wealth <input id="wealth" type="range" min="0" max="1" step=".05" value=".3" /></label>
+        <label>shape <select id="shape"><option>courtyard</option><option>strip</option><option>L</option></select></label>
+        <p>grey: houses, brown: street / way in, green: grass, tan: paths, dots: props</p>
+    </aside>
+    <canvas id="c" width="640" height="640"></canvas>
+</body>
+</html>
