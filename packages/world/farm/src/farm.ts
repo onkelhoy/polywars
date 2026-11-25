@@ -16,7 +16,7 @@ export const DEFAULTS: FarmOptions = {
         cells: 18, maxSlope: .25, gap: 3,
         pieces: [P("BigBarn", 8, 8.2, { front: DOOR }), P("Barn", 8, 8.2, { front: DOOR }), P("Silo_House", 5.4, 3.6, { front: DOOR }), P("OpenBarn", 5.8, 6.3, { front: DOOR }), P("SmallBarn", 4.6, 4.8, { front: DOOR }), P("Silo", 3.7, 3.6), P("WaterTower", 2.6, 2.5), P("ChickenCoop", 2.4, 2.2, { front: DOOR, run: { w: 10, d: 8, animal: "chicken" } }), P("Well", 1.3, 1.6)],
     },
-    landmark: [P("Windmill", 6.5, 2)],
+    landmark: [P("Windmill", 6.5, 2), P("TowerWindmill", 8, 5)],
     field: { size: [10, 34], maxSlope: .32, crops: ["wheat", "corn"] },
     pasture: { size: [10, 30], maxSlope: .35, animals: ["cow", "sheep", "horse", "pig"], per: 120 },
     hedge: { chance: .55, spacing: 4.5 },

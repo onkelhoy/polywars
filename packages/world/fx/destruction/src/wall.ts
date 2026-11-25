@@ -92,7 +92,8 @@ export class Wall {
         this.wear(c, damage, gone);
         const [i, j] = [c % this.cols, Math.floor(c / this.cols)];
         for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.wear(this.index(i + di, j + dj), damage * .15, gone);
-        if (gone.length) this.after(gone, push, at);
+        // a round never brings a wall down: only cells cut off from the ground through any live cell fall
+        if (gone.length) this.after(gone, push, at, false);
     }
 
     /**
@@ -143,7 +144,11 @@ export class Wall {
     }
 
     /** share of cells still standing 0..1 */
-    get health() { return this.alive / this.hp.length; }
+    get health() { return this.alive / (this.full ?? this.hp.length); }
+    /** cells standing at the start (after carving windows / gables): `health` counts from here */
+    full?: number;
+    /** take the live cells now as whole (call after carving the wall's shape) */
+    mark() { this.full = Math.max(1, this.alive); }
 
     /** the whole wall comes down (its support went): what's left falls as `parts` slabs, broken at random columns */
     drop(parts = 3, push: Vec3 = [0, 0, 0]) {
@@ -241,7 +246,7 @@ export class Wall {
     }
 
     /** rubble for the gone cells, then whatever lost the ground comes off */
-    private after(gone: number[], push: Vec3, at: Vec3) {
+    private after(gone: number[], push: Vec3, at: Vec3, strict = true) {
         this.version++;
         // a bit of rubble: a chip per ~2 cells, a bit smaller than a cell
         for (let k = 0; k < gone.length; k += 2) this.emit([gone[k]], push, true, .6);
@@ -254,7 +259,7 @@ export class Wall {
         {
             if (!live(c)) continue;
             const i = c % this.cols, j = Math.floor(c / this.cols);
-            core[c] = N.every(([di, dj]) => { const n = this.index(i + di, j + dj); return n < 0 || live(n); }) ? 1 : 0;
+            core[c] = !strict || N.every(([di, dj]) => { const n = this.index(i + di, j + dj); return n < 0 || live(n); }) ? 1 : 0;
         }
         const flood = (from: number[], ok: (c: number) => boolean, seen: Uint8Array) => {
             const g = [...from];

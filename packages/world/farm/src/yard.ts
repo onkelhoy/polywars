@@ -87,6 +87,8 @@ export function placeYard(layout: FarmLayout, yard: number[], ground: FarmGround
     layout.edits.push({ kind: "noGrass", poly: rect(cx, cz, 12, 12, main) }, { kind: "paint", paint: "gravel", poly: rect(cx, cz, 14, 14, main) });
     // landmarks: highest free cells (windmill on the hill)
     const high = cells.filter(c => c.inside && !c.water && !c.blocked && (c.zone === "none" || c.zone === "pasture")).sort((a, b) => b.y - a.y).map(c => c.id);
-    for (const p of o.landmark) place(p, high.slice(0, 12), () => rnd.float(0, Math.PI * 2));
+    // one of them per farm
+    const mark = o.landmark.length ? o.landmark[Math.floor(rnd.float(0, o.landmark.length - 1e-9))] : null;
+    if (mark) place(mark, high.slice(0, 12), () => rnd.float(0, Math.PI * 2));
     layout.court = { x: cx, z: cz, yaw: main };
 }

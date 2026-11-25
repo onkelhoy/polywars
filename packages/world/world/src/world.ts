@@ -6,10 +6,12 @@ import { Wire, type Instances, type Light, type Renderer, type View, type WireMe
 import { Scatter, frustum, visible } from "@polywar/scatter";
 import { DEFAULTS as TERRAIN, Terrain, decode, isCode, type TerrainData, type TerrainSettings } from "@polywar/terrain";
 import { BIOMES, coverMap } from "@polywar/terrain-material";
-import { upload } from "@papit/game-mesh";
+import { upload, loadGLTF } from "@papit/game-mesh";
+import { fencePieces, fenceGeometry, fenceModel, fenceUrl, type FenceModel } from "@polywar/fence";
+import { bounds } from "@polywar/sweep";
 import { roadEdge, roadHooks, type RoadHooks } from "@polywar/ways";
 import { generateSites } from "@polywar/sites";
-import { cropRows, fencePosts, generateFarm, groundEdits, zoneAt, type FarmLayout } from "@polywar/farm";
+import { cropRows, generateFarm, groundEdits, zoneAt, type FarmLayout } from "@polywar/farm";
 import { hydrologyHooks, type HydrologyHooks } from "@polywar/hydrology";
 import type { TerrainHooks } from "@polywar/terrain";
 
@@ -110,6 +112,7 @@ export class World {
         this.ecosystem = new Ecosystem(nature, s.ecosystem ?? {});
         this.scatter = new Scatter(renderer, (name, lod) => modelUrl(nature, name, lod), { quality: this.v.quality });
         const models = nature.base.replace(/[^/]+\/$/, "");
+        this.modelsBase = models;
         this.built = new Scatter(renderer, (name, lod) => lod ? undefined : `${models}${name}.glb`, { quality: this.v.quality, lods: [], distance: { sleeper: 120, trail: 180, rock: 400, default: 400 } });
         this.farmBuilt = new Scatter(renderer, (name, lod) => lod && !name.startsWith("buildings/farm/") ? undefined : `${models}${name}${lod ? `.lod${lod}` : ""}.glb`, { quality: this.v.quality, distance: { farm: 1500, farmprop: 220, default: 400 } });
         this.grass = new Grass(layer, this.grassOptions());
@@ -332,11 +335,34 @@ export class World {
         P.applyChanges();
         // generated fences (posts on the ground, rails follow the slope)
         const runs = P.all().filter(p => p.kind === "fence:run").map(p => fence(p.params!.points as Vec3[]));
-        // farm fences: posts on the ground, rails follow the slope, one run per line
-        for (const { layout } of this.farms) for (const l of layout.fences) runs.push(fence(fencePosts(l).map(([x, z]) => [x, this.terrain.groundAt(x, z), z] as Vec3)));
         this.dropTiles(this.fenceTiles);
         this.fenceTiles = runs.length ? this.tile([merge(runs)]) : [];
+        void this.farmFences();
         this.builtBatches.push(...P.batches(k => k.includes(":") || k === "portal" ? undefined : k, k => k.startsWith("nature/") ? "rock" : "trail"));
+    }
+
+    private modelsBase = "/assets/models/";
+    private fenceModels = new Map<string, Promise<FenceModel | null>>();
+    private fenceTicket = 0;
+    /** farm fences from the fence kit (`@polywar/fence`): pieces sheared to the ground, posts never doubled; added to the fence tiles when loaded */
+    private async farmFences() {
+        const mine = ++this.fenceTicket;
+        const lines = this.farms.flatMap(({ layout }) => layout.fences.map((points, i) => ({ points, style: layout.fenceStyles[i] ?? "1" })));
+        if (!lines.length) return;
+        const pieces = fencePieces(lines), loaded = new Map<string, FenceModel | null>();
+        const base = `${this.modelsBase}buildings/farm/fences`;
+        for (const p of pieces) for (const kind of [p.kind, "close"] as const)
+        {
+            const k = p.style + kind;
+            if (!this.fenceModels.has(k)) this.fenceModels.set(k, loadGLTF(fenceUrl(base, p.style, kind)).then(g => fenceModel(g.meshes.flatMap(m => m.primitives) as any)).catch(() => null));
+            loaded.set(k, await this.fenceModels.get(k)!);
+        }
+        if (mine !== this.fenceTicket) return;
+        const g = fenceGeometry(pieces, (st, k) => loaded.get(st + k) ?? null, (x, z) => this.terrain.groundAt(x, z));
+        // triangle soup like the swept meshes
+        const n = g.indices.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 4);
+        for (let i = 0; i < n; i++) { const v = g.indices[i]; pos.set(g.positions.subarray(v * 3, v * 3 + 3), i * 3); nor.set(g.normals.subarray(v * 3, v * 3 + 3), i * 3); col.set(g.colors.subarray(v * 4, v * 4 + 4), i * 4); }
+        if (n) this.fenceTiles.push(...this.tile([{ positions: pos, normals: nor, colors: col, bounds: bounds(pos) } as Mesh]));
     }
 
     /** farm sites: lay out a farm each and press its flatten pads into the height grid */

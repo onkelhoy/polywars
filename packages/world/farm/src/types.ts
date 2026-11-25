@@ -28,6 +28,7 @@ export type FarmOptions = {
     /** buildings for the yard, placed in order (biggest first works best) */
     yard: { pieces: FarmPiece[]; cells: number; maxSlope: number; gap: number };
     /** on a high spot outside the yard */
+    /** one of these per farm, on the high ground */
     landmark: FarmPiece[];
     field: { size: [number, number]; maxSlope: number; crops: string[] };
     /** `per`: one pasture per this many cells of the area */

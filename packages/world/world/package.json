@@ -65,7 +65,8 @@
     "@polywar/placements": "*",
     "@polywar/ways": "*",
     "@polywar/bridges": "*",
-    "@polywar/farm": "*"
+    "@polywar/farm": "*",
+    "@polywar/fence": "*"
   },
   "devDependencies": {
     "typescript": "5.9.3",
