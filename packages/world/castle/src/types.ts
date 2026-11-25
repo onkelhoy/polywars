@@ -58,6 +58,8 @@ export type CastleOptions = {
     /** cannons on show: by the hall steps and outside the gate */
     cannons: boolean;
     banners: boolean;
+    /** `fill` areas become an orchard (a small planted wood) */
+    orchard?: boolean;
 };
 
 /** a named area inside the walls (xz polygon) */

@@ -166,7 +166,7 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     edits.push({ kind: "path", line: grow(-LANE_IN), width: LANE, paint: "gravel", closed: true });
 
     // ---- area slots: rows beside the street, each rect shrunk / shifted until it is inside (clear of the lane) ----
-    const rows = PLANS[type], span = vStart - vEnd, rowD = span / rows.length;
+    const rows = PLANS[type].map(r => r.map(a => a === "fill" && o.orchard ? "orchard" as AreaName : a)), span = vStart - vEnd, rowD = span / rows.length;
     const slot = (side: number, v: number, w0: number, d0: number): Slot | null => {
         for (let k = 0; k < 16; k++)
         {

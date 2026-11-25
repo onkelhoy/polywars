@@ -12,6 +12,9 @@
     <aside>
         <h1>castle</h1>
         <output id="info"></output>
+        <label>terrain seed <input id="tseed" type="number" min="0" step="1" value="1" /></label>
+        <label>size m <input id="size" type="range" min="240" max="800" step="20" value="400" /></label>
+        <label>hills m <input id="height" type="range" min="0" max="80" step="2" value="20" /></label>
         <label>seed <input id="seed" type="number" min="0" step="1" value="1" /></label>
         <label>style <select id="style"><option>bastion</option><option>random</option><option>stone</option><option>gothic</option><option>ruin</option></select></label>
         <label>radius m <input id="radius" type="range" min="25" max="90" step="5" value="55" /></label>
@@ -22,6 +25,9 @@
         <label>inner wall <input id="inner" type="checkbox" checked /></label>
         <label>cannons <input id="cannons" type="checkbox" checked /></label>
         <label>banners <input id="banners" type="checkbox" checked /></label>
+        <label>orchard <input id="orchard" type="checkbox" /></label>
+        <label>grass <input id="grass" type="checkbox" checked /></label>
+        <label>quality <select id="quality"><option>low</option><option selected>medium</option><option>high</option></select></label>
         <label>show zones <input id="grid" type="checkbox" /></label>
     </aside>
     </pw-viewport>

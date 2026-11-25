@@ -68,7 +68,12 @@
     "@papit/game-mesh": "*",
     "@papit/random": "*",
     "@polywar/scatter": "*",
-    "@polywar/fence": "*"
+    "@polywar/fence": "*",
+    "@polywar/terrain": "*",
+    "@polywar/terrain-material": "*",
+    "@polywar/grass": "*",
+    "@polywar/ecosystem": "*",
+    "@polywar/nature-assets": "*"
   },
   "browserslist": [
     "defaults",
