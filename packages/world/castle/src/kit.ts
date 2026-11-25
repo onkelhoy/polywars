@@ -14,7 +14,8 @@ export const RADIUS: Record<string, number> = {
     LargeTower: .65, PointyTower: .76, Tower: .56, SimpleTowerBricks: .33, Simpletower: .33, LargeSimpleTower: .4, SmallTower: .35,
 };
 
-const base = { length: 1.54, face: 0, scale: 2.5, gaps: 0, rubble: [] as string[] };
+const ROCKS = [1, 2, 3, 4, 5, 6, 7].map(i => `${"nature/"}Rock_${i}`);
+const base = { length: 1.54, face: 0, scale: 2.5, gaps: 0, rubble: ROCKS };
 export const KITS: Record<CastleStyle, { outer: WallKit; inner: WallKit; keep: string }> = {
     stone: {
         outer: { ...base, wall: [C + "WallBricks"], gate: C + "WallEntranceBricks", towers: [C + "LargeSquareTowerBricks", C + "SmallSquareTowerBricks"], flat: [C + "LargeSquareTowerBricks", C + "SmallSquareTowerBricks"] },
@@ -27,8 +28,8 @@ export const KITS: Record<CastleStyle, { outer: WallKit; inner: WallKit; keep: s
         keep: C + "PointyTower",
     },
     ruin: {
-        outer: { ...base, wall: [C + "WallBricks", C + "Wall"], gate: C + "WallEntranceBricks", towers: [C + "SimpleTowerBricks", C + "SmallSquareTowerBricks"], flat: [C + "SmallSquareTowerBricks"], gaps: .2, rubble: [D + "Column_Broken", D + "Rock1", D + "Rock3"] },
-        inner: { ...base, wall: [C + "WallBricks"], gate: C + "WallEntranceBricks", towers: [C + "SimpleTowerBricks"], flat: [], gaps: .3, rubble: [D + "Rock2", D + "Rock4"] },
+        outer: { ...base, wall: [C + "WallBricks", C + "Wall"], gate: C + "WallEntranceBricks", towers: [C + "SimpleTowerBricks", C + "SmallSquareTowerBricks"], flat: [C + "SmallSquareTowerBricks"], gaps: .2 },
+        inner: { ...base, wall: [C + "WallBricks"], gate: C + "WallEntranceBricks", towers: [C + "SimpleTowerBricks"], flat: [], gaps: .3 },
         keep: C + "LargeSimpleTower",
     },
 };

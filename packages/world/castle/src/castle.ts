@@ -3,8 +3,8 @@ import { Random } from "@papit/random";
 import { BAKED, DEFAULTS as HOUSE, building } from "@polywar/building-builder";
 import { C, D, F, KITS, N, V } from "./kit";
 import { distance, facing, inside, mul, place } from "./math";
-import type { CastleArea, CastleCell, CastleEdit, CastleLayout, CastleOptions, CastleStyle, CellUse, Ground, Line, Placement } from "./types";
-import { walls } from "./walls";
+import type { CastleArea, CastleCell, CastleEdit, CastleLayout, CastleOptions, CastleStyle, CellUse, Ground, Line, Placement, Prop } from "./types";
+import { gateSpan, walls } from "./walls";
 
 export const CASTLE_STYLES = ["stone", "gothic", "ruin", "random"] as const;
 export const DEFAULTS: CastleOptions = {
@@ -27,8 +27,13 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     const rng = new Random(o.seed);
     const style: CastleStyle = o.style === "random" ? rng.fork("style").pick(["stone", "gothic", "ruin"] as const)! : o.style;
     const kit = KITS[style], S = kit.outer.scale;
-    const pieces: Placement[] = [], edits: CastleEdit[] = [];
-    const put = (piece: string, x: number, y: number, z: number, deg = 0, sx = 1, sy = sx, sz = sx) => pieces.push({ piece, matrix: place(x, y, z, deg, sx, sy, sz) });
+    const pieces: Placement[] = [], props: Prop[] = [], edits: CastleEdit[] = [];
+    // uniform props (village, nature, animals, small castle bits) go to `props` (instanced, LOD), the rest are pieces
+    const PROP = /^(props\/|nature\/|animals\/|buildings\/dungeon\/|buildings\/castle\/(Target|TargetWithArrows|Dummy|Well|Cannon|MarketTent)$)/;
+    const put = (piece: string, x: number, y: number, z: number, deg = 0, sx = 1, sy = sx, sz = sx) => {
+        if (sx === sy && sy === sz && PROP.test(piece)) props.push({ asset: piece, x, y, z, yaw: deg, scale: sx });
+        else pieces.push({ piece, matrix: place(x, y, z, deg, sx, sy, sz) });
+    };
 
     // ---- outline: ccw ring, radius wobbled by a few slow waves ----
     const R = area.radius, n = Math.max(8, Math.round(2 * Math.PI * R / o.step)), wr = rng.fork("outline");
@@ -50,6 +55,12 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         const d = (mx * ex + mz * ez) / Math.hypot(mx, mz);
         if (d > best) { best = d; gate = i; }
     }
+    // the gate segment is exactly one gate piece between its two towers
+    {
+        const a = outline[gate], b = outline[(gate + 1) % n], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]), half = gateSpan(kit.outer) / 2;
+        outline[gate] = [mx - (b[0] - a[0]) / l * half, mz - (b[1] - a[1]) / l * half];
+        outline[(gate + 1) % n] = [mx + (b[0] - a[0]) / l * half, mz + (b[1] - a[1]) / l * half];
+    }
     // towers: gate pair, sharp corners, every `towerEvery`, never two side by side (except the gate)
     const towers = new Set<number>([gate, (gate + 1) % n]);
     const turn = (i: number) => {
@@ -65,8 +76,9 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         while (since < n && !towers.has((i + n - 1 - since) % n)) since++;
         if (turn(i) > .45 || since + 1 >= o.towerEvery) towers.add(i);
     }
-    const ring = walls(outline, ground, kit.outer, { towers, gates: new Set([gate]), closed: true }, rng.fork("walls"));
+    const ring = walls(outline, ground, kit.outer, { towers, gates: new Set([gate]), closed: true, heaps: style === "ruin" ? .7 : .3 }, rng.fork("walls"));
     pieces.push(...ring.pieces);
+    props.push(...ring.props);
 
     const [gax, gaz] = outline[gate], [gbx, gbz] = outline[(gate + 1) % n];
     const gx = (gax + gbx) / 2, gz = (gaz + gbz) / 2, gl = Math.hypot(gbx - gax, gbz - gaz);
@@ -78,7 +90,7 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     if (o.moat)
     {
         edits.push({ kind: "moat", line: out(5), width: 4, depth: 2.2 });
-        put(C + "Bridge", gx + gnx * .4, ground.height(gx, gz) - .1, gz + gnz * .4, facing(gnx, gnz), S * 1.1, S, 7.5 / .9);
+        put(C + "Bridge", gx + gnx * .3 * S, ground.height(gx, gz) - .1, gz + gnz * .3 * S, facing(gnx, gnz), S * 1.1, S, 7 / .9);
     }
     const roadOut: Line = [[gx, gz], [gx + gnx * 22, gz + gnz * 22]];
     edits.push({ kind: "paint", poly: strip(roadOut, 3), paint: "dirt" });
@@ -103,15 +115,26 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         return ground.height(x, z);
     };
 
-    if (!cells.length) return { seed: o.seed, style, outline, gates, cells, pieces, edits };
+    if (!cells.length) return { seed: o.seed, style, outline, gates, cells, pieces, props, edits };
 
     // keep: highest inner cell (away from the wall when possible)
     const inner = cells.filter(c => !c.edge);
-    const keep = (inner.length ? inner : cells).reduce((a, b) => b.y > a.y ? b : a);
+    // highest cell with room for the hall + inner wall, else the one furthest from the wall
+    const roomy = cells.filter(c => distance(outline, c.x, c.z) > 22);
+    const keep = roomy.length ? roomy.reduce((a, b) => b.y > a.y ? b : a) : cells.reduce((a, b) => distance(outline, b.x, b.z) > distance(outline, a.x, a.z) ? b : a);
     keep.use = "keep";
     flatten(keep);
-    put(kit.keep, keep.x, keep.y - .2, keep.z, facing(gx - keep.x, gz - keep.z), S * 1.7);
     edits.push({ kind: "paint", poly: keep.corners, paint: "cobble" });
+    {
+        // the castle: hall facing the gate, round towers on its corners, the keep tower behind
+        const kl = Math.hypot(gx - keep.x, gz - keep.z) || 1, fx = (gx - keep.x) / kl, fz = (gz - keep.z) / kl, deg = facing(fx, fz);
+        const at = (a: number, b: number): [number, number] => [keep.x + fz * a + fx * b, keep.z - fx * a + fz * b]; // a: along the front, b: toward the gate
+        put(C + "Hall", keep.x, keep.y - .1, keep.z, deg);
+        const corner = kit.inner.towers[0];
+        for (const [a, b] of [[-7.3, -4.7], [7.3, -4.7], [-7.3, 4.7], [7.3, 4.7]]) { const [x, z] = at(a, b); put(corner, x, keep.y - .2, z, deg, S * 1.5); }
+        const [kx, kz] = at(rng.fork("keep").pick([-4, 4])!, -9);
+        put(kit.keep, kx, keep.y - .2, kz, deg, S * 1.7);
+    }
 
     // road gate -> keep (breadth first over cells)
     const start = cells.reduce((a, b) => Math.hypot(b.x - gx, b.z - gz) < Math.hypot(a.x - gx, a.z - gz) ? b : a);
@@ -124,9 +147,9 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     edits.push({ kind: "paint", poly: strip(roadLine, 3.2), paint: "cobble" });
 
     // inner wall round the keep
-    if (o.inner && inner.length && distance(outline, keep.x, keep.z) > o.cell * 1.6)
+    if (o.inner && inner.length && distance(outline, keep.x, keep.z) > 24)
     {
-        const r = o.cell * .95, m = 8, ir = rng.fork("inner");
+        const r = 15, m = 8, ir = rng.fork("inner");
         const kd = facing(gx - keep.x, gz - keep.z) * Math.PI / 180;
         const line: Line = [];
         // ccw, first segment centred toward the gate
@@ -137,16 +160,18 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         const it = new Set([0, 2, 4, 6]);
         const iw = walls(line, { height: () => keep.y }, kit.inner, { towers: it, gates: new Set([ig]), closed: true }, ir);
         pieces.push(...iw.pieces);
-        for (const c of near(keep)) if (free(c) && inside(line, c.x, c.z)) { c.use = "keep"; flatten(c, keep.y); }
+        for (const c of cells) if (free(c) && c.corners.some(([x, z]) => Math.hypot(x - keep.x, z - keep.z) < r + 1)) { c.use = "keep"; flatten(c, keep.y); }
     }
 
     // ---- uses ----
     const ur = rng.fork("uses");
     const byGate = (list: CastleCell[]) => list.sort((a, b) => Math.hypot(a.x - gx, a.z - gz) - Math.hypot(b.x - gx, b.z - gz));
-    if (o.market) for (const c of byGate(cells.filter(c => free(c) && near(c).some(m => m.use === "road"))).slice(0, 2)) c.use = "market";
-    if (o.stables) { const c = byGate(cells.filter(c => free(c) && c.edge))[ur.int(0, 3)]; if (c) c.use = "stables"; }
+    // gate quarter: market on the road, the stable by the wall, houses close by
+    const onRoad = (c: CastleCell) => near(c).some(m => m.use === "road");
+    if (o.market) for (const c of byGate(cells.filter(c => free(c) && onRoad(c))).slice(0, 2)) c.use = "market";
+    if (o.stables) { const c = byGate(cells.filter(c => free(c) && c.edge))[0]; if (c) c.use = "stables"; }
     const want = ur.int(o.houses[0], o.houses[1] + 1);
-    for (const c of ur.shuffle(cells.filter(c => free(c) && near(c).some(m => m.use === "road" || m.use === "keep"))).slice(0, want)) c.use = "house";
+    for (const c of byGate(cells.filter(c => free(c) && (onRoad(c) || near(c).some(m => m.use === "market" || m.use === "stables")))).slice(0, want)) c.use = "house";
     if (o.artillery) for (const c of byGate(cells.filter(c => free(c) && c.edge)).reverse().slice(0, 2)) c.use = "artillery";
     if (o.training) { const c = ur.pick(cells.filter(c => free(c) && !c.edge)) ?? ur.pick(cells.filter(free)); if (c) c.use = "training"; }
     if (o.garden) for (const c of ur.shuffle(cells.filter(free)).slice(0, 2)) c.use = "garden";
@@ -183,7 +208,7 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
                 }
                 if (r.chance(.3)) put(V + r.pick(["cart-sacks", "cart-hay", "food-cart"])!, c.x, h(c.x, c.z), c.z, facing(-uz, ux) + r.float(-30, 30));
             }
-            else if (!c.edge && r.chance(.35)) { const [x, z] = jitter(c, half * .5, r); put(N + r.pick(["CommonTree_1", "CommonTree_3", "BirchTree_1"])! + ".lod2", x, h(x, z) - .1, z, r.float(0, 360), r.float(2.2, 3)); }
+            else if (!c.edge && r.chance(.35)) { const [x, z] = jitter(c, half * .5, r); put(N + r.pick(["CommonTree_1", "CommonTree_3", "BirchTree_1"])!, x, h(x, z) - .1, z, r.float(0, 360), r.float(2.2, 3)); }
             else if (r.chance(.4)) { const [x, z] = jitter(c, half * .6, r); put(V + r.pick(["brazier", "bench", "street-lamp", "washing-line", "firepit"])!, x, h(x, z), z, r.float(0, 360)); }
         }
     }
@@ -195,7 +220,7 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     }
     if (o.banners) for (const t of ring.towers) if (kit.outer.flat.includes(t.piece)) put(V + "banner", t.x, t.top - .2, t.z, facing(t.x - area.x, t.z - area.z) - 90);
 
-    return { seed: o.seed, style, outline, gates, cells, pieces, edits };
+    return { seed: o.seed, style, outline, gates, cells, pieces, props, edits };
 
     function house(c: CastleCell, front: number, half: number, r: Random) {
         const w = Math.max(4, Math.min(8, Math.floor(half * 1.5))), d = Math.max(4, Math.min(6, Math.floor(half * 1.3) & ~1));
@@ -205,35 +230,31 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         for (const p of b.pieces) pieces.push({ piece: villagePiece(p.piece), matrix: mul(m, p.matrix) });
     }
     function stables(c: CastleCell, half: number, r: Random) {
-        // stalls in a row with their backs to the wall: dividers, hay, buckets, horses
+        // stable building with its back to the wall, horses + hay + a trough in front
         flatten(c);
         edits.push({ kind: "paint", poly: c.corners, paint: "dirt" });
         const k = nearestOnOutline(c.x, c.z), bx = k[0] - c.x, bz = k[1] - c.z, bl = Math.hypot(bx, bz) || 1;
-        const ux = bx / bl, uz = bz / bl, tx = -uz, tz = ux; // u: toward the wall, t: along it
-        const stalls = 3, wide = 3, depth = 4, back = Math.min(half, bl - 2.5);
-        for (let i = 0; i <= stalls; i++)
+        const ux = bx / bl, uz = bz / bl, tx = -uz, tz = ux, back = Math.max(0, bl - 6.5);
+        const sx = c.x + ux * back, sz = c.z + uz * back;
+        put(C + "Stable", sx, c.y - .1, sz, facing(-ux, -uz));
+        for (let i = 0; i < 3; i++)
         {
-            const s = (i - stalls / 2) * wide, x = c.x + tx * s + ux * (back - depth / 2), z = c.z + tz * s + uz * (back - depth / 2);
-            put(F + "Fence", x, c.y, z, facing(tx, tz), depth / 5.9, 1, 1);
+            const s = (i - 1) * 4.5, x = sx + tx * s - ux * 5, z = sz + tz * s - uz * 5;
+            if (r.chance(.7)) put("animals/farm/Horse", x, c.y, z, facing(-ux, -uz) + r.float(-40, 40), .28);
+            put(V + r.pick(["hay", "bale", "bucket"])!, x + tx * 1.8, c.y, z + tz * 1.8, r.float(0, 360), .7);
         }
-        for (let i = 0; i < stalls; i++)
-        {
-            const s = (i + .5 - stalls / 2) * wide, x = c.x + tx * s + ux * (back - .7), z = c.z + tz * s + uz * (back - .7);
-            put(V + r.pick(["hay", "bale"])!, x, c.y, z, r.float(0, 360), .6);
-            put(V + "bucket", x + tx * .8, c.y, z + tz * .8);
-            if (r.chance(.75)) put("animals/farm/Horse", c.x + tx * s + ux * (back - depth / 2 - .3), c.y, c.z + tz * s + uz * (back - depth / 2 - .3), facing(-ux, -uz) + r.float(-15, 15), .28);
-        }
-        put(V + "cart-hay", c.x - ux * 2.5, c.y, c.z - uz * 2.5, facing(tx, tz));
+        put(V + "cart-hay", sx - ux * 8 + tx * 5, c.y, sz - uz * 8 + tz * 5, facing(tx, tz));
     }
     function market(c: CastleCell, front: number, half: number, r: Random) {
         edits.push({ kind: "paint", poly: c.corners, paint: "cobble" });
         flatten(c);
+        // a row of tents facing the road, the odd village stall between
         const stalls = ["fruit-stall", "bread-stall", "fish-stall", "cloth-stall", "pottery-stall"];
-        const n = Math.max(1, Math.floor(half * 2 / 3.2)), a = front * Math.PI / 180, fx = Math.sin(a), fz = Math.cos(a);
+        const n = Math.max(1, Math.floor(half * 2 / 3.6)), a = front * Math.PI / 180, fx = Math.sin(a), fz = Math.cos(a);
         for (let i = 0; i < n; i++)
         {
-            const s = (i + .5 - n / 2) * 3.2;
-            put(V + r.pick(stalls)!, c.x + fz * s + fx * half * .5, c.y, c.z - fx * s + fz * half * .5, front);
+            const s = (i + .5 - n / 2) * 3.6;
+            put(r.chance(.7) ? C + "MarketTent" : V + r.pick(stalls)!, c.x + fz * s + fx * half * .4, c.y, c.z - fx * s + fz * half * .4, front);
         }
         for (let i = 0; i < 3; i++) { const [x, z] = jitter(c, half * .5, r); put(V + r.pick(["barrel", "crate", "sack", "basket"])!, x, c.y, z, r.float(0, 360)); }
     }
@@ -251,20 +272,20 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         put(V + "crate", c.x + fx * half * .6 + fz * 1.6, c.y, c.z + fz * half * .6 - fx * 1.6, r.float(0, 360));
     }
     function artillery(c: CastleCell, r: Random) {
-        // cannon stand-ins aimed out over the wall, shot piles
+        // cannons aimed out over the wall, shot heaps
         flatten(c);
         const k = nearestOnOutline(c.x, c.z), ux = k[0] - c.x, uz = k[1] - c.z, l = Math.hypot(ux, uz) || 1, deg = facing(ux / l, uz / l);
-        for (const s of [-1.6, 1.6])
+        for (const s of [-2.2, 2.2])
         {
-            const x = c.x - uz / l * s + ux / l * 1.5, z = c.z + ux / l * s + uz / l * 1.5;
-            put(V + "crate", x, c.y, z, deg);
-            put(V + "log", x, c.y + .6, z, deg + 90, .7);
-            for (let i = 0; i < 3; i++) put(D + r.pick(["Rock1", "Rock3", "Rock5"])!, x - ux / l * 1.4 + r.float(-.4, .4), c.y, z - uz / l * 1.4 + r.float(-.4, .4), r.float(0, 360), .35);
+            const x = c.x - uz / l * s + ux / l * Math.max(0, l - 4), z = c.z + ux / l * s + uz / l * Math.max(0, l - 4);
+            put(C + "Cannon", x, c.y, z, deg + r.float(-6, 6));
+            for (let i = 0; i < 3; i++) put(N + `Rock_${r.int(1, 8)}`, x - ux / l * 2 + r.float(-.5, .5), c.y - .05, z - uz / l * 2 + r.float(-.5, .5), r.float(0, 360), .3);
         }
+        put(V + "barrel", c.x - ux / l * .5, c.y, c.z - uz / l * .5);
     }
     function garden(c: CastleCell, half: number, r: Random) {
         const trees = r.int(1, 4);
-        for (let i = 0; i < trees; i++) { const [x, z] = jitter(c, half * .6, r); put(N + r.pick(["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "BirchTree_1"])! + ".lod2", x, h(x, z) - .1, z, r.float(0, 360), r.float(2.2, 3)); }
+        for (let i = 0; i < trees; i++) { const [x, z] = jitter(c, half * .6, r); put(N + r.pick(["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "BirchTree_1"])!, x, h(x, z) - .1, z, r.float(0, 360), r.float(2.2, 3)); }
         put(V + r.pick(["bench", "stone-lantern", "flower-pot"])!, c.x, h(c.x, c.z), c.z, r.float(0, 360));
     }
     function jitter(c: CastleCell, r: number, rr: Random): [number, number] {

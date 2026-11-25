@@ -67,7 +67,8 @@
     "@polywar/viewport": "*",
     "@polywar/renderer": "*",
     "@papit/game-mesh": "*",
-    "@papit/random": "*"
+    "@papit/random": "*",
+    "@polywar/scatter": "*"
   },
   "browserslist": [
     "defaults",

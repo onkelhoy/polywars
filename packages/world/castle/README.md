@@ -18,7 +18,8 @@ Castles on a ground area: walls on an irregular grid, towers, gates, keep, town 
 import { castle, castleGround } from "@polywar/castle";
 const c = castle({ x: 0, z: 0, radius: 45, entry: { x: 0, z: 100 } }, ground, { seed: 4, style: "stone" });
 const g = castleGround(ground, c.edits); // height + paint with pads, moat, roads
-// c.pieces: { piece: "buildings/castle/WallBricks", matrix }[] (paths under assets/models), compose with @polywar/building-builder
+// c.pieces: walls / towers / buildings { piece, matrix } (may stretch), compose with @polywar/building-builder
+// c.props: trees / rocks / props / animals { asset, x, y, z, yaw°, scale }, scatter them (LOD)
 ```
 
 The world (later the city) hands over an area + ground. Steps:
@@ -29,7 +30,9 @@ The world (later the city) hands over an area + ground. Steps:
 5. Uses per cell: market (by the gate, on the road), stables (stalls backed on the wall, hay, horses), a few houses on the road (`@polywar/building-builder`), artillery (far wall), training (targets, dummies), garden (trees), yard (well, clusters against the wall, trees).
 
 Styles: `stone`, `gothic`, `ruin` (`KITS` in `kit.ts`). View: `views/experiment` (fake hill, all options, grid debug).
-Rough: cannons are a log on a crate (no asset), no wooden palisade style, yard paths only via the main road.
+Own models (`tools/blender/packs/castle_props.py`, in `assets/models/buildings/castle/`): `Cannon`, `Stable`, `Hall`, `MarketTent`, stand-ins to edit + re-export.
+Castle = `Hall` + kit towers on its corners + keep tower, inside the inner wall. Gate quarter: market tents, stable against the wall, houses. Ruins / tower feet: heaps of `nature/Rock_*`.
+Rough: no wooden palisade style, yard paths only via the main road.
 
 ## installation
 

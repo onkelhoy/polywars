@@ -30,7 +30,7 @@ export type WallKit = {
     scale: number;
     /** chance a wall piece is missing (ruins) */
     gaps: number;
-    /** what lies in a gap */
+    /** rocks heaped in a gap and at tower feet (props, scaled) */
     rubble: string[];
 };
 
@@ -68,12 +68,18 @@ export type CastleEdit =
     | { kind: "paint"; poly: Line; paint: "gravel" | "dirt" | "cobble" }
     | { kind: "moat"; line: Line; width: number; depth: number };
 
+/** an instanceable model (the world scatters these with LOD): yaw in degrees, turns local +Z toward (sin, cos) */
+export type Prop = { asset: string; x: number; y: number; z: number; yaw: number; scale: number };
+
 export type CastleLayout = {
     seed: number;
     style: CastleStyle;
     outline: Line;
     gates: { x: number; z: number; yaw: number }[];
     cells: CastleCell[];
+    /** walls, towers, buildings: may be stretched, drawn as they are */
     pieces: Placement[];
+    /** trees, rocks, props, animals: uniform scale, instanced */
+    props: Prop[];
     edits: CastleEdit[];
 };

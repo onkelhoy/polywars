@@ -4,6 +4,7 @@ import { Random } from '@papit/random';
 import { Model, Renderer } from '@polywar/renderer';
 import { compose } from '@polywar/building-builder';
 import { castle, castleGround } from '@polywar/castle';
+import { Scatter } from '@polywar/scatter';
 
 // a castle on a quick fake hill: ground edits baked into the patch, the castle as one composed model
 const $ = s => document.querySelector(s);
@@ -13,6 +14,10 @@ const gl = demo.layer.gl;
 const renderer = new Renderer(demo.layer);
 renderer.light.fogDensity = .002;
 renderer.light.fogColor = [.66, .75, .85];
+// props: nature has LOD files, the rest is one glb
+const url = (name, lod) => lod && !name.startsWith('nature/') ? undefined : `/assets/models/${name}${lod ? `.lod${lod}` : ''}.glb`;
+const KIND = a => a.startsWith('nature/Rock') ? 'rock' : a.startsWith('nature/') ? 'tree' : 'prop';
+const scatter = new Scatter(renderer, url, { distance: { tree: 900, rock: 400, prop: 300, default: 300 } });
 const PATCH = 300, STEP = 1;
 const PAINT = { dirt: [.5, .4, .27], gravel: [.55, .53, .5], cobble: [.48, .47, .45], water: [.22, .4, .55] };
 let ground = null, model = null, stats = '', ticket = 0;
@@ -49,6 +54,7 @@ async function build() {
         seed: +$('#seed').value, style: $('#style').value, wobble: +$('#wobble').value, houses: [Math.min(3, +$('#houses').value), +$('#houses').value],
         moat: on('moat'), inner: on('inner'), stables: on('stables'), training: on('training'), artillery: on('artillery'), garden: on('garden'), market: on('market'), banners: on('banners'),
     });
+    window.castleLayout = c;
     const g = castleGround(fake, c.edits);
     const t1 = performance.now();
     // grid edges in red (debug)
@@ -58,11 +64,20 @@ async function build() {
     const m = new Model(gl, gltf);
     await m.ready;
     if (mine !== ticket) return;
+    // props instanced: x y z scale yaw tint sway _ (shader yaw turns the other way)
+    const batches = new Map();
+    for (const p of c.props) {
+        let b = batches.get(p.asset);
+        if (!b) batches.set(p.asset, b = { model: p.asset, kind: KIND(p.asset), list: [] });
+        b.list.push(p.x, p.y, p.z, p.scale, -p.yaw * Math.PI / 180, 1, KIND(p.asset) === 'tree' ? .4 : 0, 0);
+    }
+    await scatter.place([...batches.values()].map(b => ({ ...b, data: new Float32Array(b.list), count: b.list.length / 8 })));
+    if (mine !== ticket) return;
     ground?.destroy?.(); ground = mesh;
     model = m;
     const uses = {};
     for (const cell of c.cells) uses[cell.use] = (uses[cell.use] ?? 0) + 1;
-    stats = `${c.style} · ${c.pieces.length} pieces\nlayout+ground ${(t1 - t).toFixed(0)} ms\n${Object.entries(uses).map(([k, v]) => `${k} ${v}`).join(', ')}` + (gltf.missing.length ? `\nmissing: ${gltf.missing.join(', ')}` : '');
+    stats = `${c.style} · ${c.pieces.length} pieces, ${c.props.length} props\nlayout+ground ${(t1 - t).toFixed(0)} ms\n${Object.entries(uses).map(([k, v]) => `${k} ${v}`).join(', ')}` + (gltf.missing.length ? `\nmissing: ${gltf.missing.join(', ')}` : '');
 }
 
 for (const el of document.querySelectorAll('aside input, aside select')) el.onchange = build;
@@ -80,5 +95,6 @@ demo.draw = camera => {
     renderer.begin(camera, [...renderer.light.fogColor.map(c => Math.pow(c, 1 / 2.2)), 1]);
     renderer.draw(ground, I);
     model?.draw(renderer);
+    scatter.draw(camera, demo.time);
 };
 demo.look([-70, 45, 90], [0, 5, 0]);
