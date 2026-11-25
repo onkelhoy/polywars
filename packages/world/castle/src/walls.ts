@@ -3,6 +3,9 @@ import { HEIGHT, RADIUS, name } from "./kit";
 import { facing, place } from "./math";
 import type { Ground, Line, Placement, Prop, WallKit } from "./types";
 
+/** walls lean with the ground up to this slope (rise / run), steeper runs step */
+export const WALL_SHEAR = .14;
+
 export type WallOptions = {
     /** indices of `line` points that get a tower */
     towers: Set<number>;
@@ -59,9 +62,18 @@ export function walls(line: Line, ground: Ground, kit: WallKit, options: WallOpt
         {
             const s0 = t0 + k * run / count, s1 = s0 + run / count, sm = (s0 + s1) / 2;
             const x = a[0] + dx * sm, z = a[1] + dz * sm;
-            const y = Math.min(ground.height(a[0] + dx * s0, a[1] + dz * s0), ground.height(a[0] + dx * s1, a[1] + dz * s1), ground.height(x, z)) - .2;
+            const y0 = ground.height(a[0] + dx * s0, a[1] + dz * s0), y1 = ground.height(a[0] + dx * s1, a[1] + dz * s1), slope = (y1 - y0) / (s1 - s0);
+            // gentle: the piece leans with the ground (sheared, uprights stay upright); steep: it steps (set at the lowest point)
+            const shear = Math.abs(slope) <= WALL_SHEAR;
+            const y = shear ? (y0 + y1) / 2 - .25 : Math.min(y0, y1, ground.height(x, z)) - .2;
             // stretch along the piece's own length axis (x, or z when turned)
-            const m = kit.turn % 180 ? place(x, y, z, deg, S, S, S * stretch) : place(x, y, z, deg, S * stretch, S, S);
+            const turned = kit.turn % 180 !== 0, m = turned ? place(x, y, z, deg, S, S, S * stretch) : place(x, y, z, deg, S * stretch, S, S);
+            if (shear)
+            {
+                // the length axis column gets a y part: rise per unit along the wall
+                const c = turned ? 8 : 0;
+                m[c + 1] = slope * (m[c] * dx + m[c + 2] * dz);
+            }
             pieces.push({ piece: gate ? kit.gate : rng.pick(kit.wall)!, matrix: m });
         }
     }

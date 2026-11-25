@@ -8,7 +8,7 @@ import { gateSpan, walls } from "./walls";
 export const CASTLE_STYLES = ["stone", "gothic", "ruin", "bastion", "random"] as const;
 export const CASTLE_TYPES = ["town", "fortress", "palace", "random"] as const;
 export const DEFAULTS: CastleOptions = {
-    seed: 1, style: "random", type: "random", towerEvery: 4, wobble: .4,
+    seed: 1, style: "bastion", type: "random", towerEvery: 4, wobble: .4,
     moat: true, inner: true, cannons: true, banners: true,
 };
 
@@ -107,10 +107,16 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     const grow = (k: number) => outline.map(([x, z]) => { const dx = x - area.x, dz = z - area.z, l = Math.hypot(dx, dz); return [x + dx / l * k, z + dz / l * k] as [number, number]; });
     if (o.moat)
     {
-        edits.push({ kind: "moat", line: grow(5), width: 4, depth: 2.2 });
-        pieces.push({ piece: C + "Bridge", matrix: place(gx + gnx * 2, ground.height(gx, gz) - .1, gz + gnz * 2, facing(gnx, gnz), TOY * 1.1, TOY, 7 / .9) });
+        // moat starts past the gate's outer face; a plank bridge from the gate floor to the ground beyond, sheared to both heights
+        const gd = kit.outer.gateDepth, mo = gd + 4.5;
+        edits.push({ kind: "moat", line: grow(mo), width: 3.5, depth: 2.2 });
+        const ax = gx + gnx * (gd - .3), az = gz + gnz * (gd - .3), bx = gx + gnx * (mo + 5), bz = gz + gnz * (mo + 5);
+        const ya = ground.height(gx, gz), yb = ground.height(bx, bz), len = Math.hypot(bx - ax, bz - az);
+        const m = place(ax, ya, az, facing(gnx, gnz), 1, 1, len);
+        m[9] = yb - ya;
+        pieces.push({ piece: C + "PlankBridge", matrix: m });
     }
-    edits.push({ kind: "path", line: [[gx, gz], [gx + gnx * 30, gz + gnz * 30]], width: 3.5, paint: "dirt", closed: false });
+    edits.push({ kind: "path", line: [[gx + gnx * (kit.outer.gateDepth + 9), gz + gnz * (kit.outer.gateDepth + 9)], [gx + gnx * 35, gz + gnz * 35]], width: 3.5, paint: "dirt", closed: false });
 
     // ---- helpers ----
     const taken: { x: number; z: number; r: number }[] = [];
@@ -222,7 +228,7 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     if (o.cannons)
         for (const side of [-1, 1])
         {
-            const d = o.moat ? 11 : 5, x = gx + gnx * d - gnz * side * 4, z = gz + gnz * d + gnx * side * 4;
+            const d = o.moat ? kit.outer.gateDepth + 12 : kit.outer.gateDepth + 4, x = gx + gnx * d - gnz * side * 4, z = gz + gnz * d + gnx * side * 4;
             put(C + "Cannon", x, h(x, z), z, facing(gnx, gnz) + side * 12);
         }
     if (o.banners) for (const t of ring.towers) if (kit.outer.flat.includes(t.piece)) put(V + "banner", t.x, t.top - .2, t.z, t.yaw - 90);

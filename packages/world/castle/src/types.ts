@@ -33,6 +33,8 @@ export type WallKit = {
     gateLength?: number;
     /** wall corners every this many metres by default */
     step: number;
+    /** how far the gate's outer face stands out of the wall line (bridge + moat start there), metres */
+    gateDepth: number;
     scale: number;
 };
 

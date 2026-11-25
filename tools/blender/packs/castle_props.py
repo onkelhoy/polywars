@@ -293,7 +293,20 @@ def gravestones():
     save("GraveCross")
 
 
+def plank_bridge():
+    """deck 4 m wide, 1 m long from the origin toward glTF +Z (Blender -Y): stretched along its length to span a moat"""
+    reset()
+    wood, dark = mat("wood", (.45, .3, .16)), mat("beam", (.3, .19, .1))
+    box("deck", (4, 1, .2), (0, -.5, .1), wood)
+    for x in (-1.9, 1.9):
+        box("beam", (.3, 1, .45), (x, -.5, -.1), dark)
+        box("side", (.12, 1, .7), (x, -.5, .55), dark)  # a plank parapet (stretches cleanly, no posts)
+        box("rail", (.2, 1, .1), (x, -.5, .95), wood)
+    save("PlankBridge")
+
+
 cannon()
+plank_bridge()
 stable()
 hall()
 tent()

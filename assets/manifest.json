@@ -2,6 +2,10 @@
  "name": "assets",
  "assets": [
   {
+   "name": "animations",
+   "assets": []
+  },
+  {
    "name": "audio",
    "assets": [
     {
@@ -4518,6 +4522,185 @@
        ]
       }
      ]
+    },
+    {
+     "name": "songs",
+     "assets": [
+      {
+       "name": "game",
+       "assets": []
+      },
+      {
+       "name": "menu",
+       "assets": [
+        {
+         "name": "March of Resolve.mp3",
+         "file": "/assets/audio/songs/menu/March of Resolve.mp3",
+         "size": 3676180
+        },
+        {
+         "name": "March of the Brave.mp3",
+         "file": "/assets/audio/songs/menu/March of the Brave.mp3",
+         "size": 3318577
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "weather",
+     "assets": [
+      {
+       "name": "ground-heavy.m4a",
+       "file": "/assets/audio/weather/ground-heavy.m4a",
+       "size": 185721
+      },
+      {
+       "name": "ground-light.m4a",
+       "file": "/assets/audio/weather/ground-light.m4a",
+       "size": 191928
+      },
+      {
+       "name": "leaves.m4a",
+       "file": "/assets/audio/weather/leaves.m4a",
+       "size": 167766
+      },
+      {
+       "name": "roof.m4a",
+       "file": "/assets/audio/weather/roof.m4a",
+       "size": 192058
+      },
+      {
+       "name": "sounds.json",
+       "file": "/assets/audio/weather/sounds.json",
+       "size": 4835
+      },
+      {
+       "name": "strike-1.m4a",
+       "file": "/assets/audio/weather/strike-1.m4a",
+       "size": 397934
+      },
+      {
+       "name": "strike-2.m4a",
+       "file": "/assets/audio/weather/strike-2.m4a",
+       "size": 403158
+      },
+      {
+       "name": "strike-3.m4a",
+       "file": "/assets/audio/weather/strike-3.m4a",
+       "size": 212443
+      },
+      {
+       "name": "strike-4.m4a",
+       "file": "/assets/audio/weather/strike-4.m4a",
+       "size": 269766
+      },
+      {
+       "name": "strike-5.m4a",
+       "file": "/assets/audio/weather/strike-5.m4a",
+       "size": 399387
+      },
+      {
+       "name": "strike-6.m4a",
+       "file": "/assets/audio/weather/strike-6.m4a",
+       "size": 169952
+      },
+      {
+       "name": "strike-8.m4a",
+       "file": "/assets/audio/weather/strike-8.m4a",
+       "size": 171113
+      },
+      {
+       "name": "tent.m4a",
+       "file": "/assets/audio/weather/tent.m4a",
+       "size": 192547
+      },
+      {
+       "name": "thunder-far-1.m4a",
+       "file": "/assets/audio/weather/thunder-far-1.m4a",
+       "size": 344670
+      },
+      {
+       "name": "thunder-far-2.m4a",
+       "file": "/assets/audio/weather/thunder-far-2.m4a",
+       "size": 316212
+      },
+      {
+       "name": "thunder-far-3.m4a",
+       "file": "/assets/audio/weather/thunder-far-3.m4a",
+       "size": 616702
+      },
+      {
+       "name": "thunder-far-4.m4a",
+       "file": "/assets/audio/weather/thunder-far-4.m4a",
+       "size": 411000
+      },
+      {
+       "name": "thunder-far-5.m4a",
+       "file": "/assets/audio/weather/thunder-far-5.m4a",
+       "size": 473723
+      },
+      {
+       "name": "thunder-far-6.m4a",
+       "file": "/assets/audio/weather/thunder-far-6.m4a",
+       "size": 438378
+      },
+      {
+       "name": "thunder-near-1.m4a",
+       "file": "/assets/audio/weather/thunder-near-1.m4a",
+       "size": 81711
+      },
+      {
+       "name": "thunder-near-2.m4a",
+       "file": "/assets/audio/weather/thunder-near-2.m4a",
+       "size": 178676
+      },
+      {
+       "name": "thunder-near-3.m4a",
+       "file": "/assets/audio/weather/thunder-near-3.m4a",
+       "size": 250718
+      },
+      {
+       "name": "thunder-near-4.m4a",
+       "file": "/assets/audio/weather/thunder-near-4.m4a",
+       "size": 200476
+      },
+      {
+       "name": "thunder-near-5.m4a",
+       "file": "/assets/audio/weather/thunder-near-5.m4a",
+       "size": 173575
+      },
+      {
+       "name": "vehicle-heavy.m4a",
+       "file": "/assets/audio/weather/vehicle-heavy.m4a",
+       "size": 189831
+      },
+      {
+       "name": "vehicle-light.m4a",
+       "file": "/assets/audio/weather/vehicle-light.m4a",
+       "size": 185799
+      },
+      {
+       "name": "water.m4a",
+       "file": "/assets/audio/weather/water.m4a",
+       "size": 188866
+      },
+      {
+       "name": "wind-inside.m4a",
+       "file": "/assets/audio/weather/wind-inside.m4a",
+       "size": 185491
+      },
+      {
+       "name": "wind-light.m4a",
+       "file": "/assets/audio/weather/wind-light.m4a",
+       "size": 185954
+      },
+      {
+       "name": "wind-strong.m4a",
+       "file": "/assets/audio/weather/wind-strong.m4a",
+       "size": 185705
+      }
+     ]
     }
    ]
   },
@@ -4537,6 +4720,21 @@
     {
      "name": "animals",
      "assets": [
+      {
+       "name": "birds",
+       "assets": [
+        {
+         "name": "Goose.glb",
+         "file": "/assets/models/animals/birds/Goose.glb",
+         "size": 74524
+        },
+        {
+         "name": "README.txt",
+         "file": "/assets/models/animals/birds/README.txt",
+         "size": 184
+        }
+       ]
+      },
       {
        "name": "dinosaurs",
        "assets": [
@@ -5036,21 +5234,6 @@
          "size": 3706
         },
         {
-         "name": "Horse.blend",
-         "file": "/assets/models/animals/ultimate/Horse.blend",
-         "size": 2850084
-        },
-        {
-         "name": "Horse.glb",
-         "file": "/assets/models/animals/ultimate/Horse.glb",
-         "size": 934036
-        },
-        {
-         "name": "Horse.rig.json",
-         "file": "/assets/models/animals/ultimate/Horse.rig.json",
-         "size": 3641
-        },
-        {
          "name": "Horse_White.blend",
          "file": "/assets/models/animals/ultimate/Horse_White.blend",
          "size": 2850040
@@ -5063,6 +5246,21 @@
         {
          "name": "Horse_White.rig.json",
          "file": "/assets/models/animals/ultimate/Horse_White.rig.json",
+         "size": 3641
+        },
+        {
+         "name": "Horse.blend",
+         "file": "/assets/models/animals/ultimate/Horse.blend",
+         "size": 2850084
+        },
+        {
+         "name": "Horse.glb",
+         "file": "/assets/models/animals/ultimate/Horse.glb",
+         "size": 934036
+        },
+        {
+         "name": "Horse.rig.json",
+         "file": "/assets/models/animals/ultimate/Horse.rig.json",
          "size": 3641
         },
         {
@@ -5156,6 +5354,21 @@
          "size": 4152
         },
         {
+         "name": "Barracks.blend",
+         "file": "/assets/models/buildings/castle/Barracks.blend",
+         "size": 101163
+        },
+        {
+         "name": "Barracks.blend1",
+         "file": "/assets/models/buildings/castle/Barracks.blend1",
+         "size": 101183
+        },
+        {
+         "name": "Barracks.glb",
+         "file": "/assets/models/buildings/castle/Barracks.glb",
+         "size": 45504
+        },
+        {
          "name": "Bridge.blend",
          "file": "/assets/models/buildings/castle/Bridge.blend",
          "size": 483800
@@ -5164,6 +5377,36 @@
          "name": "Bridge.glb",
          "file": "/assets/models/buildings/castle/Bridge.glb",
          "size": 23788
+        },
+        {
+         "name": "Cannon.blend",
+         "file": "/assets/models/buildings/castle/Cannon.blend",
+         "size": 91878
+        },
+        {
+         "name": "Cannon.blend1",
+         "file": "/assets/models/buildings/castle/Cannon.blend1",
+         "size": 91844
+        },
+        {
+         "name": "Cannon.glb",
+         "file": "/assets/models/buildings/castle/Cannon.glb",
+         "size": 12660
+        },
+        {
+         "name": "Church.blend",
+         "file": "/assets/models/buildings/castle/Church.blend",
+         "size": 100647
+        },
+        {
+         "name": "Church.blend1",
+         "file": "/assets/models/buildings/castle/Church.blend1",
+         "size": 100624
+        },
+        {
+         "name": "Church.glb",
+         "file": "/assets/models/buildings/castle/Church.glb",
+         "size": 50220
         },
         {
          "name": "Door.blend",
@@ -5184,6 +5427,66 @@
          "name": "Dummy.glb",
          "file": "/assets/models/buildings/castle/Dummy.glb",
          "size": 7044
+        },
+        {
+         "name": "GraveCross.blend",
+         "file": "/assets/models/buildings/castle/GraveCross.blend",
+         "size": 88859
+        },
+        {
+         "name": "GraveCross.blend1",
+         "file": "/assets/models/buildings/castle/GraveCross.blend1",
+         "size": 88844
+        },
+        {
+         "name": "GraveCross.glb",
+         "file": "/assets/models/buildings/castle/GraveCross.glb",
+         "size": 3752
+        },
+        {
+         "name": "Gravestone.blend",
+         "file": "/assets/models/buildings/castle/Gravestone.blend",
+         "size": 89281
+        },
+        {
+         "name": "Gravestone.blend1",
+         "file": "/assets/models/buildings/castle/Gravestone.blend1",
+         "size": 89282
+        },
+        {
+         "name": "Gravestone.glb",
+         "file": "/assets/models/buildings/castle/Gravestone.glb",
+         "size": 5032
+        },
+        {
+         "name": "Guillotine.blend",
+         "file": "/assets/models/buildings/castle/Guillotine.blend",
+         "size": 92276
+        },
+        {
+         "name": "Guillotine.blend1",
+         "file": "/assets/models/buildings/castle/Guillotine.blend1",
+         "size": 92235
+        },
+        {
+         "name": "Guillotine.glb",
+         "file": "/assets/models/buildings/castle/Guillotine.glb",
+         "size": 11368
+        },
+        {
+         "name": "Hall.blend",
+         "file": "/assets/models/buildings/castle/Hall.blend",
+         "size": 105597
+        },
+        {
+         "name": "Hall.blend1",
+         "file": "/assets/models/buildings/castle/Hall.blend1",
+         "size": 105594
+        },
+        {
+         "name": "Hall.glb",
+         "file": "/assets/models/buildings/castle/Hall.glb",
+         "size": 91456
         },
         {
          "name": "LargeSimpleTower.blend",
@@ -5226,6 +5529,36 @@
          "size": 27092
         },
         {
+         "name": "MarketTent.blend",
+         "file": "/assets/models/buildings/castle/MarketTent.blend",
+         "size": 93376
+        },
+        {
+         "name": "MarketTent.blend1",
+         "file": "/assets/models/buildings/castle/MarketTent.blend1",
+         "size": 93390
+        },
+        {
+         "name": "MarketTent.glb",
+         "file": "/assets/models/buildings/castle/MarketTent.glb",
+         "size": 12288
+        },
+        {
+         "name": "PlankBridge.blend",
+         "file": "/assets/models/buildings/castle/PlankBridge.blend",
+         "size": 90593
+        },
+        {
+         "name": "PlankBridge.blend1",
+         "file": "/assets/models/buildings/castle/PlankBridge.blend1",
+         "size": 90609
+        },
+        {
+         "name": "PlankBridge.glb",
+         "file": "/assets/models/buildings/castle/PlankBridge.glb",
+         "size": 7888
+        },
+        {
          "name": "PointyTower.blend",
          "file": "/assets/models/buildings/castle/PointyTower.blend",
          "size": 511748
@@ -5236,14 +5569,219 @@
          "size": 31624
         },
         {
-         "name": "SimpleTowerBricks.blend",
-         "file": "/assets/models/buildings/castle/SimpleTowerBricks.blend",
-         "size": 498964
-        },
-        {
-         "name": "SimpleTowerBricks.glb",
-         "file": "/assets/models/buildings/castle/SimpleTowerBricks.glb",
-         "size": 15500
+         "name": "simplepolygon",
+         "assets": [
+          {
+           "name": "castle-kit.blend",
+           "file": "/assets/models/buildings/castle/simplepolygon/castle-kit.blend",
+           "size": 597834
+          },
+          {
+           "name": "CornerRound.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/CornerRound.glb",
+           "size": 300548
+          },
+          {
+           "name": "CornerRound.lod1.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/CornerRound.lod1.glb",
+           "size": 255768
+          },
+          {
+           "name": "CornerRound.lod2.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/CornerRound.lod2.glb",
+           "size": 120716
+          },
+          {
+           "name": "CornerRound.lod3.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/CornerRound.lod3.glb",
+           "size": 92740
+          },
+          {
+           "name": "CornerSquare.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/CornerSquare.glb",
+           "size": 353720
+          },
+          {
+           "name": "CornerSquare.lod1.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/CornerSquare.lod1.glb",
+           "size": 291796
+          },
+          {
+           "name": "CornerSquare.lod2.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/CornerSquare.lod2.glb",
+           "size": 131444
+          },
+          {
+           "name": "CornerSquare.lod3.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/CornerSquare.lod3.glb",
+           "size": 109048
+          },
+          {
+           "name": "GateRound.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateRound.glb",
+           "size": 253732
+          },
+          {
+           "name": "GateRound.lod1.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateRound.lod1.glb",
+           "size": 235408
+          },
+          {
+           "name": "GateRound.lod2.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateRound.lod2.glb",
+           "size": 114176
+          },
+          {
+           "name": "GateRound.lod3.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateRound.lod3.glb",
+           "size": 58696
+          },
+          {
+           "name": "GateRoundPortcullis.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateRoundPortcullis.glb",
+           "size": 278748
+          },
+          {
+           "name": "GateRoundPortcullis.lod1.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateRoundPortcullis.lod1.glb",
+           "size": 246800
+          },
+          {
+           "name": "GateRoundPortcullis.lod2.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateRoundPortcullis.lod2.glb",
+           "size": 121880
+          },
+          {
+           "name": "GateRoundPortcullis.lod3.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateRoundPortcullis.lod3.glb",
+           "size": 62164
+          },
+          {
+           "name": "GateSquare.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateSquare.glb",
+           "size": 359428
+          },
+          {
+           "name": "GateSquare.lod1.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateSquare.lod1.glb",
+           "size": 287192
+          },
+          {
+           "name": "GateSquare.lod2.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateSquare.lod2.glb",
+           "size": 141112
+          },
+          {
+           "name": "GateSquare.lod3.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateSquare.lod3.glb",
+           "size": 69776
+          },
+          {
+           "name": "GateSquarePortcullis.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateSquarePortcullis.glb",
+           "size": 384452
+          },
+          {
+           "name": "GateSquarePortcullis.lod1.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateSquarePortcullis.lod1.glb",
+           "size": 297924
+          },
+          {
+           "name": "GateSquarePortcullis.lod2.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateSquarePortcullis.lod2.glb",
+           "size": 151116
+          },
+          {
+           "name": "GateSquarePortcullis.lod3.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/GateSquarePortcullis.lod3.glb",
+           "size": 72884
+          },
+          {
+           "name": "SimplePolygon_MultiColorPalette.png",
+           "file": "/assets/models/buildings/castle/simplepolygon/SimplePolygon_MultiColorPalette.png",
+           "size": 293507
+          },
+          {
+           "name": "TowerRound.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/TowerRound.glb",
+           "size": 84636
+          },
+          {
+           "name": "TowerRound.lod1.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/TowerRound.lod1.glb",
+           "size": 85908
+          },
+          {
+           "name": "TowerRound.lod2.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/TowerRound.lod2.glb",
+           "size": 41816
+          },
+          {
+           "name": "TowerRound.lod3.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/TowerRound.lod3.glb",
+           "size": 15948
+          },
+          {
+           "name": "TowerSquare.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/TowerSquare.glb",
+           "size": 137948
+          },
+          {
+           "name": "TowerSquare.lod1.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/TowerSquare.lod1.glb",
+           "size": 107596
+          },
+          {
+           "name": "TowerSquare.lod2.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/TowerSquare.lod2.glb",
+           "size": 56756
+          },
+          {
+           "name": "TowerSquare.lod3.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/TowerSquare.lod3.glb",
+           "size": 23208
+          },
+          {
+           "name": "Wall.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/Wall.glb",
+           "size": 109316
+          },
+          {
+           "name": "Wall.lod1.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/Wall.lod1.glb",
+           "size": 89840
+          },
+          {
+           "name": "Wall.lod2.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/Wall.lod2.glb",
+           "size": 46216
+          },
+          {
+           "name": "Wall.lod3.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/Wall.lod3.glb",
+           "size": 46216
+          },
+          {
+           "name": "WallLong.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/WallLong.glb",
+           "size": 232424
+          },
+          {
+           "name": "WallLong.lod1.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/WallLong.lod1.glb",
+           "size": 194392
+          },
+          {
+           "name": "WallLong.lod2.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/WallLong.lod2.glb",
+           "size": 98964
+          },
+          {
+           "name": "WallLong.lod3.glb",
+           "file": "/assets/models/buildings/castle/simplepolygon/WallLong.lod3.glb",
+           "size": 98964
+          }
+         ]
         },
         {
          "name": "Simpletower.blend",
@@ -5254,6 +5792,16 @@
          "name": "Simpletower.glb",
          "file": "/assets/models/buildings/castle/Simpletower.glb",
          "size": 10088
+        },
+        {
+         "name": "SimpleTowerBricks.blend",
+         "file": "/assets/models/buildings/castle/SimpleTowerBricks.blend",
+         "size": 498964
+        },
+        {
+         "name": "SimpleTowerBricks.glb",
+         "file": "/assets/models/buildings/castle/SimpleTowerBricks.glb",
+         "size": 15500
         },
         {
          "name": "SmallSquareTower.blend",
@@ -5284,6 +5832,21 @@
          "name": "SmallTower.glb",
          "file": "/assets/models/buildings/castle/SmallTower.glb",
          "size": 19164
+        },
+        {
+         "name": "Stable.blend",
+         "file": "/assets/models/buildings/castle/Stable.blend",
+         "size": 101582
+        },
+        {
+         "name": "Stable.blend1",
+         "file": "/assets/models/buildings/castle/Stable.blend1",
+         "size": 101558
+        },
+        {
+         "name": "Stable.glb",
+         "file": "/assets/models/buildings/castle/Stable.glb",
+         "size": 61068
         },
         {
          "name": "TallWall.blend",
@@ -5396,16 +5959,6 @@
          "size": 11084
         },
         {
-         "name": "WatchTowerWRoof.blend",
-         "file": "/assets/models/buildings/castle/WatchTowerWRoof.blend",
-         "size": 476000
-        },
-        {
-         "name": "WatchTowerWRoof.glb",
-         "file": "/assets/models/buildings/castle/WatchTowerWRoof.glb",
-         "size": 21008
-        },
-        {
          "name": "Watchtower.blend",
          "file": "/assets/models/buildings/castle/Watchtower.blend",
          "size": 463400
@@ -5414,6 +5967,16 @@
          "name": "Watchtower.glb",
          "file": "/assets/models/buildings/castle/Watchtower.glb",
          "size": 17264
+        },
+        {
+         "name": "WatchTowerWRoof.blend",
+         "file": "/assets/models/buildings/castle/WatchTowerWRoof.blend",
+         "size": 476000
+        },
+        {
+         "name": "WatchTowerWRoof.glb",
+         "file": "/assets/models/buildings/castle/WatchTowerWRoof.glb",
+         "size": 21008
         },
         {
          "name": "Well.blend",
@@ -5506,6 +6069,16 @@
          "size": 31812
         },
         {
+         "name": "Book_Open.blend",
+         "file": "/assets/models/buildings/dungeon/Book_Open.blend",
+         "size": 481752
+        },
+        {
+         "name": "Book_Open.glb",
+         "file": "/assets/models/buildings/dungeon/Book_Open.glb",
+         "size": 29172
+        },
+        {
          "name": "Book2.blend",
          "file": "/assets/models/buildings/dungeon/Book2.blend",
          "size": 497640
@@ -5526,14 +6099,14 @@
          "size": 31276
         },
         {
-         "name": "Book_Open.blend",
-         "file": "/assets/models/buildings/dungeon/Book_Open.blend",
-         "size": 481752
+         "name": "Candelabrum_tall.blend",
+         "file": "/assets/models/buildings/dungeon/Candelabrum_tall.blend",
+         "size": 501512
         },
         {
-         "name": "Book_Open.glb",
-         "file": "/assets/models/buildings/dungeon/Book_Open.glb",
-         "size": 29172
+         "name": "Candelabrum_tall.glb",
+         "file": "/assets/models/buildings/dungeon/Candelabrum_tall.glb",
+         "size": 53116
         },
         {
          "name": "Candelabrum.blend",
@@ -5544,16 +6117,6 @@
          "name": "Candelabrum.glb",
          "file": "/assets/models/buildings/dungeon/Candelabrum.glb",
          "size": 34872
-        },
-        {
-         "name": "Candelabrum_tall.blend",
-         "file": "/assets/models/buildings/dungeon/Candelabrum_tall.blend",
-         "size": 501512
-        },
-        {
-         "name": "Candelabrum_tall.glb",
-         "file": "/assets/models/buildings/dungeon/Candelabrum_tall.glb",
-         "size": 53116
         },
         {
          "name": "Candle.blend",
@@ -5576,16 +6139,6 @@
          "size": 9172
         },
         {
-         "name": "Chest.blend",
-         "file": "/assets/models/buildings/dungeon/Chest.blend",
-         "size": 475076
-        },
-        {
-         "name": "Chest.glb",
-         "file": "/assets/models/buildings/dungeon/Chest.glb",
-         "size": 20308
-        },
-        {
          "name": "Chest_gold.blend",
          "file": "/assets/models/buildings/dungeon/Chest_gold.blend",
          "size": 480408
@@ -5596,14 +6149,14 @@
          "size": 26544
         },
         {
-         "name": "Column.blend",
-         "file": "/assets/models/buildings/dungeon/Column.blend",
-         "size": 457928
+         "name": "Chest.blend",
+         "file": "/assets/models/buildings/dungeon/Chest.blend",
+         "size": 475076
         },
         {
-         "name": "Column.glb",
-         "file": "/assets/models/buildings/dungeon/Column.glb",
-         "size": 15676
+         "name": "Chest.glb",
+         "file": "/assets/models/buildings/dungeon/Chest.glb",
+         "size": 20308
         },
         {
          "name": "Column_Broken.blend",
@@ -5624,6 +6177,16 @@
          "name": "Column_Broken2.glb",
          "file": "/assets/models/buildings/dungeon/Column_Broken2.glb",
          "size": 8820
+        },
+        {
+         "name": "Column.blend",
+         "file": "/assets/models/buildings/dungeon/Column.blend",
+         "size": 457928
+        },
+        {
+         "name": "Column.glb",
+         "file": "/assets/models/buildings/dungeon/Column.glb",
+         "size": 15676
         },
         {
          "name": "Entrance.blend",
@@ -5686,16 +6249,6 @@
          "size": 25096
         },
         {
-         "name": "ModularStoneWall.blend",
-         "file": "/assets/models/buildings/dungeon/ModularStoneWall.blend",
-         "size": 449968
-        },
-        {
-         "name": "ModularStoneWall.glb",
-         "file": "/assets/models/buildings/dungeon/ModularStoneWall.glb",
-         "size": 25624
-        },
-        {
          "name": "ModularStoneWall_EntranceTop.blend",
          "file": "/assets/models/buildings/dungeon/ModularStoneWall_EntranceTop.blend",
          "size": 447168
@@ -5714,6 +6267,16 @@
          "name": "ModularStoneWall_top.glb",
          "file": "/assets/models/buildings/dungeon/ModularStoneWall_top.glb",
          "size": 30572
+        },
+        {
+         "name": "ModularStoneWall.blend",
+         "file": "/assets/models/buildings/dungeon/ModularStoneWall.blend",
+         "size": 449968
+        },
+        {
+         "name": "ModularStoneWall.glb",
+         "file": "/assets/models/buildings/dungeon/ModularStoneWall.glb",
+         "size": 25624
         },
         {
          "name": "Potion.blend",
@@ -5836,16 +6399,6 @@
          "size": 7484
         },
         {
-         "name": "Torch.blend",
-         "file": "/assets/models/buildings/dungeon/Torch.blend",
-         "size": 491320
-        },
-        {
-         "name": "Torch.glb",
-         "file": "/assets/models/buildings/dungeon/Torch.glb",
-         "size": 31224
-        },
-        {
          "name": "Torch_wall.blend",
          "file": "/assets/models/buildings/dungeon/Torch_wall.blend",
          "size": 488604
@@ -5854,6 +6407,16 @@
          "name": "Torch_wall.glb",
          "file": "/assets/models/buildings/dungeon/Torch_wall.glb",
          "size": 33120
+        },
+        {
+         "name": "Torch.blend",
+         "file": "/assets/models/buildings/dungeon/Torch.blend",
+         "size": 491320
+        },
+        {
+         "name": "Torch.glb",
+         "file": "/assets/models/buildings/dungeon/Torch.glb",
+         "size": 31224
         },
         {
          "name": "WallRocks.blend",
@@ -5892,121 +6455,6 @@
            "name": "Preview.png",
            "file": "/assets/models/buildings/farm/about/Preview.png",
            "size": 1291760
-          }
-         ]
-        },
-        {
-         "name": "fences",
-         "assets": [
-          {
-           "name": "birch_texture.png",
-           "file": "/assets/models/buildings/farm/fences/birch_texture.png",
-           "size": 115
-          },
-          {
-           "name": "fence.1.close.L.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.1.close.L.glb",
-           "size": 5476
-          },
-          {
-           "name": "fence.1.close.R.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.1.close.R.glb",
-           "size": 5496
-          },
-          {
-           "name": "fence.1.close.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.1.close.glb",
-           "size": 6012
-          },
-          {
-           "name": "fence.1.open.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.1.open.glb",
-           "size": 4952
-          },
-          {
-           "name": "fence.2.close.L.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.2.close.L.glb",
-           "size": 7720
-          },
-          {
-           "name": "fence.2.close.R.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.2.close.R.glb",
-           "size": 7716
-          },
-          {
-           "name": "fence.2.close.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.2.close.glb",
-           "size": 8544
-          },
-          {
-           "name": "fence.2.open.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.2.open.glb",
-           "size": 6852
-          },
-          {
-           "name": "fence.fancy.close.L.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.fancy.close.L.glb",
-           "size": 7616
-          },
-          {
-           "name": "fence.fancy.close.R.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.fancy.close.R.glb",
-           "size": 7616
-          },
-          {
-           "name": "fence.fancy.close.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.fancy.close.glb",
-           "size": 8156
-          },
-          {
-           "name": "fence.fancy.open.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.fancy.open.glb",
-           "size": 7616
-          },
-          {
-           "name": "fence.poor.close.L.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.poor.close.L.glb",
-           "size": 4188
-          },
-          {
-           "name": "fence.poor.close.R.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.poor.close.R.glb",
-           "size": 4188
-          },
-          {
-           "name": "fence.poor.close.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.poor.close.glb",
-           "size": 4888
-          },
-          {
-           "name": "fence.poor.open.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.poor.open.glb",
-           "size": 3288
-          },
-          {
-           "name": "fence.simple.close.L.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.simple.close.L.glb",
-           "size": 3940
-          },
-          {
-           "name": "fence.simple.close.R.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.simple.close.R.glb",
-           "size": 3940
-          },
-          {
-           "name": "fence.simple.close.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.simple.close.glb",
-           "size": 4804
-          },
-          {
-           "name": "fence.simple.open.glb",
-           "file": "/assets/models/buildings/farm/fences/fence.simple.open.glb",
-           "size": 3076
-          },
-          {
-           "name": "fences.blend",
-           "file": "/assets/models/buildings/farm/fences/fences.blend",
-           "size": 139925
           }
          ]
         },
@@ -6186,6 +6634,126 @@
          "size": 1136
         },
         {
+         "name": "fences",
+         "assets": [
+          {
+           "name": "birch_texture.png",
+           "file": "/assets/models/buildings/farm/fences/birch_texture.png",
+           "size": 115
+          },
+          {
+           "name": "fence.1.close.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.1.close.glb",
+           "size": 6012
+          },
+          {
+           "name": "fence.1.close.L.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.1.close.L.glb",
+           "size": 5476
+          },
+          {
+           "name": "fence.1.close.R.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.1.close.R.glb",
+           "size": 5496
+          },
+          {
+           "name": "fence.1.open.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.1.open.glb",
+           "size": 4952
+          },
+          {
+           "name": "fence.2.close.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.2.close.glb",
+           "size": 8544
+          },
+          {
+           "name": "fence.2.close.L.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.2.close.L.glb",
+           "size": 7720
+          },
+          {
+           "name": "fence.2.close.R.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.2.close.R.glb",
+           "size": 7716
+          },
+          {
+           "name": "fence.2.open.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.2.open.glb",
+           "size": 6852
+          },
+          {
+           "name": "fence.fancy.close.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.fancy.close.glb",
+           "size": 8156
+          },
+          {
+           "name": "fence.fancy.close.L.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.fancy.close.L.glb",
+           "size": 7616
+          },
+          {
+           "name": "fence.fancy.close.R.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.fancy.close.R.glb",
+           "size": 7616
+          },
+          {
+           "name": "fence.fancy.open.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.fancy.open.glb",
+           "size": 7616
+          },
+          {
+           "name": "fence.poor.close.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.poor.close.glb",
+           "size": 4888
+          },
+          {
+           "name": "fence.poor.close.L.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.poor.close.L.glb",
+           "size": 4188
+          },
+          {
+           "name": "fence.poor.close.R.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.poor.close.R.glb",
+           "size": 4188
+          },
+          {
+           "name": "fence.poor.open.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.poor.open.glb",
+           "size": 3288
+          },
+          {
+           "name": "fence.simple.close.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.simple.close.glb",
+           "size": 4804
+          },
+          {
+           "name": "fence.simple.close.L.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.simple.close.L.glb",
+           "size": 3940
+          },
+          {
+           "name": "fence.simple.close.R.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.simple.close.R.glb",
+           "size": 3940
+          },
+          {
+           "name": "fence.simple.open.glb",
+           "file": "/assets/models/buildings/farm/fences/fence.simple.open.glb",
+           "size": 3076
+          },
+          {
+           "name": "fences.blend",
+           "file": "/assets/models/buildings/farm/fences/fences.blend",
+           "size": 139925
+          }
+         ]
+        },
+        {
+         "name": "lod.json",
+         "file": "/assets/models/buildings/farm/lod.json",
+         "size": 73
+        },
+        {
          "name": "OpenBarn.blend",
          "file": "/assets/models/buildings/farm/OpenBarn.blend",
          "size": 595340
@@ -6221,41 +6789,6 @@
          "size": 1136
         },
         {
-         "name": "Silo.blend",
-         "file": "/assets/models/buildings/farm/Silo.blend",
-         "size": 595900
-        },
-        {
-         "name": "Silo.glb",
-         "file": "/assets/models/buildings/farm/Silo.glb",
-         "size": 68232
-        },
-        {
-         "name": "Silo.lod1.glb",
-         "file": "/assets/models/buildings/farm/Silo.lod1.glb",
-         "size": 46172
-        },
-        {
-         "name": "Silo.lod2.glb",
-         "file": "/assets/models/buildings/farm/Silo.lod2.glb",
-         "size": 22964
-        },
-        {
-         "name": "Silo.lod3.glb",
-         "file": "/assets/models/buildings/farm/Silo.lod3.glb",
-         "size": 12244
-        },
-        {
-         "name": "Silo.lod4.glb",
-         "file": "/assets/models/buildings/farm/Silo.lod4.glb",
-         "size": 6756
-        },
-        {
-         "name": "Silo.lod5.glb",
-         "file": "/assets/models/buildings/farm/Silo.lod5.glb",
-         "size": 1140
-        },
-        {
          "name": "Silo_House.blend",
          "file": "/assets/models/buildings/farm/Silo_House.blend",
          "size": 666868
@@ -6289,6 +6822,41 @@
          "name": "Silo_House.lod5.glb",
          "file": "/assets/models/buildings/farm/Silo_House.lod5.glb",
          "size": 1144
+        },
+        {
+         "name": "Silo.blend",
+         "file": "/assets/models/buildings/farm/Silo.blend",
+         "size": 595900
+        },
+        {
+         "name": "Silo.glb",
+         "file": "/assets/models/buildings/farm/Silo.glb",
+         "size": 68232
+        },
+        {
+         "name": "Silo.lod1.glb",
+         "file": "/assets/models/buildings/farm/Silo.lod1.glb",
+         "size": 46172
+        },
+        {
+         "name": "Silo.lod2.glb",
+         "file": "/assets/models/buildings/farm/Silo.lod2.glb",
+         "size": 22964
+        },
+        {
+         "name": "Silo.lod3.glb",
+         "file": "/assets/models/buildings/farm/Silo.lod3.glb",
+         "size": 12244
+        },
+        {
+         "name": "Silo.lod4.glb",
+         "file": "/assets/models/buildings/farm/Silo.lod4.glb",
+         "size": 6756
+        },
+        {
+         "name": "Silo.lod5.glb",
+         "file": "/assets/models/buildings/farm/Silo.lod5.glb",
+         "size": 1140
         },
         {
          "name": "SmallBarn.blend",
@@ -6464,11 +7032,6 @@
          "name": "Windmill.lod5.glb",
          "file": "/assets/models/buildings/farm/Windmill.lod5.glb",
          "size": 1140
-        },
-        {
-         "name": "lod.json",
-         "file": "/assets/models/buildings/farm/lod.json",
-         "size": 73
         }
        ]
       },
@@ -6841,17 +7404,382 @@
          ]
         },
         {
+         "name": "Canopy_Beam_Short.glb",
+         "file": "/assets/models/buildings/modular-village/Canopy_Beam_Short.glb",
+         "size": 2188
+        },
+        {
+         "name": "Canopy_Beam.glb",
+         "file": "/assets/models/buildings/modular-village/Canopy_Beam.glb",
+         "size": 2180
+        },
+        {
+         "name": "Canopy_Corner.glb",
+         "file": "/assets/models/buildings/modular-village/Canopy_Corner.glb",
+         "size": 8264
+        },
+        {
+         "name": "Canopy_Full.glb",
+         "file": "/assets/models/buildings/modular-village/Canopy_Full.glb",
+         "size": 10640
+        },
+        {
+         "name": "Canopy_Ramp_Corner.glb",
+         "file": "/assets/models/buildings/modular-village/Canopy_Ramp_Corner.glb",
+         "size": 8324
+        },
+        {
+         "name": "Canopy_Ramp_Full.glb",
+         "file": "/assets/models/buildings/modular-village/Canopy_Ramp_Full.glb",
+         "size": 10728
+        },
+        {
+         "name": "Canopy_Ramp_Mid.glb",
+         "file": "/assets/models/buildings/modular-village/Canopy_Ramp_Mid.glb",
+         "size": 5916
+        },
+        {
+         "name": "Canopy_Side.glb",
+         "file": "/assets/models/buildings/modular-village/Canopy_Side.glb",
+         "size": 5892
+        },
+        {
+         "name": "Canopy_Sides_Opposite.glb",
+         "file": "/assets/models/buildings/modular-village/Canopy_Sides_Opposite.glb",
+         "size": 9448
+        },
+        {
+         "name": "Canopy_Top.glb",
+         "file": "/assets/models/buildings/modular-village/Canopy_Top.glb",
+         "size": 2144
+        },
+        {
+         "name": "Cobblestone_Dirt_Transition_1.glb",
+         "file": "/assets/models/buildings/modular-village/Cobblestone_Dirt_Transition_1.glb",
+         "size": 30440
+        },
+        {
+         "name": "Cobblestone_Dirt_Transition_2.glb",
+         "file": "/assets/models/buildings/modular-village/Cobblestone_Dirt_Transition_2.glb",
+         "size": 27912
+        },
+        {
+         "name": "Cobblestone_Dirt_Transition_3.glb",
+         "file": "/assets/models/buildings/modular-village/Cobblestone_Dirt_Transition_3.glb",
+         "size": 28776
+        },
+        {
+         "name": "Cobblestone_Dirt_Transition_4.glb",
+         "file": "/assets/models/buildings/modular-village/Cobblestone_Dirt_Transition_4.glb",
+         "size": 27668
+        },
+        {
+         "name": "Cobblestone_Floor_1.glb",
+         "file": "/assets/models/buildings/modular-village/Cobblestone_Floor_1.glb",
+         "size": 76552
+        },
+        {
+         "name": "Dirt_Fading_from_Gathered.glb",
+         "file": "/assets/models/buildings/modular-village/Dirt_Fading_from_Gathered.glb",
+         "size": 2140
+        },
+        {
+         "name": "Dirt_Fading.glb",
+         "file": "/assets/models/buildings/modular-village/Dirt_Fading.glb",
+         "size": 2128
+        },
+        {
+         "name": "Dirt_Gathered_Corner.glb",
+         "file": "/assets/models/buildings/modular-village/Dirt_Gathered_Corner.glb",
+         "size": 3644
+        },
+        {
+         "name": "Dirt_Gathered_Straight.glb",
+         "file": "/assets/models/buildings/modular-village/Dirt_Gathered_Straight.glb",
+         "size": 2372
+        },
+        {
+         "name": "Kit_Window_Upper_Convex.glb",
+         "file": "/assets/models/buildings/modular-village/Kit_Window_Upper_Convex.glb",
+         "size": 41324
+        },
+        {
+         "name": "Kit_Window_Upper_Straight.glb",
+         "file": "/assets/models/buildings/modular-village/Kit_Window_Upper_Straight.glb",
+         "size": 37544
+        },
+        {
+         "name": "modular-village-kit.blend",
+         "file": "/assets/models/buildings/modular-village/modular-village-kit.blend",
+         "size": 2435306
+        },
+        {
+         "name": "modular-village-kit.glb",
+         "file": "/assets/models/buildings/modular-village/modular-village-kit.glb",
+         "size": 3129588
+        },
+        {
+         "name": "Prop_Barrel_1_Open.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Barrel_1_Open.glb",
+         "size": 42712
+        },
+        {
+         "name": "Prop_Barrel_1.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Barrel_1.glb",
+         "size": 27524
+        },
+        {
+         "name": "Prop_Barrel_2.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Barrel_2.glb",
+         "size": 28672
+        },
+        {
+         "name": "Prop_Boat_1.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Boat_1.glb",
+         "size": 15276
+        },
+        {
+         "name": "Prop_Boat_2.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Boat_2.glb",
+         "size": 16864
+        },
+        {
+         "name": "Prop_Boat_Oars_1.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Boat_Oars_1.glb",
+         "size": 10608
+        },
+        {
+         "name": "Prop_Boat_Oars_2.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Boat_Oars_2.glb",
+         "size": 10608
+        },
+        {
+         "name": "Prop_Broom.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Broom.glb",
+         "size": 17668
+        },
+        {
+         "name": "Prop_Cart_1_Barrels.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Cart_1_Barrels.glb",
+         "size": 208352
+        },
+        {
+         "name": "Prop_Cart_1_Hay.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Cart_1_Hay.glb",
+         "size": 183240
+        },
+        {
+         "name": "Prop_Cart_1.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Cart_1.glb",
+         "size": 95672
+        },
+        {
+         "name": "Prop_Crate_1_Open.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Crate_1_Open.glb",
+         "size": 36564
+        },
+        {
+         "name": "Prop_Crate_1.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Crate_1.glb",
+         "size": 34788
+        },
+        {
+         "name": "Prop_Hay_1.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Hay_1.glb",
+         "size": 43236
+        },
+        {
+         "name": "Prop_Ladder_1.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Ladder_1.glb",
+         "size": 20500
+        },
+        {
+         "name": "Prop_Lamp_Street.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Lamp_Street.glb",
+         "size": 36844
+        },
+        {
+         "name": "Prop_Well_1.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Well_1.glb",
+         "size": 104824
+        },
+        {
+         "name": "Prop_Well_Cobblestone.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Well_Cobblestone.glb",
+         "size": 19976
+        },
+        {
+         "name": "Prop_Well_Dirt.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Well_Dirt.glb",
+         "size": 4496
+        },
+        {
+         "name": "Prop_Well_Grass.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Well_Grass.glb",
+         "size": 4504
+        },
+        {
+         "name": "Prop_Well_Inside.glb",
+         "file": "/assets/models/buildings/modular-village/Prop_Well_Inside.glb",
+         "size": 5432
+        },
+        {
+         "name": "Roof_Accent_Rake_Concave.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Accent_Rake_Concave.glb",
+         "size": 3500
+        },
+        {
+         "name": "Roof_Accent_Rake_Convex.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Accent_Rake_Convex.glb",
+         "size": 3496
+        },
+        {
+         "name": "Roof_Accent_Rake_Eave.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Accent_Rake_Eave.glb",
+         "size": 2212
+        },
+        {
+         "name": "Roof_Accent_Rake_Straight.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Accent_Rake_Straight.glb",
+         "size": 2200
+        },
+        {
+         "name": "Roof_Accent_Ridge_End.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Accent_Ridge_End.glb",
+         "size": 3984
+        },
+        {
+         "name": "Roof_Accent_Ridge.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Accent_Ridge.glb",
+         "size": 2192
+        },
+        {
+         "name": "Roof_Concave_Corner_Inner.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Concave_Corner_Inner.glb",
+         "size": 9824
+        },
+        {
+         "name": "Roof_Concave_Corner_Outer_Eave.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Concave_Corner_Outer_Eave.glb",
+         "size": 13608
+        },
+        {
+         "name": "Roof_Concave_Corner_Outer.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Concave_Corner_Outer.glb",
+         "size": 9444
+        },
+        {
+         "name": "Roof_Concave_Side_Eave_Edge.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Concave_Side_Eave_Edge.glb",
+         "size": 15660
+        },
+        {
+         "name": "Roof_Concave_Side_Eave.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Concave_Side_Eave.glb",
+         "size": 11172
+        },
+        {
+         "name": "Roof_Concave_Side_Edge.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Concave_Side_Edge.glb",
+         "size": 13644
+        },
+        {
+         "name": "Roof_Concave_Side.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Concave_Side.glb",
+         "size": 9112
+        },
+        {
+         "name": "Roof_Convex_Corner_Inner.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Convex_Corner_Inner.glb",
+         "size": 9764
+        },
+        {
+         "name": "Roof_Convex_Corner_Outer_Eave.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Convex_Corner_Outer_Eave.glb",
+         "size": 12936
+        },
+        {
+         "name": "Roof_Convex_Corner_Outer.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Convex_Corner_Outer.glb",
+         "size": 9008
+        },
+        {
+         "name": "Roof_Convex_Side_Eave_Edge.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Convex_Side_Eave_Edge.glb",
+         "size": 15676
+        },
+        {
+         "name": "Roof_Convex_Side_Eave.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Convex_Side_Eave.glb",
+         "size": 11172
+        },
+        {
+         "name": "Roof_Convex_Side_Edge.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Convex_Side_Edge.glb",
+         "size": 13644
+        },
+        {
+         "name": "Roof_Convex_Side.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Convex_Side.glb",
+         "size": 9112
+        },
+        {
+         "name": "Roof_Prop_Chimney_Pipe.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Prop_Chimney_Pipe.glb",
+         "size": 15916
+        },
+        {
+         "name": "Roof_Prop_Chimney_Stone.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Prop_Chimney_Stone.glb",
+         "size": 8096
+        },
+        {
+         "name": "Roof_Straight_Corner_Inner.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Straight_Corner_Inner.glb",
+         "size": 9944
+        },
+        {
+         "name": "Roof_Straight_Corner_Outer_Eave.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Straight_Corner_Outer_Eave.glb",
+         "size": 12604
+        },
+        {
+         "name": "Roof_Straight_Corner_Outer.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Straight_Corner_Outer.glb",
+         "size": 8820
+        },
+        {
+         "name": "Roof_Straight_Side_Eave_Edge.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Straight_Side_Eave_Edge.glb",
+         "size": 14316
+        },
+        {
+         "name": "Roof_Straight_Side_Eave.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Straight_Side_Eave.glb",
+         "size": 11176
+        },
+        {
+         "name": "Roof_Straight_Side_Edge.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Straight_Side_Edge.glb",
+         "size": 12356
+        },
+        {
+         "name": "Roof_Straight_Side.glb",
+         "file": "/assets/models/buildings/modular-village/Roof_Straight_Side.glb",
+         "size": 9116
+        },
+        {
          "name": "source",
          "assets": [
-          {
-           "name": "Canopy_Beam.obj",
-           "file": "/assets/models/buildings/modular-village/source/Canopy_Beam.obj",
-           "size": 2164
-          },
           {
            "name": "Canopy_Beam_Short.obj",
            "file": "/assets/models/buildings/modular-village/source/Canopy_Beam_Short.obj",
            "size": 2174
+          },
+          {
+           "name": "Canopy_Beam.obj",
+           "file": "/assets/models/buildings/modular-village/source/Canopy_Beam.obj",
+           "size": 2164
           },
           {
            "name": "Canopy_Corner.obj",
@@ -6919,13 +7847,13 @@
            "size": 203443
           },
           {
-           "name": "Dirt_Fading.obj",
-           "file": "/assets/models/buildings/modular-village/source/Dirt_Fading.obj",
+           "name": "Dirt_Fading_from_Gathered.obj",
+           "file": "/assets/models/buildings/modular-village/source/Dirt_Fading_from_Gathered.obj",
            "size": 2161
           },
           {
-           "name": "Dirt_Fading_from_Gathered.obj",
-           "file": "/assets/models/buildings/modular-village/source/Dirt_Fading_from_Gathered.obj",
+           "name": "Dirt_Fading.obj",
+           "file": "/assets/models/buildings/modular-village/source/Dirt_Fading.obj",
            "size": 2161
           },
           {
@@ -6954,14 +7882,14 @@
            "size": 2854
           },
           {
-           "name": "Prop_Barrel_1.obj",
-           "file": "/assets/models/buildings/modular-village/source/Prop_Barrel_1.obj",
-           "size": 66861
-          },
-          {
            "name": "Prop_Barrel_1_Open.obj",
            "file": "/assets/models/buildings/modular-village/source/Prop_Barrel_1_Open.obj",
            "size": 100748
+          },
+          {
+           "name": "Prop_Barrel_1.obj",
+           "file": "/assets/models/buildings/modular-village/source/Prop_Barrel_1.obj",
+           "size": 66861
           },
           {
            "name": "Prop_Barrel_2.obj",
@@ -6994,11 +7922,6 @@
            "size": 38171
           },
           {
-           "name": "Prop_Cart_1.obj",
-           "file": "/assets/models/buildings/modular-village/source/Prop_Cart_1.obj",
-           "size": 174926
-          },
-          {
            "name": "Prop_Cart_1_Barrels.obj",
            "file": "/assets/models/buildings/modular-village/source/Prop_Cart_1_Barrels.obj",
            "size": 481141
@@ -7009,14 +7932,19 @@
            "size": 409320
           },
           {
-           "name": "Prop_Crate_1.obj",
-           "file": "/assets/models/buildings/modular-village/source/Prop_Crate_1.obj",
-           "size": 63797
+           "name": "Prop_Cart_1.obj",
+           "file": "/assets/models/buildings/modular-village/source/Prop_Cart_1.obj",
+           "size": 174926
           },
           {
            "name": "Prop_Crate_1_Open.obj",
            "file": "/assets/models/buildings/modular-village/source/Prop_Crate_1_Open.obj",
            "size": 72377
+          },
+          {
+           "name": "Prop_Crate_1.obj",
+           "file": "/assets/models/buildings/modular-village/source/Prop_Crate_1.obj",
+           "size": 63797
           },
           {
            "name": "Prop_Hay_1.obj",
@@ -7079,14 +8007,14 @@
            "size": 2160
           },
           {
-           "name": "Roof_Accent_Ridge.obj",
-           "file": "/assets/models/buildings/modular-village/source/Roof_Accent_Ridge.obj",
-           "size": 2172
-          },
-          {
            "name": "Roof_Accent_Ridge_End.obj",
            "file": "/assets/models/buildings/modular-village/source/Roof_Accent_Ridge_End.obj",
            "size": 3896
+          },
+          {
+           "name": "Roof_Accent_Ridge.obj",
+           "file": "/assets/models/buildings/modular-village/source/Roof_Accent_Ridge.obj",
+           "size": 2172
           },
           {
            "name": "Roof_Concave_Corner_Inner.obj",
@@ -7094,24 +8022,14 @@
            "size": 17097
           },
           {
-           "name": "Roof_Concave_Corner_Outer.obj",
-           "file": "/assets/models/buildings/modular-village/source/Roof_Concave_Corner_Outer.obj",
-           "size": 16039
-          },
-          {
            "name": "Roof_Concave_Corner_Outer_Eave.obj",
            "file": "/assets/models/buildings/modular-village/source/Roof_Concave_Corner_Outer_Eave.obj",
            "size": 38527
           },
           {
-           "name": "Roof_Concave_Side.obj",
-           "file": "/assets/models/buildings/modular-village/source/Roof_Concave_Side.obj",
-           "size": 15139
-          },
-          {
-           "name": "Roof_Concave_Side_Eave.obj",
-           "file": "/assets/models/buildings/modular-village/source/Roof_Concave_Side_Eave.obj",
-           "size": 20182
+           "name": "Roof_Concave_Corner_Outer.obj",
+           "file": "/assets/models/buildings/modular-village/source/Roof_Concave_Corner_Outer.obj",
+           "size": 16039
           },
           {
            "name": "Roof_Concave_Side_Eave_Edge.obj",
@@ -7119,9 +8037,19 @@
            "size": 29459
           },
           {
+           "name": "Roof_Concave_Side_Eave.obj",
+           "file": "/assets/models/buildings/modular-village/source/Roof_Concave_Side_Eave.obj",
+           "size": 20182
+          },
+          {
            "name": "Roof_Concave_Side_Edge.obj",
            "file": "/assets/models/buildings/modular-village/source/Roof_Concave_Side_Edge.obj",
            "size": 24537
+          },
+          {
+           "name": "Roof_Concave_Side.obj",
+           "file": "/assets/models/buildings/modular-village/source/Roof_Concave_Side.obj",
+           "size": 15139
           },
           {
            "name": "Roof_Convex_Corner_Inner.obj",
@@ -7129,24 +8057,14 @@
            "size": 16857
           },
           {
-           "name": "Roof_Convex_Corner_Outer.obj",
-           "file": "/assets/models/buildings/modular-village/source/Roof_Convex_Corner_Outer.obj",
-           "size": 14927
-          },
-          {
            "name": "Roof_Convex_Corner_Outer_Eave.obj",
            "file": "/assets/models/buildings/modular-village/source/Roof_Convex_Corner_Outer_Eave.obj",
            "size": 35578
           },
           {
-           "name": "Roof_Convex_Side.obj",
-           "file": "/assets/models/buildings/modular-village/source/Roof_Convex_Side.obj",
-           "size": 15186
-          },
-          {
-           "name": "Roof_Convex_Side_Eave.obj",
-           "file": "/assets/models/buildings/modular-village/source/Roof_Convex_Side_Eave.obj",
-           "size": 20288
+           "name": "Roof_Convex_Corner_Outer.obj",
+           "file": "/assets/models/buildings/modular-village/source/Roof_Convex_Corner_Outer.obj",
+           "size": 14927
           },
           {
            "name": "Roof_Convex_Side_Eave_Edge.obj",
@@ -7154,9 +8072,19 @@
            "size": 29542
           },
           {
+           "name": "Roof_Convex_Side_Eave.obj",
+           "file": "/assets/models/buildings/modular-village/source/Roof_Convex_Side_Eave.obj",
+           "size": 20288
+          },
+          {
            "name": "Roof_Convex_Side_Edge.obj",
            "file": "/assets/models/buildings/modular-village/source/Roof_Convex_Side_Edge.obj",
            "size": 24428
+          },
+          {
+           "name": "Roof_Convex_Side.obj",
+           "file": "/assets/models/buildings/modular-village/source/Roof_Convex_Side.obj",
+           "size": 15186
           },
           {
            "name": "Roof_Prop_Chimney_Pipe.obj",
@@ -7174,24 +8102,14 @@
            "size": 17380
           },
           {
-           "name": "Roof_Straight_Corner_Outer.obj",
-           "file": "/assets/models/buildings/modular-village/source/Roof_Straight_Corner_Outer.obj",
-           "size": 14368
-          },
-          {
            "name": "Roof_Straight_Corner_Outer_Eave.obj",
            "file": "/assets/models/buildings/modular-village/source/Roof_Straight_Corner_Outer_Eave.obj",
            "size": 29877
           },
           {
-           "name": "Roof_Straight_Side.obj",
-           "file": "/assets/models/buildings/modular-village/source/Roof_Straight_Side.obj",
-           "size": 15159
-          },
-          {
-           "name": "Roof_Straight_Side_Eave.obj",
-           "file": "/assets/models/buildings/modular-village/source/Roof_Straight_Side_Eave.obj",
-           "size": 20264
+           "name": "Roof_Straight_Corner_Outer.obj",
+           "file": "/assets/models/buildings/modular-village/source/Roof_Straight_Corner_Outer.obj",
+           "size": 14368
           },
           {
            "name": "Roof_Straight_Side_Eave_Edge.obj",
@@ -7199,19 +8117,29 @@
            "size": 25553
           },
           {
+           "name": "Roof_Straight_Side_Eave.obj",
+           "file": "/assets/models/buildings/modular-village/source/Roof_Straight_Side_Eave.obj",
+           "size": 20264
+          },
+          {
            "name": "Roof_Straight_Side_Edge.obj",
            "file": "/assets/models/buildings/modular-village/source/Roof_Straight_Side_Edge.obj",
            "size": 20764
           },
           {
-           "name": "Stone_Arch.obj",
-           "file": "/assets/models/buildings/modular-village/source/Stone_Arch.obj",
-           "size": 6692
+           "name": "Roof_Straight_Side.obj",
+           "file": "/assets/models/buildings/modular-village/source/Roof_Straight_Side.obj",
+           "size": 15159
           },
           {
            "name": "Stone_Arch_Outer.obj",
            "file": "/assets/models/buildings/modular-village/source/Stone_Arch_Outer.obj",
            "size": 221950
+          },
+          {
+           "name": "Stone_Arch.obj",
+           "file": "/assets/models/buildings/modular-village/source/Stone_Arch.obj",
+           "size": 6692
           },
           {
            "name": "Stone_Curb_1.obj",
@@ -7264,14 +8192,14 @@
            "size": 56689
           },
           {
-           "name": "Stone_Pillar.obj",
-           "file": "/assets/models/buildings/modular-village/source/Stone_Pillar.obj",
-           "size": 15953
-          },
-          {
            "name": "Stone_Pillar_Base.obj",
            "file": "/assets/models/buildings/modular-village/source/Stone_Pillar_Base.obj",
            "size": 8259
+          },
+          {
+           "name": "Stone_Pillar.obj",
+           "file": "/assets/models/buildings/modular-village/source/Stone_Pillar.obj",
+           "size": 15953
           },
           {
            "name": "Stone_Sewer_Grate_1.obj",
@@ -7289,11 +8217,6 @@
            "size": 42429
           },
           {
-           "name": "Stone_Steps.obj",
-           "file": "/assets/models/buildings/modular-village/source/Stone_Steps.obj",
-           "size": 9492
-          },
-          {
            "name": "Stone_Steps_Side_1.obj",
            "file": "/assets/models/buildings/modular-village/source/Stone_Steps_Side_1.obj",
            "size": 56474
@@ -7302,6 +8225,21 @@
            "name": "Stone_Steps_Side_2.obj",
            "file": "/assets/models/buildings/modular-village/source/Stone_Steps_Side_2.obj",
            "size": 61335
+          },
+          {
+           "name": "Stone_Steps.obj",
+           "file": "/assets/models/buildings/modular-village/source/Stone_Steps.obj",
+           "size": 9492
+          },
+          {
+           "name": "Stone_to_Stucco_Doorway_Wide_Tall_1.obj",
+           "file": "/assets/models/buildings/modular-village/source/Stone_to_Stucco_Doorway_Wide_Tall_1.obj",
+           "size": 117889
+          },
+          {
+           "name": "Stone_to_Stucco_Doorway_Wide_Tall_2.obj",
+           "file": "/assets/models/buildings/modular-village/source/Stone_to_Stucco_Doorway_Wide_Tall_2.obj",
+           "size": 124640
           },
           {
            "name": "Stone_Wall_1.obj",
@@ -7329,24 +8267,14 @@
            "size": 18342
           },
           {
-           "name": "Stone_to_Stucco_Doorway_Wide_Tall_1.obj",
-           "file": "/assets/models/buildings/modular-village/source/Stone_to_Stucco_Doorway_Wide_Tall_1.obj",
-           "size": 117889
-          },
-          {
-           "name": "Stone_to_Stucco_Doorway_Wide_Tall_2.obj",
-           "file": "/assets/models/buildings/modular-village/source/Stone_to_Stucco_Doorway_Wide_Tall_2.obj",
-           "size": 124640
+           "name": "Stucco_Arch_Half_Outer.obj",
+           "file": "/assets/models/buildings/modular-village/source/Stucco_Arch_Half_Outer.obj",
+           "size": 8867
           },
           {
            "name": "Stucco_Arch_Half.obj",
            "file": "/assets/models/buildings/modular-village/source/Stucco_Arch_Half.obj",
            "size": 2717
-          },
-          {
-           "name": "Stucco_Arch_Half_Outer.obj",
-           "file": "/assets/models/buildings/modular-village/source/Stucco_Arch_Half_Outer.obj",
-           "size": 8867
           },
           {
            "name": "Stucco_Block.obj",
@@ -7409,19 +8337,14 @@
            "size": 3340
           },
           {
-           "name": "Stucco_Window_Double_Narrow.obj",
-           "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Double_Narrow.obj",
-           "size": 32052
-          },
-          {
            "name": "Stucco_Window_Double_Narrow_Tall.obj",
            "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Double_Narrow_Tall.obj",
            "size": 32014
           },
           {
-           "name": "Stucco_Window_Double_Wide.obj",
-           "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Double_Wide.obj",
-           "size": 32865
+           "name": "Stucco_Window_Double_Narrow.obj",
+           "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Double_Narrow.obj",
+           "size": 32052
           },
           {
            "name": "Stucco_Window_Double_Wide_Tall.obj",
@@ -7429,9 +8352,9 @@
            "size": 32895
           },
           {
-           "name": "Stucco_Window_Rounded_Narrow.obj",
-           "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Rounded_Narrow.obj",
-           "size": 26957
+           "name": "Stucco_Window_Double_Wide.obj",
+           "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Double_Wide.obj",
+           "size": 32865
           },
           {
            "name": "Stucco_Window_Rounded_Narrow_Tall.obj",
@@ -7439,9 +8362,9 @@
            "size": 26917
           },
           {
-           "name": "Stucco_Window_Rounded_Wide.obj",
-           "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Rounded_Wide.obj",
-           "size": 27159
+           "name": "Stucco_Window_Rounded_Narrow.obj",
+           "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Rounded_Narrow.obj",
+           "size": 26957
           },
           {
            "name": "Stucco_Window_Rounded_Wide_Tall.obj",
@@ -7449,9 +8372,9 @@
            "size": 27099
           },
           {
-           "name": "Stucco_Window_Single_Narrow.obj",
-           "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Single_Narrow.obj",
-           "size": 21943
+           "name": "Stucco_Window_Rounded_Wide.obj",
+           "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Rounded_Wide.obj",
+           "size": 27159
           },
           {
            "name": "Stucco_Window_Single_Narrow_Tall.obj",
@@ -7459,14 +8382,19 @@
            "size": 21922
           },
           {
-           "name": "Stucco_Window_Single_Wide.obj",
-           "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Single_Wide.obj",
-           "size": 21913
+           "name": "Stucco_Window_Single_Narrow.obj",
+           "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Single_Narrow.obj",
+           "size": 21943
           },
           {
            "name": "Stucco_Window_Single_Wide_Tall.obj",
            "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Single_Wide_Tall.obj",
            "size": 21879
+          },
+          {
+           "name": "Stucco_Window_Single_Wide.obj",
+           "file": "/assets/models/buildings/modular-village/source/Stucco_Window_Single_Wide.obj",
+           "size": 21913
           },
           {
            "name": "Wall_Prop_Bell_1.obj",
@@ -7514,14 +8442,14 @@
            "size": 8107
           },
           {
-           "name": "Waterwheel_Flume_Ramp.obj",
-           "file": "/assets/models/buildings/modular-village/source/Waterwheel_Flume_Ramp.obj",
-           "size": 6662
-          },
-          {
            "name": "Waterwheel_Flume_Ramp_Supported.obj",
            "file": "/assets/models/buildings/modular-village/source/Waterwheel_Flume_Ramp_Supported.obj",
            "size": 8857
+          },
+          {
+           "name": "Waterwheel_Flume_Ramp.obj",
+           "file": "/assets/models/buildings/modular-village/source/Waterwheel_Flume_Ramp.obj",
+           "size": 6662
           },
           {
            "name": "Waterwheel_Flume_Straight.obj",
@@ -7529,14 +8457,14 @@
            "size": 6643
           },
           {
-           "name": "Waterwheel_Flume_Support_Brace.obj",
-           "file": "/assets/models/buildings/modular-village/source/Waterwheel_Flume_Support_Brace.obj",
-           "size": 2178
-          },
-          {
            "name": "Waterwheel_Flume_Support_Brace_Double.obj",
            "file": "/assets/models/buildings/modular-village/source/Waterwheel_Flume_Support_Brace_Double.obj",
            "size": 4333
+          },
+          {
+           "name": "Waterwheel_Flume_Support_Brace.obj",
+           "file": "/assets/models/buildings/modular-village/source/Waterwheel_Flume_Support_Brace.obj",
+           "size": 2178
           },
           {
            "name": "Waterwheel_Flume_Support_Pillar.obj",
@@ -7614,381 +8542,26 @@
            "size": 12989
           },
           {
-           "name": "Wood_Steps.obj",
-           "file": "/assets/models/buildings/modular-village/source/Wood_Steps.obj",
-           "size": 22299
-          },
-          {
            "name": "Wood_Steps_Stucco.obj",
            "file": "/assets/models/buildings/modular-village/source/Wood_Steps_Stucco.obj",
            "size": 21587
+          },
+          {
+           "name": "Wood_Steps.obj",
+           "file": "/assets/models/buildings/modular-village/source/Wood_Steps.obj",
+           "size": 22299
           }
          ]
-        },
-        {
-         "name": "Canopy_Beam.glb",
-         "file": "/assets/models/buildings/modular-village/Canopy_Beam.glb",
-         "size": 2180
-        },
-        {
-         "name": "Canopy_Beam_Short.glb",
-         "file": "/assets/models/buildings/modular-village/Canopy_Beam_Short.glb",
-         "size": 2188
-        },
-        {
-         "name": "Canopy_Corner.glb",
-         "file": "/assets/models/buildings/modular-village/Canopy_Corner.glb",
-         "size": 8264
-        },
-        {
-         "name": "Canopy_Full.glb",
-         "file": "/assets/models/buildings/modular-village/Canopy_Full.glb",
-         "size": 10640
-        },
-        {
-         "name": "Canopy_Ramp_Corner.glb",
-         "file": "/assets/models/buildings/modular-village/Canopy_Ramp_Corner.glb",
-         "size": 8324
-        },
-        {
-         "name": "Canopy_Ramp_Full.glb",
-         "file": "/assets/models/buildings/modular-village/Canopy_Ramp_Full.glb",
-         "size": 10728
-        },
-        {
-         "name": "Canopy_Ramp_Mid.glb",
-         "file": "/assets/models/buildings/modular-village/Canopy_Ramp_Mid.glb",
-         "size": 5916
-        },
-        {
-         "name": "Canopy_Side.glb",
-         "file": "/assets/models/buildings/modular-village/Canopy_Side.glb",
-         "size": 5892
-        },
-        {
-         "name": "Canopy_Sides_Opposite.glb",
-         "file": "/assets/models/buildings/modular-village/Canopy_Sides_Opposite.glb",
-         "size": 9448
-        },
-        {
-         "name": "Canopy_Top.glb",
-         "file": "/assets/models/buildings/modular-village/Canopy_Top.glb",
-         "size": 2144
-        },
-        {
-         "name": "Cobblestone_Dirt_Transition_1.glb",
-         "file": "/assets/models/buildings/modular-village/Cobblestone_Dirt_Transition_1.glb",
-         "size": 30440
-        },
-        {
-         "name": "Cobblestone_Dirt_Transition_2.glb",
-         "file": "/assets/models/buildings/modular-village/Cobblestone_Dirt_Transition_2.glb",
-         "size": 27912
-        },
-        {
-         "name": "Cobblestone_Dirt_Transition_3.glb",
-         "file": "/assets/models/buildings/modular-village/Cobblestone_Dirt_Transition_3.glb",
-         "size": 28776
-        },
-        {
-         "name": "Cobblestone_Dirt_Transition_4.glb",
-         "file": "/assets/models/buildings/modular-village/Cobblestone_Dirt_Transition_4.glb",
-         "size": 27668
-        },
-        {
-         "name": "Cobblestone_Floor_1.glb",
-         "file": "/assets/models/buildings/modular-village/Cobblestone_Floor_1.glb",
-         "size": 76552
-        },
-        {
-         "name": "Dirt_Fading.glb",
-         "file": "/assets/models/buildings/modular-village/Dirt_Fading.glb",
-         "size": 2128
-        },
-        {
-         "name": "Dirt_Fading_from_Gathered.glb",
-         "file": "/assets/models/buildings/modular-village/Dirt_Fading_from_Gathered.glb",
-         "size": 2140
-        },
-        {
-         "name": "Dirt_Gathered_Corner.glb",
-         "file": "/assets/models/buildings/modular-village/Dirt_Gathered_Corner.glb",
-         "size": 3644
-        },
-        {
-         "name": "Dirt_Gathered_Straight.glb",
-         "file": "/assets/models/buildings/modular-village/Dirt_Gathered_Straight.glb",
-         "size": 2372
-        },
-        {
-         "name": "Kit_Window_Upper_Convex.glb",
-         "file": "/assets/models/buildings/modular-village/Kit_Window_Upper_Convex.glb",
-         "size": 41324
-        },
-        {
-         "name": "Kit_Window_Upper_Straight.glb",
-         "file": "/assets/models/buildings/modular-village/Kit_Window_Upper_Straight.glb",
-         "size": 37544
-        },
-        {
-         "name": "Prop_Barrel_1.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Barrel_1.glb",
-         "size": 27524
-        },
-        {
-         "name": "Prop_Barrel_1_Open.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Barrel_1_Open.glb",
-         "size": 42712
-        },
-        {
-         "name": "Prop_Barrel_2.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Barrel_2.glb",
-         "size": 28672
-        },
-        {
-         "name": "Prop_Boat_1.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Boat_1.glb",
-         "size": 15276
-        },
-        {
-         "name": "Prop_Boat_2.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Boat_2.glb",
-         "size": 16864
-        },
-        {
-         "name": "Prop_Boat_Oars_1.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Boat_Oars_1.glb",
-         "size": 10608
-        },
-        {
-         "name": "Prop_Boat_Oars_2.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Boat_Oars_2.glb",
-         "size": 10608
-        },
-        {
-         "name": "Prop_Broom.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Broom.glb",
-         "size": 17668
-        },
-        {
-         "name": "Prop_Cart_1.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Cart_1.glb",
-         "size": 95672
-        },
-        {
-         "name": "Prop_Cart_1_Barrels.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Cart_1_Barrels.glb",
-         "size": 208352
-        },
-        {
-         "name": "Prop_Cart_1_Hay.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Cart_1_Hay.glb",
-         "size": 183240
-        },
-        {
-         "name": "Prop_Crate_1.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Crate_1.glb",
-         "size": 34788
-        },
-        {
-         "name": "Prop_Crate_1_Open.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Crate_1_Open.glb",
-         "size": 36564
-        },
-        {
-         "name": "Prop_Hay_1.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Hay_1.glb",
-         "size": 43236
-        },
-        {
-         "name": "Prop_Ladder_1.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Ladder_1.glb",
-         "size": 20500
-        },
-        {
-         "name": "Prop_Lamp_Street.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Lamp_Street.glb",
-         "size": 36844
-        },
-        {
-         "name": "Prop_Well_1.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Well_1.glb",
-         "size": 104824
-        },
-        {
-         "name": "Prop_Well_Cobblestone.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Well_Cobblestone.glb",
-         "size": 19976
-        },
-        {
-         "name": "Prop_Well_Dirt.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Well_Dirt.glb",
-         "size": 4496
-        },
-        {
-         "name": "Prop_Well_Grass.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Well_Grass.glb",
-         "size": 4504
-        },
-        {
-         "name": "Prop_Well_Inside.glb",
-         "file": "/assets/models/buildings/modular-village/Prop_Well_Inside.glb",
-         "size": 5432
-        },
-        {
-         "name": "Roof_Accent_Rake_Concave.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Accent_Rake_Concave.glb",
-         "size": 3500
-        },
-        {
-         "name": "Roof_Accent_Rake_Convex.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Accent_Rake_Convex.glb",
-         "size": 3496
-        },
-        {
-         "name": "Roof_Accent_Rake_Eave.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Accent_Rake_Eave.glb",
-         "size": 2212
-        },
-        {
-         "name": "Roof_Accent_Rake_Straight.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Accent_Rake_Straight.glb",
-         "size": 2200
-        },
-        {
-         "name": "Roof_Accent_Ridge.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Accent_Ridge.glb",
-         "size": 2192
-        },
-        {
-         "name": "Roof_Accent_Ridge_End.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Accent_Ridge_End.glb",
-         "size": 3984
-        },
-        {
-         "name": "Roof_Concave_Corner_Inner.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Concave_Corner_Inner.glb",
-         "size": 9824
-        },
-        {
-         "name": "Roof_Concave_Corner_Outer.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Concave_Corner_Outer.glb",
-         "size": 9444
-        },
-        {
-         "name": "Roof_Concave_Corner_Outer_Eave.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Concave_Corner_Outer_Eave.glb",
-         "size": 13608
-        },
-        {
-         "name": "Roof_Concave_Side.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Concave_Side.glb",
-         "size": 9112
-        },
-        {
-         "name": "Roof_Concave_Side_Eave.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Concave_Side_Eave.glb",
-         "size": 11172
-        },
-        {
-         "name": "Roof_Concave_Side_Eave_Edge.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Concave_Side_Eave_Edge.glb",
-         "size": 15660
-        },
-        {
-         "name": "Roof_Concave_Side_Edge.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Concave_Side_Edge.glb",
-         "size": 13644
-        },
-        {
-         "name": "Roof_Convex_Corner_Inner.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Convex_Corner_Inner.glb",
-         "size": 9764
-        },
-        {
-         "name": "Roof_Convex_Corner_Outer.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Convex_Corner_Outer.glb",
-         "size": 9008
-        },
-        {
-         "name": "Roof_Convex_Corner_Outer_Eave.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Convex_Corner_Outer_Eave.glb",
-         "size": 12936
-        },
-        {
-         "name": "Roof_Convex_Side.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Convex_Side.glb",
-         "size": 9112
-        },
-        {
-         "name": "Roof_Convex_Side_Eave.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Convex_Side_Eave.glb",
-         "size": 11172
-        },
-        {
-         "name": "Roof_Convex_Side_Eave_Edge.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Convex_Side_Eave_Edge.glb",
-         "size": 15676
-        },
-        {
-         "name": "Roof_Convex_Side_Edge.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Convex_Side_Edge.glb",
-         "size": 13644
-        },
-        {
-         "name": "Roof_Prop_Chimney_Pipe.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Prop_Chimney_Pipe.glb",
-         "size": 15916
-        },
-        {
-         "name": "Roof_Prop_Chimney_Stone.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Prop_Chimney_Stone.glb",
-         "size": 8096
-        },
-        {
-         "name": "Roof_Straight_Corner_Inner.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Straight_Corner_Inner.glb",
-         "size": 9944
-        },
-        {
-         "name": "Roof_Straight_Corner_Outer.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Straight_Corner_Outer.glb",
-         "size": 8820
-        },
-        {
-         "name": "Roof_Straight_Corner_Outer_Eave.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Straight_Corner_Outer_Eave.glb",
-         "size": 12604
-        },
-        {
-         "name": "Roof_Straight_Side.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Straight_Side.glb",
-         "size": 9116
-        },
-        {
-         "name": "Roof_Straight_Side_Eave.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Straight_Side_Eave.glb",
-         "size": 11176
-        },
-        {
-         "name": "Roof_Straight_Side_Eave_Edge.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Straight_Side_Eave_Edge.glb",
-         "size": 14316
-        },
-        {
-         "name": "Roof_Straight_Side_Edge.glb",
-         "file": "/assets/models/buildings/modular-village/Roof_Straight_Side_Edge.glb",
-         "size": 12356
-        },
-        {
-         "name": "Stone_Arch.glb",
-         "file": "/assets/models/buildings/modular-village/Stone_Arch.glb",
-         "size": 3868
         },
         {
          "name": "Stone_Arch_Outer.glb",
          "file": "/assets/models/buildings/modular-village/Stone_Arch_Outer.glb",
          "size": 91864
+        },
+        {
+         "name": "Stone_Arch.glb",
+         "file": "/assets/models/buildings/modular-village/Stone_Arch.glb",
+         "size": 3868
         },
         {
          "name": "Stone_Curb_1.glb",
@@ -8041,14 +8614,14 @@
          "size": 24076
         },
         {
-         "name": "Stone_Pillar.glb",
-         "file": "/assets/models/buildings/modular-village/Stone_Pillar.glb",
-         "size": 7728
-        },
-        {
          "name": "Stone_Pillar_Base.glb",
          "file": "/assets/models/buildings/modular-village/Stone_Pillar_Base.glb",
          "size": 4732
+        },
+        {
+         "name": "Stone_Pillar.glb",
+         "file": "/assets/models/buildings/modular-village/Stone_Pillar.glb",
+         "size": 7728
         },
         {
          "name": "Stone_Sewer_Grate_1.glb",
@@ -8066,11 +8639,6 @@
          "size": 21476
         },
         {
-         "name": "Stone_Steps.glb",
-         "file": "/assets/models/buildings/modular-village/Stone_Steps.glb",
-         "size": 4972
-        },
-        {
          "name": "Stone_Steps_Side_1.glb",
          "file": "/assets/models/buildings/modular-village/Stone_Steps_Side_1.glb",
          "size": 23616
@@ -8079,6 +8647,21 @@
          "name": "Stone_Steps_Side_2.glb",
          "file": "/assets/models/buildings/modular-village/Stone_Steps_Side_2.glb",
          "size": 25456
+        },
+        {
+         "name": "Stone_Steps.glb",
+         "file": "/assets/models/buildings/modular-village/Stone_Steps.glb",
+         "size": 4972
+        },
+        {
+         "name": "Stone_to_Stucco_Doorway_Wide_Tall_1.glb",
+         "file": "/assets/models/buildings/modular-village/Stone_to_Stucco_Doorway_Wide_Tall_1.glb",
+         "size": 57156
+        },
+        {
+         "name": "Stone_to_Stucco_Doorway_Wide_Tall_2.glb",
+         "file": "/assets/models/buildings/modular-village/Stone_to_Stucco_Doorway_Wide_Tall_2.glb",
+         "size": 59656
         },
         {
          "name": "Stone_Wall_1.glb",
@@ -8106,24 +8689,14 @@
          "size": 9376
         },
         {
-         "name": "Stone_to_Stucco_Doorway_Wide_Tall_1.glb",
-         "file": "/assets/models/buildings/modular-village/Stone_to_Stucco_Doorway_Wide_Tall_1.glb",
-         "size": 57156
-        },
-        {
-         "name": "Stone_to_Stucco_Doorway_Wide_Tall_2.glb",
-         "file": "/assets/models/buildings/modular-village/Stone_to_Stucco_Doorway_Wide_Tall_2.glb",
-         "size": 59656
+         "name": "Stucco_Arch_Half_Outer.glb",
+         "file": "/assets/models/buildings/modular-village/Stucco_Arch_Half_Outer.glb",
+         "size": 5792
         },
         {
          "name": "Stucco_Arch_Half.glb",
          "file": "/assets/models/buildings/modular-village/Stucco_Arch_Half.glb",
          "size": 2348
-        },
-        {
-         "name": "Stucco_Arch_Half_Outer.glb",
-         "file": "/assets/models/buildings/modular-village/Stucco_Arch_Half_Outer.glb",
-         "size": 5792
         },
         {
          "name": "Stucco_Block.glb",
@@ -8186,19 +8759,14 @@
          "size": 3592
         },
         {
-         "name": "Stucco_Window_Double_Narrow.glb",
-         "file": "/assets/models/buildings/modular-village/Stucco_Window_Double_Narrow.glb",
-         "size": 16144
-        },
-        {
          "name": "Stucco_Window_Double_Narrow_Tall.glb",
          "file": "/assets/models/buildings/modular-village/Stucco_Window_Double_Narrow_Tall.glb",
          "size": 16128
         },
         {
-         "name": "Stucco_Window_Double_Wide.glb",
-         "file": "/assets/models/buildings/modular-village/Stucco_Window_Double_Wide.glb",
-         "size": 16440
+         "name": "Stucco_Window_Double_Narrow.glb",
+         "file": "/assets/models/buildings/modular-village/Stucco_Window_Double_Narrow.glb",
+         "size": 16144
         },
         {
          "name": "Stucco_Window_Double_Wide_Tall.glb",
@@ -8206,9 +8774,9 @@
          "size": 16432
         },
         {
-         "name": "Stucco_Window_Rounded_Narrow.glb",
-         "file": "/assets/models/buildings/modular-village/Stucco_Window_Rounded_Narrow.glb",
-         "size": 14272
+         "name": "Stucco_Window_Double_Wide.glb",
+         "file": "/assets/models/buildings/modular-village/Stucco_Window_Double_Wide.glb",
+         "size": 16440
         },
         {
          "name": "Stucco_Window_Rounded_Narrow_Tall.glb",
@@ -8216,9 +8784,9 @@
          "size": 14256
         },
         {
-         "name": "Stucco_Window_Rounded_Wide.glb",
-         "file": "/assets/models/buildings/modular-village/Stucco_Window_Rounded_Wide.glb",
-         "size": 14336
+         "name": "Stucco_Window_Rounded_Narrow.glb",
+         "file": "/assets/models/buildings/modular-village/Stucco_Window_Rounded_Narrow.glb",
+         "size": 14272
         },
         {
          "name": "Stucco_Window_Rounded_Wide_Tall.glb",
@@ -8226,9 +8794,9 @@
          "size": 14320
         },
         {
-         "name": "Stucco_Window_Single_Narrow.glb",
-         "file": "/assets/models/buildings/modular-village/Stucco_Window_Single_Narrow.glb",
-         "size": 12336
+         "name": "Stucco_Window_Rounded_Wide.glb",
+         "file": "/assets/models/buildings/modular-village/Stucco_Window_Rounded_Wide.glb",
+         "size": 14336
         },
         {
          "name": "Stucco_Window_Single_Narrow_Tall.glb",
@@ -8236,14 +8804,19 @@
          "size": 12320
         },
         {
-         "name": "Stucco_Window_Single_Wide.glb",
-         "file": "/assets/models/buildings/modular-village/Stucco_Window_Single_Wide.glb",
-         "size": 12324
+         "name": "Stucco_Window_Single_Narrow.glb",
+         "file": "/assets/models/buildings/modular-village/Stucco_Window_Single_Narrow.glb",
+         "size": 12336
         },
         {
          "name": "Stucco_Window_Single_Wide_Tall.glb",
          "file": "/assets/models/buildings/modular-village/Stucco_Window_Single_Wide_Tall.glb",
          "size": 12308
+        },
+        {
+         "name": "Stucco_Window_Single_Wide.glb",
+         "file": "/assets/models/buildings/modular-village/Stucco_Window_Single_Wide.glb",
+         "size": 12324
         },
         {
          "name": "Wall_Prop_Bell_1.glb",
@@ -8291,14 +8864,14 @@
          "size": 5396
         },
         {
-         "name": "Waterwheel_Flume_Ramp.glb",
-         "file": "/assets/models/buildings/modular-village/Waterwheel_Flume_Ramp.glb",
-         "size": 4768
-        },
-        {
          "name": "Waterwheel_Flume_Ramp_Supported.glb",
          "file": "/assets/models/buildings/modular-village/Waterwheel_Flume_Ramp_Supported.glb",
          "size": 6584
+        },
+        {
+         "name": "Waterwheel_Flume_Ramp.glb",
+         "file": "/assets/models/buildings/modular-village/Waterwheel_Flume_Ramp.glb",
+         "size": 4768
         },
         {
          "name": "Waterwheel_Flume_Straight.glb",
@@ -8306,14 +8879,14 @@
          "size": 4776
         },
         {
-         "name": "Waterwheel_Flume_Support_Brace.glb",
-         "file": "/assets/models/buildings/modular-village/Waterwheel_Flume_Support_Brace.glb",
-         "size": 2156
-        },
-        {
          "name": "Waterwheel_Flume_Support_Brace_Double.glb",
          "file": "/assets/models/buildings/modular-village/Waterwheel_Flume_Support_Brace_Double.glb",
          "size": 3028
+        },
+        {
+         "name": "Waterwheel_Flume_Support_Brace.glb",
+         "file": "/assets/models/buildings/modular-village/Waterwheel_Flume_Support_Brace.glb",
+         "size": 2156
         },
         {
          "name": "Waterwheel_Flume_Support_Pillar.glb",
@@ -8391,24 +8964,14 @@
          "size": 7520
         },
         {
-         "name": "Wood_Steps.glb",
-         "file": "/assets/models/buildings/modular-village/Wood_Steps.glb",
-         "size": 10412
-        },
-        {
          "name": "Wood_Steps_Stucco.glb",
          "file": "/assets/models/buildings/modular-village/Wood_Steps_Stucco.glb",
          "size": 11100
         },
         {
-         "name": "modular-village-kit.blend",
-         "file": "/assets/models/buildings/modular-village/modular-village-kit.blend",
-         "size": 2435306
-        },
-        {
-         "name": "modular-village-kit.glb",
-         "file": "/assets/models/buildings/modular-village/modular-village-kit.glb",
-         "size": 3129588
+         "name": "Wood_Steps.glb",
+         "file": "/assets/models/buildings/modular-village/Wood_Steps.glb",
+         "size": 10412
         }
        ]
       }
@@ -8420,41 +8983,6 @@
       {
        "name": "army-soldier-cartoon",
        "assets": [
-        {
-         "name": "source",
-         "assets": [
-          {
-           "name": "98562d67ea70dc98b644b8c37b56c21b.fbx",
-           "file": "/assets/models/characters/army-soldier-cartoon/source/98562d67ea70dc98b644b8c37b56c21b.fbx",
-           "size": 27775788
-          }
-         ]
-        },
-        {
-         "name": "textures",
-         "assets": [
-          {
-           "name": "texture_pbr_20250901.png",
-           "file": "/assets/models/characters/army-soldier-cartoon/textures/texture_pbr_20250901.png",
-           "size": 13333773
-          },
-          {
-           "name": "texture_pbr_20250901_metallic.png",
-           "file": "/assets/models/characters/army-soldier-cartoon/textures/texture_pbr_20250901_metallic.png",
-           "size": 2205661
-          },
-          {
-           "name": "texture_pbr_20250901_normal.png",
-           "file": "/assets/models/characters/army-soldier-cartoon/textures/texture_pbr_20250901_normal.png",
-           "size": 7498121
-          },
-          {
-           "name": "texture_pbr_20250901_roughness.png",
-           "file": "/assets/models/characters/army-soldier-cartoon/textures/texture_pbr_20250901_roughness.png",
-           "size": 2692702
-          }
-         ]
-        },
         {
          "name": "character.json",
          "file": "/assets/models/characters/army-soldier-cartoon/character.json",
@@ -8474,6 +9002,41 @@
          "name": "model.rig.json",
          "file": "/assets/models/characters/army-soldier-cartoon/model.rig.json",
          "size": 2520
+        },
+        {
+         "name": "source",
+         "assets": [
+          {
+           "name": "98562d67ea70dc98b644b8c37b56c21b.fbx",
+           "file": "/assets/models/characters/army-soldier-cartoon/source/98562d67ea70dc98b644b8c37b56c21b.fbx",
+           "size": 27775788
+          }
+         ]
+        },
+        {
+         "name": "textures",
+         "assets": [
+          {
+           "name": "texture_pbr_20250901_metallic.png",
+           "file": "/assets/models/characters/army-soldier-cartoon/textures/texture_pbr_20250901_metallic.png",
+           "size": 2205661
+          },
+          {
+           "name": "texture_pbr_20250901_normal.png",
+           "file": "/assets/models/characters/army-soldier-cartoon/textures/texture_pbr_20250901_normal.png",
+           "size": 7498121
+          },
+          {
+           "name": "texture_pbr_20250901_roughness.png",
+           "file": "/assets/models/characters/army-soldier-cartoon/textures/texture_pbr_20250901_roughness.png",
+           "size": 2692702
+          },
+          {
+           "name": "texture_pbr_20250901.png",
+           "file": "/assets/models/characters/army-soldier-cartoon/textures/texture_pbr_20250901.png",
+           "size": 13333773
+          }
+         ]
         }
        ]
       },
@@ -8555,6 +9118,11 @@
       {
        "name": "knight",
        "assets": [
+        {
+         "name": "character.json",
+         "file": "/assets/models/characters/knight/character.json",
+         "size": 1104
+        },
         {
          "name": "Club.blend",
          "file": "/assets/models/characters/knight/Club.blend",
@@ -8649,37 +9217,12 @@
          "name": "Sword.glb",
          "file": "/assets/models/characters/knight/Sword.glb",
          "size": 38380
-        },
-        {
-         "name": "character.json",
-         "file": "/assets/models/characters/knight/character.json",
-         "size": 1104
         }
        ]
       },
       {
        "name": "soldier-low-poly",
        "assets": [
-        {
-         "name": "source",
-         "assets": [
-          {
-           "name": "LowPolySoldier.fbx",
-           "file": "/assets/models/characters/soldier-low-poly/source/LowPolySoldier.fbx",
-           "size": 360172
-          }
-         ]
-        },
-        {
-         "name": "textures",
-         "assets": [
-          {
-           "name": "Soldier_TX.png",
-           "file": "/assets/models/characters/soldier-low-poly/textures/Soldier_TX.png",
-           "size": 351
-          }
-         ]
-        },
         {
          "name": "character.json",
          "file": "/assets/models/characters/soldier-low-poly/character.json",
@@ -8699,19 +9242,14 @@
          "name": "model.rig.json",
          "file": "/assets/models/characters/soldier-low-poly/model.rig.json",
          "size": 2524
-        }
-       ]
-      },
-      {
-       "name": "ww2-soldier-allied",
-       "assets": [
+        },
         {
          "name": "source",
          "assets": [
           {
-           "name": "7311cde45afa9a3dcd0cc29371d83051.fbx",
-           "file": "/assets/models/characters/ww2-soldier-allied/source/7311cde45afa9a3dcd0cc29371d83051.fbx",
-           "size": 26493356
+           "name": "LowPolySoldier.fbx",
+           "file": "/assets/models/characters/soldier-low-poly/source/LowPolySoldier.fbx",
+           "size": 360172
           }
          ]
         },
@@ -8719,27 +9257,17 @@
          "name": "textures",
          "assets": [
           {
-           "name": "texture_pbr_20250901.png",
-           "file": "/assets/models/characters/ww2-soldier-allied/textures/texture_pbr_20250901.png",
-           "size": 12585078
-          },
-          {
-           "name": "texture_pbr_20250901_metallic.png",
-           "file": "/assets/models/characters/ww2-soldier-allied/textures/texture_pbr_20250901_metallic.png",
-           "size": 2196522
-          },
-          {
-           "name": "texture_pbr_20250901_normal.png",
-           "file": "/assets/models/characters/ww2-soldier-allied/textures/texture_pbr_20250901_normal.png",
-           "size": 7007168
-          },
-          {
-           "name": "texture_pbr_20250901_roughness.png",
-           "file": "/assets/models/characters/ww2-soldier-allied/textures/texture_pbr_20250901_roughness.png",
-           "size": 2627569
+           "name": "Soldier_TX.png",
+           "file": "/assets/models/characters/soldier-low-poly/textures/Soldier_TX.png",
+           "size": 351
           }
          ]
-        },
+        }
+       ]
+      },
+      {
+       "name": "ww2-soldier-allied",
+       "assets": [
         {
          "name": "character.json",
          "file": "/assets/models/characters/ww2-soldier-allied/character.json",
@@ -8759,22 +9287,47 @@
          "name": "model.rig.json",
          "file": "/assets/models/characters/ww2-soldier-allied/model.rig.json",
          "size": 2522
+        },
+        {
+         "name": "source",
+         "assets": [
+          {
+           "name": "7311cde45afa9a3dcd0cc29371d83051.fbx",
+           "file": "/assets/models/characters/ww2-soldier-allied/source/7311cde45afa9a3dcd0cc29371d83051.fbx",
+           "size": 26493356
+          }
+         ]
+        },
+        {
+         "name": "textures",
+         "assets": [
+          {
+           "name": "texture_pbr_20250901_metallic.png",
+           "file": "/assets/models/characters/ww2-soldier-allied/textures/texture_pbr_20250901_metallic.png",
+           "size": 2196522
+          },
+          {
+           "name": "texture_pbr_20250901_normal.png",
+           "file": "/assets/models/characters/ww2-soldier-allied/textures/texture_pbr_20250901_normal.png",
+           "size": 7007168
+          },
+          {
+           "name": "texture_pbr_20250901_roughness.png",
+           "file": "/assets/models/characters/ww2-soldier-allied/textures/texture_pbr_20250901_roughness.png",
+           "size": 2627569
+          },
+          {
+           "name": "texture_pbr_20250901.png",
+           "file": "/assets/models/characters/ww2-soldier-allied/textures/texture_pbr_20250901.png",
+           "size": 12585078
+          }
+         ]
         }
        ]
       },
       {
        "name": "ww2-soldier-german",
        "assets": [
-        {
-         "name": "source",
-         "assets": [
-          {
-           "name": "WW2 soldier low poly.fbx",
-           "file": "/assets/models/characters/ww2-soldier-german/source/WW2 soldier low poly.fbx",
-           "size": 2591644
-          }
-         ]
-        },
         {
          "name": "character.json",
          "file": "/assets/models/characters/ww2-soldier-german/character.json",
@@ -8794,27 +9347,22 @@
          "name": "model.rig.json",
          "file": "/assets/models/characters/ww2-soldier-german/model.rig.json",
          "size": 2543
+        },
+        {
+         "name": "source",
+         "assets": [
+          {
+           "name": "WW2 soldier low poly.fbx",
+           "file": "/assets/models/characters/ww2-soldier-german/source/WW2 soldier low poly.fbx",
+           "size": 2591644
+          }
+         ]
         }
        ]
       },
       {
        "name": "ww2-soldier-us",
        "assets": [
-        {
-         "name": "source",
-         "assets": [
-          {
-           "name": "Color Pallete.jpg",
-           "file": "/assets/models/characters/ww2-soldier-us/source/Color Pallete.jpg",
-           "size": 16855
-          },
-          {
-           "name": "WW2Soldier.fbx",
-           "file": "/assets/models/characters/ww2-soldier-us/source/WW2Soldier.fbx",
-           "size": 131964
-          }
-         ]
-        },
         {
          "name": "character.json",
          "file": "/assets/models/characters/ww2-soldier-us/character.json",
@@ -8834,6 +9382,71 @@
          "name": "model.rig.json",
          "file": "/assets/models/characters/ww2-soldier-us/model.rig.json",
          "size": 2527
+        },
+        {
+         "name": "source",
+         "assets": [
+          {
+           "name": "Color Pallete.jpg",
+           "file": "/assets/models/characters/ww2-soldier-us/source/Color Pallete.jpg",
+           "size": 16855
+          },
+          {
+           "name": "WW2Soldier.fbx",
+           "file": "/assets/models/characters/ww2-soldier-us/source/WW2Soldier.fbx",
+           "size": 131964
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "ww2-wehrmacht",
+       "assets": [
+        {
+         "name": "character.json",
+         "file": "/assets/models/characters/ww2-wehrmacht/character.json",
+         "size": 661
+        },
+        {
+         "name": "model.blend",
+         "file": "/assets/models/characters/ww2-wehrmacht/model.blend",
+         "size": 206437
+        },
+        {
+         "name": "model.glb",
+         "file": "/assets/models/characters/ww2-wehrmacht/model.glb",
+         "size": 443028
+        },
+        {
+         "name": "model.rig.json",
+         "file": "/assets/models/characters/ww2-wehrmacht/model.rig.json",
+         "size": 2518
+        },
+        {
+         "name": "source",
+         "assets": [
+          {
+           "name": "soldier_sketch.fbx",
+           "file": "/assets/models/characters/ww2-wehrmacht/source/soldier_sketch.fbx",
+           "size": 68508
+          },
+          {
+           "name": "texture.png",
+           "file": "/assets/models/characters/ww2-wehrmacht/source/texture.png",
+           "size": 1979
+          }
+         ]
+        },
+        {
+         "name": "textures",
+         "assets": [
+          {
+           "name": "texture.png",
+           "file": "/assets/models/characters/ww2-wehrmacht/textures/texture.png",
+           "size": 1041
+          }
+         ]
         }
        ]
       }
@@ -9733,76 +10346,6 @@
        "size": 1144
       },
       {
-       "name": "BushBerries_1.blend",
-       "file": "/assets/models/nature/BushBerries_1.blend",
-       "size": 543392
-      },
-      {
-       "name": "BushBerries_1.glb",
-       "file": "/assets/models/nature/BushBerries_1.glb",
-       "size": 50032
-      },
-      {
-       "name": "BushBerries_1.lod1.glb",
-       "file": "/assets/models/nature/BushBerries_1.lod1.glb",
-       "size": 7856
-      },
-      {
-       "name": "BushBerries_1.lod2.glb",
-       "file": "/assets/models/nature/BushBerries_1.lod2.glb",
-       "size": 5356
-      },
-      {
-       "name": "BushBerries_1.lod3.glb",
-       "file": "/assets/models/nature/BushBerries_1.lod3.glb",
-       "size": 3628
-      },
-      {
-       "name": "BushBerries_1.lod4.glb",
-       "file": "/assets/models/nature/BushBerries_1.lod4.glb",
-       "size": 2640
-      },
-      {
-       "name": "BushBerries_1.lod5.glb",
-       "file": "/assets/models/nature/BushBerries_1.lod5.glb",
-       "size": 1144
-      },
-      {
-       "name": "BushBerries_2.blend",
-       "file": "/assets/models/nature/BushBerries_2.blend",
-       "size": 539168
-      },
-      {
-       "name": "BushBerries_2.glb",
-       "file": "/assets/models/nature/BushBerries_2.glb",
-       "size": 44848
-      },
-      {
-       "name": "BushBerries_2.lod1.glb",
-       "file": "/assets/models/nature/BushBerries_2.lod1.glb",
-       "size": 7076
-      },
-      {
-       "name": "BushBerries_2.lod2.glb",
-       "file": "/assets/models/nature/BushBerries_2.lod2.glb",
-       "size": 4888
-      },
-      {
-       "name": "BushBerries_2.lod3.glb",
-       "file": "/assets/models/nature/BushBerries_2.lod3.glb",
-       "size": 3320
-      },
-      {
-       "name": "BushBerries_2.lod4.glb",
-       "file": "/assets/models/nature/BushBerries_2.lod4.glb",
-       "size": 2640
-      },
-      {
-       "name": "BushBerries_2.lod5.glb",
-       "file": "/assets/models/nature/BushBerries_2.lod5.glb",
-       "size": 1140
-      },
-      {
        "name": "Bush_1.blend",
        "file": "/assets/models/nature/Bush_1.blend",
        "size": 519720
@@ -9940,6 +10483,251 @@
       {
        "name": "Bush_Snow_2.lod5.glb",
        "file": "/assets/models/nature/Bush_Snow_2.lod5.glb",
+       "size": 1140
+      },
+      {
+       "name": "BushBerries_1.blend",
+       "file": "/assets/models/nature/BushBerries_1.blend",
+       "size": 543392
+      },
+      {
+       "name": "BushBerries_1.glb",
+       "file": "/assets/models/nature/BushBerries_1.glb",
+       "size": 50032
+      },
+      {
+       "name": "BushBerries_1.lod1.glb",
+       "file": "/assets/models/nature/BushBerries_1.lod1.glb",
+       "size": 7856
+      },
+      {
+       "name": "BushBerries_1.lod2.glb",
+       "file": "/assets/models/nature/BushBerries_1.lod2.glb",
+       "size": 5356
+      },
+      {
+       "name": "BushBerries_1.lod3.glb",
+       "file": "/assets/models/nature/BushBerries_1.lod3.glb",
+       "size": 3628
+      },
+      {
+       "name": "BushBerries_1.lod4.glb",
+       "file": "/assets/models/nature/BushBerries_1.lod4.glb",
+       "size": 2640
+      },
+      {
+       "name": "BushBerries_1.lod5.glb",
+       "file": "/assets/models/nature/BushBerries_1.lod5.glb",
+       "size": 1144
+      },
+      {
+       "name": "BushBerries_2.blend",
+       "file": "/assets/models/nature/BushBerries_2.blend",
+       "size": 539168
+      },
+      {
+       "name": "BushBerries_2.glb",
+       "file": "/assets/models/nature/BushBerries_2.glb",
+       "size": 44848
+      },
+      {
+       "name": "BushBerries_2.lod1.glb",
+       "file": "/assets/models/nature/BushBerries_2.lod1.glb",
+       "size": 7076
+      },
+      {
+       "name": "BushBerries_2.lod2.glb",
+       "file": "/assets/models/nature/BushBerries_2.lod2.glb",
+       "size": 4888
+      },
+      {
+       "name": "BushBerries_2.lod3.glb",
+       "file": "/assets/models/nature/BushBerries_2.lod3.glb",
+       "size": 3320
+      },
+      {
+       "name": "BushBerries_2.lod4.glb",
+       "file": "/assets/models/nature/BushBerries_2.lod4.glb",
+       "size": 2640
+      },
+      {
+       "name": "BushBerries_2.lod5.glb",
+       "file": "/assets/models/nature/BushBerries_2.lod5.glb",
+       "size": 1140
+      },
+      {
+       "name": "Cactus_1.blend",
+       "file": "/assets/models/nature/Cactus_1.blend",
+       "size": 527960
+      },
+      {
+       "name": "Cactus_1.glb",
+       "file": "/assets/models/nature/Cactus_1.glb",
+       "size": 29428
+      },
+      {
+       "name": "Cactus_1.lod1.glb",
+       "file": "/assets/models/nature/Cactus_1.lod1.glb",
+       "size": 5276
+      },
+      {
+       "name": "Cactus_1.lod2.glb",
+       "file": "/assets/models/nature/Cactus_1.lod2.glb",
+       "size": 5276
+      },
+      {
+       "name": "Cactus_1.lod3.glb",
+       "file": "/assets/models/nature/Cactus_1.lod3.glb",
+       "size": 5276
+      },
+      {
+       "name": "Cactus_1.lod4.glb",
+       "file": "/assets/models/nature/Cactus_1.lod4.glb",
+       "size": 2636
+      },
+      {
+       "name": "Cactus_1.lod5.glb",
+       "file": "/assets/models/nature/Cactus_1.lod5.glb",
+       "size": 1136
+      },
+      {
+       "name": "Cactus_2.blend",
+       "file": "/assets/models/nature/Cactus_2.blend",
+       "size": 529880
+      },
+      {
+       "name": "Cactus_2.glb",
+       "file": "/assets/models/nature/Cactus_2.glb",
+       "size": 39972
+      },
+      {
+       "name": "Cactus_2.lod1.glb",
+       "file": "/assets/models/nature/Cactus_2.lod1.glb",
+       "size": 6700
+      },
+      {
+       "name": "Cactus_2.lod2.glb",
+       "file": "/assets/models/nature/Cactus_2.lod2.glb",
+       "size": 4668
+      },
+      {
+       "name": "Cactus_2.lod3.glb",
+       "file": "/assets/models/nature/Cactus_2.lod3.glb",
+       "size": 3264
+      },
+      {
+       "name": "Cactus_2.lod4.glb",
+       "file": "/assets/models/nature/Cactus_2.lod4.glb",
+       "size": 2636
+      },
+      {
+       "name": "Cactus_2.lod5.glb",
+       "file": "/assets/models/nature/Cactus_2.lod5.glb",
+       "size": 1140
+      },
+      {
+       "name": "Cactus_3.blend",
+       "file": "/assets/models/nature/Cactus_3.blend",
+       "size": 516208
+      },
+      {
+       "name": "Cactus_3.glb",
+       "file": "/assets/models/nature/Cactus_3.glb",
+       "size": 23552
+      },
+      {
+       "name": "Cactus_3.lod1.glb",
+       "file": "/assets/models/nature/Cactus_3.lod1.glb",
+       "size": 4204
+      },
+      {
+       "name": "Cactus_3.lod2.glb",
+       "file": "/assets/models/nature/Cactus_3.lod2.glb",
+       "size": 3104
+      },
+      {
+       "name": "Cactus_3.lod3.glb",
+       "file": "/assets/models/nature/Cactus_3.lod3.glb",
+       "size": 2324
+      },
+      {
+       "name": "Cactus_3.lod4.glb",
+       "file": "/assets/models/nature/Cactus_3.lod4.glb",
+       "size": 2636
+      },
+      {
+       "name": "Cactus_3.lod5.glb",
+       "file": "/assets/models/nature/Cactus_3.lod5.glb",
+       "size": 1140
+      },
+      {
+       "name": "Cactus_4.blend",
+       "file": "/assets/models/nature/Cactus_4.blend",
+       "size": 548616
+      },
+      {
+       "name": "Cactus_4.glb",
+       "file": "/assets/models/nature/Cactus_4.glb",
+       "size": 63300
+      },
+      {
+       "name": "Cactus_4.lod1.glb",
+       "file": "/assets/models/nature/Cactus_4.lod1.glb",
+       "size": 9972
+      },
+      {
+       "name": "Cactus_4.lod2.glb",
+       "file": "/assets/models/nature/Cactus_4.lod2.glb",
+       "size": 6856
+      },
+      {
+       "name": "Cactus_4.lod3.glb",
+       "file": "/assets/models/nature/Cactus_4.lod3.glb",
+       "size": 4516
+      },
+      {
+       "name": "Cactus_4.lod4.glb",
+       "file": "/assets/models/nature/Cactus_4.lod4.glb",
+       "size": 2636
+      },
+      {
+       "name": "Cactus_4.lod5.glb",
+       "file": "/assets/models/nature/Cactus_4.lod5.glb",
+       "size": 1140
+      },
+      {
+       "name": "Cactus_5.blend",
+       "file": "/assets/models/nature/Cactus_5.blend",
+       "size": 522368
+      },
+      {
+       "name": "Cactus_5.glb",
+       "file": "/assets/models/nature/Cactus_5.glb",
+       "size": 31332
+      },
+      {
+       "name": "Cactus_5.lod1.glb",
+       "file": "/assets/models/nature/Cactus_5.lod1.glb",
+       "size": 5452
+      },
+      {
+       "name": "Cactus_5.lod2.glb",
+       "file": "/assets/models/nature/Cactus_5.lod2.glb",
+       "size": 3892
+      },
+      {
+       "name": "Cactus_5.lod3.glb",
+       "file": "/assets/models/nature/Cactus_5.lod3.glb",
+       "size": 2716
+      },
+      {
+       "name": "Cactus_5.lod4.glb",
+       "file": "/assets/models/nature/Cactus_5.lod4.glb",
+       "size": 2636
+      },
+      {
+       "name": "Cactus_5.lod5.glb",
+       "file": "/assets/models/nature/Cactus_5.lod5.glb",
        "size": 1140
       },
       {
@@ -10116,181 +10904,6 @@
        "name": "CactusFlowers_5.lod5.glb",
        "file": "/assets/models/nature/CactusFlowers_5.lod5.glb",
        "size": 1144
-      },
-      {
-       "name": "Cactus_1.blend",
-       "file": "/assets/models/nature/Cactus_1.blend",
-       "size": 527960
-      },
-      {
-       "name": "Cactus_1.glb",
-       "file": "/assets/models/nature/Cactus_1.glb",
-       "size": 29428
-      },
-      {
-       "name": "Cactus_1.lod1.glb",
-       "file": "/assets/models/nature/Cactus_1.lod1.glb",
-       "size": 5276
-      },
-      {
-       "name": "Cactus_1.lod2.glb",
-       "file": "/assets/models/nature/Cactus_1.lod2.glb",
-       "size": 5276
-      },
-      {
-       "name": "Cactus_1.lod3.glb",
-       "file": "/assets/models/nature/Cactus_1.lod3.glb",
-       "size": 5276
-      },
-      {
-       "name": "Cactus_1.lod4.glb",
-       "file": "/assets/models/nature/Cactus_1.lod4.glb",
-       "size": 2636
-      },
-      {
-       "name": "Cactus_1.lod5.glb",
-       "file": "/assets/models/nature/Cactus_1.lod5.glb",
-       "size": 1136
-      },
-      {
-       "name": "Cactus_2.blend",
-       "file": "/assets/models/nature/Cactus_2.blend",
-       "size": 529880
-      },
-      {
-       "name": "Cactus_2.glb",
-       "file": "/assets/models/nature/Cactus_2.glb",
-       "size": 39972
-      },
-      {
-       "name": "Cactus_2.lod1.glb",
-       "file": "/assets/models/nature/Cactus_2.lod1.glb",
-       "size": 6700
-      },
-      {
-       "name": "Cactus_2.lod2.glb",
-       "file": "/assets/models/nature/Cactus_2.lod2.glb",
-       "size": 4668
-      },
-      {
-       "name": "Cactus_2.lod3.glb",
-       "file": "/assets/models/nature/Cactus_2.lod3.glb",
-       "size": 3264
-      },
-      {
-       "name": "Cactus_2.lod4.glb",
-       "file": "/assets/models/nature/Cactus_2.lod4.glb",
-       "size": 2636
-      },
-      {
-       "name": "Cactus_2.lod5.glb",
-       "file": "/assets/models/nature/Cactus_2.lod5.glb",
-       "size": 1140
-      },
-      {
-       "name": "Cactus_3.blend",
-       "file": "/assets/models/nature/Cactus_3.blend",
-       "size": 516208
-      },
-      {
-       "name": "Cactus_3.glb",
-       "file": "/assets/models/nature/Cactus_3.glb",
-       "size": 23552
-      },
-      {
-       "name": "Cactus_3.lod1.glb",
-       "file": "/assets/models/nature/Cactus_3.lod1.glb",
-       "size": 4204
-      },
-      {
-       "name": "Cactus_3.lod2.glb",
-       "file": "/assets/models/nature/Cactus_3.lod2.glb",
-       "size": 3104
-      },
-      {
-       "name": "Cactus_3.lod3.glb",
-       "file": "/assets/models/nature/Cactus_3.lod3.glb",
-       "size": 2324
-      },
-      {
-       "name": "Cactus_3.lod4.glb",
-       "file": "/assets/models/nature/Cactus_3.lod4.glb",
-       "size": 2636
-      },
-      {
-       "name": "Cactus_3.lod5.glb",
-       "file": "/assets/models/nature/Cactus_3.lod5.glb",
-       "size": 1140
-      },
-      {
-       "name": "Cactus_4.blend",
-       "file": "/assets/models/nature/Cactus_4.blend",
-       "size": 548616
-      },
-      {
-       "name": "Cactus_4.glb",
-       "file": "/assets/models/nature/Cactus_4.glb",
-       "size": 63300
-      },
-      {
-       "name": "Cactus_4.lod1.glb",
-       "file": "/assets/models/nature/Cactus_4.lod1.glb",
-       "size": 9972
-      },
-      {
-       "name": "Cactus_4.lod2.glb",
-       "file": "/assets/models/nature/Cactus_4.lod2.glb",
-       "size": 6856
-      },
-      {
-       "name": "Cactus_4.lod3.glb",
-       "file": "/assets/models/nature/Cactus_4.lod3.glb",
-       "size": 4516
-      },
-      {
-       "name": "Cactus_4.lod4.glb",
-       "file": "/assets/models/nature/Cactus_4.lod4.glb",
-       "size": 2636
-      },
-      {
-       "name": "Cactus_4.lod5.glb",
-       "file": "/assets/models/nature/Cactus_4.lod5.glb",
-       "size": 1140
-      },
-      {
-       "name": "Cactus_5.blend",
-       "file": "/assets/models/nature/Cactus_5.blend",
-       "size": 522368
-      },
-      {
-       "name": "Cactus_5.glb",
-       "file": "/assets/models/nature/Cactus_5.glb",
-       "size": 31332
-      },
-      {
-       "name": "Cactus_5.lod1.glb",
-       "file": "/assets/models/nature/Cactus_5.lod1.glb",
-       "size": 5452
-      },
-      {
-       "name": "Cactus_5.lod2.glb",
-       "file": "/assets/models/nature/Cactus_5.lod2.glb",
-       "size": 3892
-      },
-      {
-       "name": "Cactus_5.lod3.glb",
-       "file": "/assets/models/nature/Cactus_5.lod3.glb",
-       "size": 2716
-      },
-      {
-       "name": "Cactus_5.lod4.glb",
-       "file": "/assets/models/nature/Cactus_5.lod4.glb",
-       "size": 2636
-      },
-      {
-       "name": "Cactus_5.lod5.glb",
-       "file": "/assets/models/nature/Cactus_5.lod5.glb",
-       "size": 1140
       },
       {
        "name": "CommonTree_1.blend",
@@ -11268,36 +11881,6 @@
        "size": 3376
       },
       {
-       "name": "Grass.blend",
-       "file": "/assets/models/nature/Grass.blend",
-       "size": 506976
-      },
-      {
-       "name": "Grass.glb",
-       "file": "/assets/models/nature/Grass.glb",
-       "size": 12028
-      },
-      {
-       "name": "Grass.lod1.glb",
-       "file": "/assets/models/nature/Grass.lod1.glb",
-       "size": 2008
-      },
-      {
-       "name": "Grass.lod2.glb",
-       "file": "/assets/models/nature/Grass.lod2.glb",
-       "size": 2008
-      },
-      {
-       "name": "Grass.lod3.glb",
-       "file": "/assets/models/nature/Grass.lod3.glb",
-       "size": 2008
-      },
-      {
-       "name": "Grass.lod4.glb",
-       "file": "/assets/models/nature/Grass.lod4.glb",
-       "size": 2636
-      },
-      {
        "name": "Grass_2.blend",
        "file": "/assets/models/nature/Grass_2.blend",
        "size": 506976
@@ -11358,6 +11941,36 @@
        "size": 2644
       },
       {
+       "name": "Grass.blend",
+       "file": "/assets/models/nature/Grass.blend",
+       "size": 506976
+      },
+      {
+       "name": "Grass.glb",
+       "file": "/assets/models/nature/Grass.glb",
+       "size": 12028
+      },
+      {
+       "name": "Grass.lod1.glb",
+       "file": "/assets/models/nature/Grass.lod1.glb",
+       "size": 2008
+      },
+      {
+       "name": "Grass.lod2.glb",
+       "file": "/assets/models/nature/Grass.lod2.glb",
+       "size": 2008
+      },
+      {
+       "name": "Grass.lod3.glb",
+       "file": "/assets/models/nature/Grass.lod3.glb",
+       "size": 2008
+      },
+      {
+       "name": "Grass.lod4.glb",
+       "file": "/assets/models/nature/Grass.lod4.glb",
+       "size": 2636
+      },
+      {
        "name": "Lilypad.blend",
        "file": "/assets/models/nature/Lilypad.blend",
        "size": 521512
@@ -11386,6 +11999,16 @@
        "name": "Lilypad.lod4.glb",
        "file": "/assets/models/nature/Lilypad.lod4.glb",
        "size": 3396
+      },
+      {
+       "name": "lod.json",
+       "file": "/assets/models/nature/lod.json",
+       "size": 425
+      },
+      {
+       "name": "nature.json",
+       "file": "/assets/models/nature/nature.json",
+       "size": 10260
       },
       {
        "name": "PalmTree_1.blend",
@@ -12938,41 +13561,6 @@
        "size": 1140
       },
       {
-       "name": "TreeStump.blend",
-       "file": "/assets/models/nature/TreeStump.blend",
-       "size": 520360
-      },
-      {
-       "name": "TreeStump.glb",
-       "file": "/assets/models/nature/TreeStump.glb",
-       "size": 15184
-      },
-      {
-       "name": "TreeStump.lod1.glb",
-       "file": "/assets/models/nature/TreeStump.lod1.glb",
-       "size": 4324
-      },
-      {
-       "name": "TreeStump.lod2.glb",
-       "file": "/assets/models/nature/TreeStump.lod2.glb",
-       "size": 3556
-      },
-      {
-       "name": "TreeStump.lod3.glb",
-       "file": "/assets/models/nature/TreeStump.lod3.glb",
-       "size": 3008
-      },
-      {
-       "name": "TreeStump.lod4.glb",
-       "file": "/assets/models/nature/TreeStump.lod4.glb",
-       "size": 3400
-      },
-      {
-       "name": "TreeStump.lod5.glb",
-       "file": "/assets/models/nature/TreeStump.lod5.glb",
-       "size": 1144
-      },
-      {
        "name": "TreeStump_Moss.blend",
        "file": "/assets/models/nature/TreeStump_Moss.blend",
        "size": 520360
@@ -13041,6 +13629,41 @@
        "name": "TreeStump_Snow.lod5.glb",
        "file": "/assets/models/nature/TreeStump_Snow.lod5.glb",
        "size": 1148
+      },
+      {
+       "name": "TreeStump.blend",
+       "file": "/assets/models/nature/TreeStump.blend",
+       "size": 520360
+      },
+      {
+       "name": "TreeStump.glb",
+       "file": "/assets/models/nature/TreeStump.glb",
+       "size": 15184
+      },
+      {
+       "name": "TreeStump.lod1.glb",
+       "file": "/assets/models/nature/TreeStump.lod1.glb",
+       "size": 4324
+      },
+      {
+       "name": "TreeStump.lod2.glb",
+       "file": "/assets/models/nature/TreeStump.lod2.glb",
+       "size": 3556
+      },
+      {
+       "name": "TreeStump.lod3.glb",
+       "file": "/assets/models/nature/TreeStump.lod3.glb",
+       "size": 3008
+      },
+      {
+       "name": "TreeStump.lod4.glb",
+       "file": "/assets/models/nature/TreeStump.lod4.glb",
+       "size": 3400
+      },
+      {
+       "name": "TreeStump.lod5.glb",
+       "file": "/assets/models/nature/TreeStump.lod5.glb",
+       "size": 1144
       },
       {
        "name": "Wheat.blend",
@@ -13953,41 +14576,6 @@
        "size": 1148
       },
       {
-       "name": "WoodLog.blend",
-       "file": "/assets/models/nature/WoodLog.blend",
-       "size": 531192
-      },
-      {
-       "name": "WoodLog.glb",
-       "file": "/assets/models/nature/WoodLog.glb",
-       "size": 28176
-      },
-      {
-       "name": "WoodLog.lod1.glb",
-       "file": "/assets/models/nature/WoodLog.lod1.glb",
-       "size": 4592
-      },
-      {
-       "name": "WoodLog.lod2.glb",
-       "file": "/assets/models/nature/WoodLog.lod2.glb",
-       "size": 4512
-      },
-      {
-       "name": "WoodLog.lod3.glb",
-       "file": "/assets/models/nature/WoodLog.lod3.glb",
-       "size": 4512
-      },
-      {
-       "name": "WoodLog.lod4.glb",
-       "file": "/assets/models/nature/WoodLog.lod4.glb",
-       "size": 3400
-      },
-      {
-       "name": "WoodLog.lod5.glb",
-       "file": "/assets/models/nature/WoodLog.lod5.glb",
-       "size": 1136
-      },
-      {
        "name": "WoodLog_Moss.blend",
        "file": "/assets/models/nature/WoodLog_Moss.blend",
        "size": 550696
@@ -14058,14 +14646,39 @@
        "size": 1144
       },
       {
-       "name": "lod.json",
-       "file": "/assets/models/nature/lod.json",
-       "size": 425
+       "name": "WoodLog.blend",
+       "file": "/assets/models/nature/WoodLog.blend",
+       "size": 531192
       },
       {
-       "name": "nature.json",
-       "file": "/assets/models/nature/nature.json",
-       "size": 10260
+       "name": "WoodLog.glb",
+       "file": "/assets/models/nature/WoodLog.glb",
+       "size": 28176
+      },
+      {
+       "name": "WoodLog.lod1.glb",
+       "file": "/assets/models/nature/WoodLog.lod1.glb",
+       "size": 4592
+      },
+      {
+       "name": "WoodLog.lod2.glb",
+       "file": "/assets/models/nature/WoodLog.lod2.glb",
+       "size": 4512
+      },
+      {
+       "name": "WoodLog.lod3.glb",
+       "file": "/assets/models/nature/WoodLog.lod3.glb",
+       "size": 4512
+      },
+      {
+       "name": "WoodLog.lod4.glb",
+       "file": "/assets/models/nature/WoodLog.lod4.glb",
+       "size": 3400
+      },
+      {
+       "name": "WoodLog.lod5.glb",
+       "file": "/assets/models/nature/WoodLog.lod5.glb",
+       "size": 1136
       }
      ]
     },
@@ -14081,9 +14694,29 @@
          "size": 11964
         },
         {
+         "name": "barrel.destructible.bin",
+         "file": "/assets/models/props/camp/barrel.destructible.bin",
+         "size": 5280
+        },
+        {
+         "name": "barrel.destructible.json",
+         "file": "/assets/models/props/camp/barrel.destructible.json",
+         "size": 1973
+        },
+        {
          "name": "barrel.glb",
          "file": "/assets/models/props/camp/barrel.glb",
          "size": 3072
+        },
+        {
+         "name": "bigtent.destructible.bin",
+         "file": "/assets/models/props/camp/bigtent.destructible.bin",
+         "size": 184896
+        },
+        {
+         "name": "bigtent.destructible.json",
+         "file": "/assets/models/props/camp/bigtent.destructible.json",
+         "size": 83310
         },
         {
          "name": "bigtent.glb",
@@ -14101,14 +14734,44 @@
          "size": 14392
         },
         {
+         "name": "bunker.destructible.bin",
+         "file": "/assets/models/props/camp/bunker.destructible.bin",
+         "size": 32640
+        },
+        {
+         "name": "bunker.destructible.json",
+         "file": "/assets/models/props/camp/bunker.destructible.json",
+         "size": 541291
+        },
+        {
          "name": "bunker.glb",
          "file": "/assets/models/props/camp/bunker.glb",
          "size": 16672
         },
         {
+         "name": "crate.destructible.bin",
+         "file": "/assets/models/props/camp/crate.destructible.bin",
+         "size": 5280
+        },
+        {
+         "name": "crate.destructible.json",
+         "file": "/assets/models/props/camp/crate.destructible.json",
+         "size": 1403
+        },
+        {
          "name": "crate.glb",
          "file": "/assets/models/props/camp/crate.glb",
          "size": 3648
+        },
+        {
+         "name": "fence-metal-barbed-close-l.destructible.bin",
+         "file": "/assets/models/props/camp/fence-metal-barbed-close-l.destructible.bin",
+         "size": 22176
+        },
+        {
+         "name": "fence-metal-barbed-close-l.destructible.json",
+         "file": "/assets/models/props/camp/fence-metal-barbed-close-l.destructible.json",
+         "size": 13028
         },
         {
          "name": "fence-metal-barbed-close-l.glb",
@@ -14119,6 +14782,16 @@
          "name": "fence-metal-barbed-close-r.glb",
          "file": "/assets/models/props/camp/fence-metal-barbed-close-r.glb",
          "size": 17080
+        },
+        {
+         "name": "fence-metal-barbed-closed.destructible.bin",
+         "file": "/assets/models/props/camp/fence-metal-barbed-closed.destructible.bin",
+         "size": 23328
+        },
+        {
+         "name": "fence-metal-barbed-closed.destructible.json",
+         "file": "/assets/models/props/camp/fence-metal-barbed-closed.destructible.json",
+         "size": 13478
         },
         {
          "name": "fence-metal-barbed-closed.glb",
@@ -14251,9 +14924,29 @@
          "size": 16520
         },
         {
+         "name": "watchtower-01.destructible.bin",
+         "file": "/assets/models/props/camp/watchtower-01.destructible.bin",
+         "size": 59616
+        },
+        {
+         "name": "watchtower-01.destructible.json",
+         "file": "/assets/models/props/camp/watchtower-01.destructible.json",
+         "size": 89211
+        },
+        {
          "name": "watchtower-01.glb",
          "file": "/assets/models/props/camp/watchtower-01.glb",
          "size": 31340
+        },
+        {
+         "name": "watchtower-02.destructible.bin",
+         "file": "/assets/models/props/camp/watchtower-02.destructible.bin",
+         "size": 90720
+        },
+        {
+         "name": "watchtower-02.destructible.json",
+         "file": "/assets/models/props/camp/watchtower-02.destructible.json",
+         "size": 91818
         },
         {
          "name": "watchtower-02.glb",
@@ -14261,9 +14954,29 @@
          "size": 46468
         },
         {
+         "name": "watchtower-03.destructible.bin",
+         "file": "/assets/models/props/camp/watchtower-03.destructible.bin",
+         "size": 115488
+        },
+        {
+         "name": "watchtower-03.destructible.json",
+         "file": "/assets/models/props/camp/watchtower-03.destructible.json",
+         "size": 124288
+        },
+        {
          "name": "watchtower-03.glb",
          "file": "/assets/models/props/camp/watchtower-03.glb",
          "size": 58124
+        },
+        {
+         "name": "watchtower-04.destructible.bin",
+         "file": "/assets/models/props/camp/watchtower-04.destructible.bin",
+         "size": 105120
+        },
+        {
+         "name": "watchtower-04.destructible.json",
+         "file": "/assets/models/props/camp/watchtower-04.destructible.json",
+         "size": 93796
         },
         {
          "name": "watchtower-04.glb",
@@ -14291,16 +15004,6 @@
          ]
         },
         {
-         "name": "Apple.blend",
-         "file": "/assets/models/props/food/Apple.blend",
-         "size": 558084
-        },
-        {
-         "name": "Apple.glb",
-         "file": "/assets/models/props/food/Apple.glb",
-         "size": 33308
-        },
-        {
          "name": "Apple_Green.blend",
          "file": "/assets/models/props/food/Apple_Green.blend",
          "size": 557412
@@ -14311,14 +15014,14 @@
          "size": 33312
         },
         {
-         "name": "Avocado.blend",
-         "file": "/assets/models/props/food/Avocado.blend",
-         "size": 534112
+         "name": "Apple.blend",
+         "file": "/assets/models/props/food/Apple.blend",
+         "size": 558084
         },
         {
-         "name": "Avocado.glb",
-         "file": "/assets/models/props/food/Avocado.glb",
-         "size": 16452
+         "name": "Apple.glb",
+         "file": "/assets/models/props/food/Apple.glb",
+         "size": 33308
         },
         {
          "name": "Avocado_Empty.blend",
@@ -14329,6 +15032,16 @@
          "name": "Avocado_Empty.glb",
          "file": "/assets/models/props/food/Avocado_Empty.glb",
          "size": 13212
+        },
+        {
+         "name": "Avocado.blend",
+         "file": "/assets/models/props/food/Avocado.blend",
+         "size": 534112
+        },
+        {
+         "name": "Avocado.glb",
+         "file": "/assets/models/props/food/Avocado.glb",
+         "size": 16452
         },
         {
          "name": "Bacon_Burned.blend",
@@ -14391,16 +15104,6 @@
          "size": 14520
         },
         {
-         "name": "Bread.blend",
-         "file": "/assets/models/props/food/Bread.blend",
-         "size": 545016
-        },
-        {
-         "name": "Bread.glb",
-         "file": "/assets/models/props/food/Bread.glb",
-         "size": 19844
-        },
-        {
          "name": "Bread_Slice.blend",
          "file": "/assets/models/props/food/Bread_Slice.blend",
          "size": 541592
@@ -14411,6 +15114,16 @@
          "size": 16768
         },
         {
+         "name": "Bread.blend",
+         "file": "/assets/models/props/food/Bread.blend",
+         "size": 545016
+        },
+        {
+         "name": "Bread.glb",
+         "file": "/assets/models/props/food/Bread.glb",
+         "size": 19844
+        },
+        {
          "name": "Broccoli.blend",
          "file": "/assets/models/props/food/Broccoli.blend",
          "size": 527256
@@ -14419,6 +15132,16 @@
          "name": "Broccoli.glb",
          "file": "/assets/models/props/food/Broccoli.glb",
          "size": 19760
+        },
+        {
+         "name": "Burger_Bread.blend",
+         "file": "/assets/models/props/food/Burger_Bread.blend",
+         "size": 520604
+        },
+        {
+         "name": "Burger_Bread.glb",
+         "file": "/assets/models/props/food/Burger_Bread.glb",
+         "size": 14448
         },
         {
          "name": "Burger.blend",
@@ -14469,16 +15192,6 @@
          "name": "BurgerPatty_Raw.glb",
          "file": "/assets/models/props/food/BurgerPatty_Raw.glb",
          "size": 8000
-        },
-        {
-         "name": "Burger_Bread.blend",
-         "file": "/assets/models/props/food/Burger_Bread.blend",
-         "size": 520604
-        },
-        {
-         "name": "Burger_Bread.glb",
-         "file": "/assets/models/props/food/Burger_Bread.glb",
-         "size": 14448
         },
         {
          "name": "Carrot.blend",
@@ -14541,6 +15254,16 @@
          "size": 24572
         },
         {
+         "name": "Coconut_Half.blend",
+         "file": "/assets/models/props/food/Coconut_Half.blend",
+         "size": 524200
+        },
+        {
+         "name": "Coconut_Half.glb",
+         "file": "/assets/models/props/food/Coconut_Half.glb",
+         "size": 11008
+        },
+        {
          "name": "Coconut.blend",
          "file": "/assets/models/props/food/Coconut.blend",
          "size": 520760
@@ -14551,14 +15274,14 @@
          "size": 7436
         },
         {
-         "name": "Coconut_Half.blend",
-         "file": "/assets/models/props/food/Coconut_Half.blend",
-         "size": 524200
+         "name": "CookingPot_Soup.blend",
+         "file": "/assets/models/props/food/CookingPot_Soup.blend",
+         "size": 523656
         },
         {
-         "name": "Coconut_Half.glb",
-         "file": "/assets/models/props/food/Coconut_Half.glb",
-         "size": 11008
+         "name": "CookingPot_Soup.glb",
+         "file": "/assets/models/props/food/CookingPot_Soup.glb",
+         "size": 14744
         },
         {
          "name": "CookingPot.blend",
@@ -14571,16 +15294,6 @@
          "size": 13972
         },
         {
-         "name": "CookingPot2.blend",
-         "file": "/assets/models/props/food/CookingPot2.blend",
-         "size": 523656
-        },
-        {
-         "name": "CookingPot2.glb",
-         "file": "/assets/models/props/food/CookingPot2.glb",
-         "size": 13976
-        },
-        {
          "name": "CookingPot2_Soup.blend",
          "file": "/assets/models/props/food/CookingPot2_Soup.blend",
          "size": 523688
@@ -14591,14 +15304,14 @@
          "size": 14744
         },
         {
-         "name": "CookingPot_Soup.blend",
-         "file": "/assets/models/props/food/CookingPot_Soup.blend",
+         "name": "CookingPot2.blend",
+         "file": "/assets/models/props/food/CookingPot2.blend",
          "size": 523656
         },
         {
-         "name": "CookingPot_Soup.glb",
-         "file": "/assets/models/props/food/CookingPot_Soup.glb",
-         "size": 14744
+         "name": "CookingPot2.glb",
+         "file": "/assets/models/props/food/CookingPot2.glb",
+         "size": 13976
         },
         {
          "name": "Corndog.blend",
@@ -14701,16 +15414,6 @@
          "size": 6104
         },
         {
-         "name": "Egg_Whole.blend",
-         "file": "/assets/models/props/food/Egg_Whole.blend",
-         "size": 524760
-        },
-        {
-         "name": "Egg_Whole.glb",
-         "file": "/assets/models/props/food/Egg_Whole.glb",
-         "size": 21396
-        },
-        {
          "name": "Egg_Whole_White.blend",
          "file": "/assets/models/props/food/Egg_Whole_White.blend",
          "size": 524760
@@ -14718,6 +15421,16 @@
         {
          "name": "Egg_Whole_White.glb",
          "file": "/assets/models/props/food/Egg_Whole_White.glb",
+         "size": 21396
+        },
+        {
+         "name": "Egg_Whole.blend",
+         "file": "/assets/models/props/food/Egg_Whole.blend",
+         "size": 524760
+        },
+        {
+         "name": "Egg_Whole.glb",
+         "file": "/assets/models/props/food/Egg_Whole.glb",
          "size": 21396
         },
         {
@@ -14781,16 +15494,6 @@
          "size": 13172
         },
         {
-         "name": "Hotdog.blend",
-         "file": "/assets/models/props/food/Hotdog.blend",
-         "size": 575152
-        },
-        {
-         "name": "Hotdog.glb",
-         "file": "/assets/models/props/food/Hotdog.glb",
-         "size": 56960
-        },
-        {
          "name": "Hotdog_Bun.blend",
          "file": "/assets/models/props/food/Hotdog_Bun.blend",
          "size": 524088
@@ -14799,6 +15502,16 @@
          "name": "Hotdog_Bun.glb",
          "file": "/assets/models/props/food/Hotdog_Bun.glb",
          "size": 27448
+        },
+        {
+         "name": "Hotdog.blend",
+         "file": "/assets/models/props/food/Hotdog.blend",
+         "size": 575152
+        },
+        {
+         "name": "Hotdog.glb",
+         "file": "/assets/models/props/food/Hotdog.glb",
+         "size": 56960
         },
         {
          "name": "IceCream_1.blend",
@@ -14901,16 +15614,6 @@
          "size": 5404
         },
         {
-         "name": "Lettuce.blend",
-         "file": "/assets/models/props/food/Lettuce.blend",
-         "size": 535384
-        },
-        {
-         "name": "Lettuce.glb",
-         "file": "/assets/models/props/food/Lettuce.glb",
-         "size": 41724
-        },
-        {
          "name": "Lettuce_Whole.blend",
          "file": "/assets/models/props/food/Lettuce_Whole.blend",
          "size": 528152
@@ -14919,6 +15622,16 @@
          "name": "Lettuce_Whole.glb",
          "file": "/assets/models/props/food/Lettuce_Whole.glb",
          "size": 32488
+        },
+        {
+         "name": "Lettuce.blend",
+         "file": "/assets/models/props/food/Lettuce.blend",
+         "size": 535384
+        },
+        {
+         "name": "Lettuce.glb",
+         "file": "/assets/models/props/food/Lettuce.glb",
+         "size": 41724
         },
         {
          "name": "MayoBottle.blend",
@@ -14931,16 +15644,6 @@
          "size": 12872
         },
         {
-         "name": "Mushroom.blend",
-         "file": "/assets/models/props/food/Mushroom.blend",
-         "size": 505960
-        },
-        {
-         "name": "Mushroom.glb",
-         "file": "/assets/models/props/food/Mushroom.glb",
-         "size": 5964
-        },
-        {
          "name": "Mushroom_Sliced.blend",
          "file": "/assets/models/props/food/Mushroom_Sliced.blend",
          "size": 530392
@@ -14949,6 +15652,16 @@
          "name": "Mushroom_Sliced.glb",
          "file": "/assets/models/props/food/Mushroom_Sliced.glb",
          "size": 6544
+        },
+        {
+         "name": "Mushroom.blend",
+         "file": "/assets/models/props/food/Mushroom.blend",
+         "size": 505960
+        },
+        {
+         "name": "Mushroom.glb",
+         "file": "/assets/models/props/food/Mushroom.glb",
+         "size": 5964
         },
         {
          "name": "MustardBottle.blend",
@@ -14991,16 +15704,6 @@
          "size": 49584
         },
         {
-         "name": "PeanutButter.blend",
-         "file": "/assets/models/props/food/PeanutButter.blend",
-         "size": 528768
-        },
-        {
-         "name": "PeanutButter.glb",
-         "file": "/assets/models/props/food/PeanutButter.glb",
-         "size": 13536
-        },
-        {
          "name": "PeanutButter_2.blend",
          "file": "/assets/models/props/food/PeanutButter_2.blend",
          "size": 546952
@@ -15008,6 +15711,16 @@
         {
          "name": "PeanutButter_2.glb",
          "file": "/assets/models/props/food/PeanutButter_2.glb",
+         "size": 13536
+        },
+        {
+         "name": "PeanutButter.blend",
+         "file": "/assets/models/props/food/PeanutButter.blend",
+         "size": 528768
+        },
+        {
+         "name": "PeanutButter.glb",
+         "file": "/assets/models/props/food/PeanutButter.glb",
          "size": 13536
         },
         {
@@ -15031,16 +15744,6 @@
          "size": 45704
         },
         {
-         "name": "Pizza.blend",
-         "file": "/assets/models/props/food/Pizza.blend",
-         "size": 568104
-        },
-        {
-         "name": "Pizza.glb",
-         "file": "/assets/models/props/food/Pizza.glb",
-         "size": 56724
-        },
-        {
          "name": "Pizza_Burned.blend",
          "file": "/assets/models/props/food/Pizza_Burned.blend",
          "size": 539368
@@ -15061,6 +15764,26 @@
          "size": 19740
         },
         {
+         "name": "Pizza.blend",
+         "file": "/assets/models/props/food/Pizza.blend",
+         "size": 568104
+        },
+        {
+         "name": "Pizza.glb",
+         "file": "/assets/models/props/food/Pizza.glb",
+         "size": 56724
+        },
+        {
+         "name": "Plate_Square.blend",
+         "file": "/assets/models/props/food/Plate_Square.blend",
+         "size": 511112
+        },
+        {
+         "name": "Plate_Square.glb",
+         "file": "/assets/models/props/food/Plate_Square.glb",
+         "size": 10756
+        },
+        {
          "name": "Plate.blend",
          "file": "/assets/models/props/food/Plate.blend",
          "size": 509272
@@ -15079,16 +15802,6 @@
          "name": "Plate2.glb",
          "file": "/assets/models/props/food/Plate2.glb",
          "size": 11376
-        },
-        {
-         "name": "Plate_Square.blend",
-         "file": "/assets/models/props/food/Plate_Square.blend",
-         "size": 511112
-        },
-        {
-         "name": "Plate_Square.glb",
-         "file": "/assets/models/props/food/Plate_Square.glb",
-         "size": 10756
         },
         {
          "name": "Popsicle_Chocolate.blend",
@@ -15201,16 +15914,6 @@
          "size": 9720
         },
         {
-         "name": "Steak.blend",
-         "file": "/assets/models/props/food/Steak.blend",
-         "size": 527760
-        },
-        {
-         "name": "Steak.glb",
-         "file": "/assets/models/props/food/Steak.glb",
-         "size": 23568
-        },
-        {
          "name": "Steak_burned.blend",
          "file": "/assets/models/props/food/Steak_burned.blend",
          "size": 531736
@@ -15219,6 +15922,16 @@
          "name": "Steak_burned.glb",
          "file": "/assets/models/props/food/Steak_burned.glb",
          "size": 23572
+        },
+        {
+         "name": "Steak.blend",
+         "file": "/assets/models/props/food/Steak.blend",
+         "size": 527760
+        },
+        {
+         "name": "Steak.glb",
+         "file": "/assets/models/props/food/Steak.glb",
+         "size": 23568
         },
         {
          "name": "Sushi_Nigiri1.blend",
@@ -15281,16 +15994,6 @@
          "size": 34200
         },
         {
-         "name": "Tomato.blend",
-         "file": "/assets/models/props/food/Tomato.blend",
-         "size": 539440
-        },
-        {
-         "name": "Tomato.glb",
-         "file": "/assets/models/props/food/Tomato.glb",
-         "size": 26168
-        },
-        {
          "name": "Tomato_Slice.blend",
          "file": "/assets/models/props/food/Tomato_Slice.blend",
          "size": 530688
@@ -15299,6 +16002,16 @@
          "name": "Tomato_Slice.glb",
          "file": "/assets/models/props/food/Tomato_Slice.glb",
          "size": 29236
+        },
+        {
+         "name": "Tomato.blend",
+         "file": "/assets/models/props/food/Tomato.blend",
+         "size": 539440
+        },
+        {
+         "name": "Tomato.glb",
+         "file": "/assets/models/props/food/Tomato.glb",
+         "size": 26168
         },
         {
          "name": "Turnip.blend",
@@ -15686,6 +16399,11 @@
          "size": 301852
         },
         {
+         "name": "rail-sleeper.glb",
+         "file": "/assets/models/transport/train/rail-sleeper.glb",
+         "size": 1712
+        },
+        {
          "name": "RailwayTrack_Curve.blend",
          "file": "/assets/models/transport/train/RailwayTrack_Curve.blend",
          "size": 639604
@@ -15704,11 +16422,6 @@
          "name": "RailwayTrack_Straight.glb",
          "file": "/assets/models/transport/train/RailwayTrack_Straight.glb",
          "size": 71980
-        },
-        {
-         "name": "rail-sleeper.glb",
-         "file": "/assets/models/transport/train/rail-sleeper.glb",
-         "size": 1712
         }
        ]
       }
@@ -15720,6 +16433,16 @@
       {
        "name": "artillery",
        "assets": [
+        {
+         "name": "model.blend",
+         "file": "/assets/models/vehicles/artillery/model.blend",
+         "size": 100307
+        },
+        {
+         "name": "model.glb",
+         "file": "/assets/models/vehicles/artillery/model.glb",
+         "size": 29864
+        },
         {
          "name": "source",
          "assets": [
@@ -15744,22 +16467,17 @@
            "size": 12025
           }
          ]
-        },
-        {
-         "name": "model.blend",
-         "file": "/assets/models/vehicles/artillery/model.blend",
-         "size": 100307
-        },
-        {
-         "name": "model.glb",
-         "file": "/assets/models/vehicles/artillery/model.glb",
-         "size": 29864
         }
        ]
       },
       {
        "name": "tanks",
        "assets": [
+        {
+         "name": "Challenger A30 Cruiser.blend",
+         "file": "/assets/models/vehicles/tanks/Challenger A30 Cruiser.blend",
+         "size": 1283708
+        },
         {
          "name": "challenger-a30",
          "assets": [
@@ -15774,11 +16492,6 @@
            "size": 4466
           }
          ]
-        },
-        {
-         "name": "Challenger A30 Cruiser.blend",
-         "file": "/assets/models/vehicles/tanks/Challenger A30 Cruiser.blend",
-         "size": 1283708
         }
        ]
       },
@@ -15805,6 +16518,16 @@
       {
        "name": "ww2-bomber",
        "assets": [
+        {
+         "name": "model.blend",
+         "file": "/assets/models/vehicles/ww2-bomber/model.blend",
+         "size": 116103
+        },
+        {
+         "name": "model.glb",
+         "file": "/assets/models/vehicles/ww2-bomber/model.glb",
+         "size": 98412
+        },
         {
          "name": "source",
          "assets": [
@@ -15839,22 +16562,22 @@
            "size": 16105
           }
          ]
-        },
-        {
-         "name": "model.blend",
-         "file": "/assets/models/vehicles/ww2-bomber/model.blend",
-         "size": 116103
-        },
-        {
-         "name": "model.glb",
-         "file": "/assets/models/vehicles/ww2-bomber/model.glb",
-         "size": 98412
         }
        ]
       },
       {
        "name": "ww2-fighter",
        "assets": [
+        {
+         "name": "model.blend",
+         "file": "/assets/models/vehicles/ww2-fighter/model.blend",
+         "size": 118320
+        },
+        {
+         "name": "model.glb",
+         "file": "/assets/models/vehicles/ww2-fighter/model.glb",
+         "size": 96628
+        },
         {
          "name": "source",
          "assets": [
@@ -15886,19 +16609,9 @@
          ]
         },
         {
-         "name": "model.blend",
-         "file": "/assets/models/vehicles/ww2-fighter/model.blend",
-         "size": 118320
-        },
-        {
-         "name": "model.glb",
-         "file": "/assets/models/vehicles/ww2-fighter/model.glb",
-         "size": 96628
-        },
-        {
          "name": "vehicle.json",
          "file": "/assets/models/vehicles/ww2-fighter/vehicle.json",
-         "size": 1641
+         "size": 2186
         }
        ]
       },
@@ -15930,6 +16643,16 @@
       {
        "name": "ww2-tank",
        "assets": [
+        {
+         "name": "model.blend",
+         "file": "/assets/models/vehicles/ww2-tank/model.blend",
+         "size": 124292
+        },
+        {
+         "name": "model.glb",
+         "file": "/assets/models/vehicles/ww2-tank/model.glb",
+         "size": 184600
+        },
         {
          "name": "source",
          "assets": [
@@ -15971,16 +16694,6 @@
          ]
         },
         {
-         "name": "model.blend",
-         "file": "/assets/models/vehicles/ww2-tank/model.blend",
-         "size": 124292
-        },
-        {
-         "name": "model.glb",
-         "file": "/assets/models/vehicles/ww2-tank/model.glb",
-         "size": 184600
-        },
-        {
          "name": "vehicle.json",
          "file": "/assets/models/vehicles/ww2-tank/vehicle.json",
          "size": 4415
@@ -15990,6 +16703,16 @@
       {
        "name": "ww2-truck",
        "assets": [
+        {
+         "name": "model.blend",
+         "file": "/assets/models/vehicles/ww2-truck/model.blend",
+         "size": 130033
+        },
+        {
+         "name": "model.glb",
+         "file": "/assets/models/vehicles/ww2-truck/model.glb",
+         "size": 205088
+        },
         {
          "name": "source",
          "assets": [
@@ -16024,16 +16747,6 @@
            "size": 18918
           }
          ]
-        },
-        {
-         "name": "model.blend",
-         "file": "/assets/models/vehicles/ww2-truck/model.blend",
-         "size": 130033
-        },
-        {
-         "name": "model.glb",
-         "file": "/assets/models/vehicles/ww2-truck/model.glb",
-         "size": 205088
         }
        ]
       }

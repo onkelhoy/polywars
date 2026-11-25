@@ -16,10 +16,10 @@ export const RADIUS: Record<string, number> = {
     LargeTower: .65, PointyTower: .76, Tower: .56, SimpleTowerBricks: .33, Simpletower: .33, LargeSimpleTower: .4, SmallTower: .35,
 };
 
-const base = { length: 1.54, face: 0, turn: 0, scale: 2.5, step: 7 };
+const base = { length: 1.54, face: 0, turn: 0, scale: 2.5, step: 7, gateDepth: 1 };
 /** SimplePolygon castle kit (real scale, pieces along z, gatehouses with their own towers) */
 const SP = C + "simplepolygon/";
-const sp = { length: 12.92, face: 0, turn: 90, scale: 1, step: 13 };
+const sp = { length: 12.92, face: 0, turn: 90, scale: 1, step: 13, gateDepth: 3.4 };
 export type Kit = { outer: WallKit; inner: WallKit; keep: string; keepScale: number; corner: string; cornerScale: number };
 export const KITS: Record<CastleStyle, Kit> = {
     bastion: {
