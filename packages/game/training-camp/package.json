@@ -55,7 +55,10 @@
     "@polywar/close-dark": "*",
     "@polywar/ragdoll": "*",
     "@polywar/craters": "*",
-    "@polywar/cloth": "*"
+    "@polywar/cloth": "*",
+    "@polywar/ambience-audio": "*",
+    "@polywar/footstep-audio": "*",
+    "@polywar/fireflies": "*"
   },
   "devDependencies": {
     "typescript": "5.9.3",

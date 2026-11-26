@@ -71,7 +71,8 @@
     "@polywar/building-builder": "*",
     "@polywar/settlement": "*",
     "@polywar/kit-draw": "*",
-    "@papit/random": "*"
+    "@papit/random": "*",
+    "@polywar/military": "*"
   },
   "devDependencies": {
     "typescript": "5.9.3",

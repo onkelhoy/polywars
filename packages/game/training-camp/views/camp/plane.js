@@ -9,9 +9,16 @@ import { PlaneSound } from '@polywar/vehicle-audio';
 import { Trail } from '@polywar/impacts';
 
 /** .50 M2 ball: drag per metre (≈ 870 m/s, loses a third by 1 km) */
-const BULLET = { drag: .00045, life: 4 };
+const BULLET = { drag: .00045, life: 4, data: { mass: .046 } };
 
-export function planes({ cars, player, shots, nades, range }) {
+/** the plane's nose, world (unit) */
+function nose(c) {
+    const a = c.car.toWorld([0, 0, 0]), b = c.car.toWorld([0, 0, -1]);
+    return [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+}
+
+/** `hit(bullet, hit)` the camp's bullet hit (breakables, vehicle damage): a .50 carries ~4x a rifle round's energy */
+export function planes({ cars, player, shots, nades, range, hit: onhit }) {
     const list = new Map();
     /** whose guns fire this step: its own airframe isn't a target (the muzzles sit in the wings) */
     let shooter;
@@ -23,17 +30,22 @@ export function planes({ cars, player, shots, nades, range }) {
         if (t >= 1) return null;
         const rest = shots([from[0] + d[0] * t, from[1] + d[1] * t, from[2] + d[2] * t], to);
         return rest && rest.vehicle !== shooter ? { ...rest, t: t + rest.t * (1 - t) } : null;
-    });
+    }, 8);
     for (const c of cars)
     {
         if (c.spec.kind !== 'plane') continue;
-        const air = new Aircraft(c.car, { wing: c.spec.wing, gust: 1, assist: 1 });
+        // feel per plane (vehicle.json `handling`): turn rates rad/s [pitch, roll, yaw], `stick` how fast the controls
+        // ease in (1/s), `spool` throttle per second (a bomber is slow on all three)
+        const h = { rates: [1.4, 3, .5], stick: 3.5, spool: .5, ...c.spec.handling };
+        const air = new Aircraft(c.car, { wing: c.spec.wing, gust: 1, assist: 1, ...c.spec.air, rates: h.rates });
         const guns = new Guns(c.car, { muzzles: c.spec.guns });
         guns.onshot = s => bullets.fire({ ...s, ...BULLET });
-        list.set(c, { air, guns, sound: undefined });
+        list.set(c, { air, guns, h, sound: undefined });
     }
     bullets.onhit = (b, hit) => {
-        player.impacts.hit(hit.point, hit.normal, hit.surface, b.direction, hit.carrier);
+        // .50 rounds: bigger hits, seen from the air (dust + bits out to ~4x the rifle reach)
+        player.impacts.hit(hit.point, hit.normal, hit.surface, b.direction, hit.carrier, 2);
+        onhit?.(b, hit);
         const car = hit.vehicle;
         if (car) { const v = b.velocity, k = .046; car.body.applyImpulse({ x: v[0] * k, y: v[1] * k, z: v[2] * k }); }
     };
@@ -53,7 +65,7 @@ export function planes({ cars, player, shots, nades, range }) {
         of: c => list.get(c),
         aim,
         /** look along the nose (on getting in) */
-        reset() { aim.yaw = aim.pitch = 0; aim.rest = 0; for (const p of list.values()) { p.lever = 0; p.stick = 0; p.side = 0; } },
+        reset() { aim.yaw = aim.pitch = 0; aim.rest = 0; for (const p of list.values()) { p.lever = 0; p.stick = 0; p.side = 0; p.spool = 0; } },
         /** the mouse looks round */
         mouse(dx, dy) {
             if (dx || dy) aim.rest = 0;
@@ -76,12 +88,14 @@ export function planes({ cars, player, shots, nades, range }) {
                     const grounded = c.car.wheels.some(w => w.grounded), a = p.air;
                     // stick eased in / out (~.3 s), so the nose follows with a slight delay
                     const ease = (from, to, rate) => from + Math.max(-rate * dt, Math.min(rate * dt, to - from));
-                    p.stick = ease(p.stick ?? 0, k('s') - k('w'), 3.5); p.side = ease(p.side ?? 0, k('d') - k('a'), 6);
+                    p.stick = ease(p.stick ?? 0, k('s') - k('w'), p.h.stick); p.side = ease(p.side ?? 0, k('d') - k('a'), p.h.stick * 1.7);
                     const side = p.side, stick = p.stick;
                     // throttle: a lever (0..1), shift up / ctrl down (phone: a slider sets `planes.throttle`); W on the ground: full gas while held
                     const lever = k('shift') - k('control');
                     p.lever = Math.max(0, Math.min(1, (p.lever ?? 0) + lever * dt * .6));
-                    ctl.throttle = grounded && k('w') ? 1 : p.lever;
+                    // the engine spools: the throttle follows (W on the ground winds it up, not a jump)
+                    p.spool = ease(p.spool ?? 0, grounded && k('w') ? 1 : p.lever, p.h.spool);
+                    ctl.throttle = p.spool;
                     // flaps by speed: down slow (take off, landing), up fast
                     const high = c.car.body.position.y - range.ground(c.car.body.position.x, c.car.body.position.z);
                     ctl.flaps = grounded || (high < 25 && a.airspeed < 60) ? 1 : 0;
@@ -115,6 +129,12 @@ export function planes({ cars, player, shots, nades, range }) {
             {
                 shooter = c.car;
                 p.guns.update(dt);
+                // muzzle flashes on the wings, flying with the plane (every other round: they overlap anyway)
+                const v = c.car.body.velocity;
+                p.guns.fired.forEach((n, i) => {
+                    if (!n || (p.flashes = (p.flashes ?? 0) + 1) % 2) return;
+                    player.impacts.flash(c.car.toWorld(c.spec.guns[i]), nose(c), .35, [v.x, v.y, v.z]);
+                });
                 if (c === driving)
                 {
                     beat -= dt;
@@ -126,12 +146,38 @@ export function planes({ cars, player, shots, nades, range }) {
                 p.sound?.update({ rpm: p.air.rpm, load: p.air.power, airspeed: p.air.airspeed, position: [pos.x, pos.y, pos.z] });
                 // wing tip vapour: a smooth ribbon behind each tip on hard pulls
                 p.trails ??= c.spec.wing.tips.map(() => new Trail(2.2, 1.5));
-                c.spec.wing.tips.forEach((tip, i) => { p.trails[i].add(c.car.toWorld(tip), p.air.vapour); p.trails[i].update(dt); });
+                // plus the cut: how fast a tip moves across its wing (up / down through the air), faster = thicker
+                const o = c.car.toWorld([0, 0, 0]), u = c.car.toWorld([0, 1, 0]), up = [u[0] - o[0], u[1] - o[1], u[2] - o[2]];
+                const vb = c.car.body.velocity, fast = Math.min(1, Math.max(0, (p.air.airspeed - 30) / 40));
+                p.tipsWas ??= [];
+                c.spec.wing.tips.forEach((tip, i) => {
+                    const w = c.car.toWorld(tip), was = p.tipsWas[i];
+                    let cut = 0;
+                    if (was && dt > 0)
+                    {
+                        // the tip's own speed across the wing (the plane's flight taken off)
+                        const rx = (w[0] - was[0]) / dt - vb.x, ry = (w[1] - was[1]) / dt - vb.y, rz = (w[2] - was[2]) / dt - vb.z;
+                        cut = Math.min(1, Math.max(0, (Math.abs(rx * up[0] + ry * up[1] + rz * up[2]) - 1.5) / 8)) * fast;
+                    }
+                    p.tipsWas[i] = [w[0], w[1], w[2]];
+                    p.cut ??= [];
+                    // eased so a twitch doesn't flicker
+                    p.cut[i] = (p.cut[i] ?? 0) + (cut - (p.cut[i] ?? 0)) * Math.min(1, dt * 8);
+                    p.trails[i].add(w, Math.max(p.air.vapour, p.cut[i]));
+                    p.trails[i].update(dt);
+                });
             }
             player.impacts.ribbons([...list.values()].flatMap(p => (p.trails ?? []).map(trail => ({ trail, width: .12, opacity: .7 }))));
             shooter = driving?.car;
             bullets.update(dt);
-            if (driving && list.has(driving)) player.impacts.tracers(bullets.list.filter(b => b.tracer));
+            // rounds passing close by the head scare (once each)
+            const f = player.mover.feet, ey = f[1] + 1.6;
+            for (const b of bullets.list) if (!b.snapped) {
+                const d = Math.hypot(b.position[0] - f[0], b.position[1] - ey, b.position[2] - f[2]);
+                if (d < 3) { b.snapped = true; player.stress.push({ kind: 'snap', distance: d }); }
+            }
+            // tracers from every plane, plus the hand guns' (one streak list: the player set it this frame already)
+            if (bullets.list.length) player.impacts.tracers([...(player.bullets?.list ?? []), ...bullets.list].filter(b => b.tracer));
         },
         fire(c, on) {
             const p = list.get(c);
@@ -142,9 +188,25 @@ export function planes({ cars, player, shots, nades, range }) {
         pose(c, model) {
             const p = list.get(c);
             if (!p) return;
-            const pr = c.spec.propeller, a = p.air.propeller, cs = Math.cos(a), sn = Math.sin(a), [x, y, z] = pr.position;
-            // round the nose axis (z) through the hub
-            model.move(pr.node, Matrix4.create([cs, sn, 0, 0, -sn, cs, 0, 0, 0, 0, 1, 0, x - (cs * x - sn * y), y - (sn * x + cs * y), 0, 1]));
+            (c.spec.propellers ?? [c.spec.propeller]).forEach((pr, i) => {
+                // each a little out of step (engines never quite match); round the nose axis (z) through the hub
+                const a = p.air.propeller * (1 + i * .013) + i * 1.7, cs = Math.cos(a), sn = Math.sin(a), [x, y] = pr.position;
+                model.move(pr.node, Matrix4.create([cs, sn, 0, 0, -sn, cs, 0, 0, 0, 0, 1, 0, x - (cs * x - sn * y), y - (sn * x + cs * y), 0, 1]));
+            });
+        },
+        /**
+         * the prop blur: a see-through disc per propeller (world matrix, alpha), thicker the faster it turns; draw in a
+         * blended pass (with the glass)
+         */
+        discs(c) {
+            const p = list.get(c);
+            if (!p || !p.air.rpm) return [];
+            const a = Math.min(1, Math.max(0, (p.air.rpm - 500) / 1500)) * .32;
+            const m = c.car.matrix(Matrix4.create());
+            return (c.spec.propellers ?? [c.spec.propeller]).map(pr => {
+                const r = (pr.radius ?? 1.4) * 2, [x, y, z] = pr.position;
+                return { alpha: a, matrix: Matrix4.create(m).multiply(Matrix4.create([r, 0, 0, 0, 0, r, 0, 0, 0, 0, .02, 0, x, y, z - .05, 1])) };
+            });
         },
         /** a plane's HUD line */
         hud(c) {

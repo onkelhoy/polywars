@@ -64,7 +64,9 @@
     "@polywar/debris": "*",
     "@papit/quaternion": "*",
     "@papit/vector": "*",
-    "@polywar/ragdoll": "*"
+    "@polywar/ragdoll": "*",
+    "@polywar/gun-hands": "*",
+    "@polywar/stress": "*"
   },
   "devDependencies": {
     "typescript": "5.9.3",

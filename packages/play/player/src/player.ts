@@ -1,5 +1,5 @@
 import type { Camera, CameraController, Layer3D } from "@papit/game-engine";
-import { upload, type GPUMesh } from "@papit/game-mesh";
+import { MeshBuilder, upload, type GPUMesh } from "@papit/game-mesh";
 import { Matrix4 } from "@papit/matrix";
 import { Vector3 } from "@papit/vector";
 import { Bullets, zeroAngle } from "@polywar/ballistics";
@@ -9,6 +9,8 @@ import { Mover } from "@polywar/mover";
 import { Model, type Renderer } from "@polywar/renderer";
 import { Brace, Focus, Optic, direction, invertRigid, mat4, Obstruction, perspective, point, Scope, ViewModel, type Hold, type Vec3 } from "@polywar/viewmodel";
 import { Gun, GUNS, cycleCues, type Action, type Cue } from "@polywar/weapons";
+import { GunHands, Baked, CALM, plan as fumbles, type Plan, type Sample as HandSample, type Action as HandAction } from "@polywar/gun-hands";
+import { Stress } from "@polywar/stress";
 import { Armory, type AimTune, type ClipStep, type GunAnimation, type WeaponFile } from "@polywar/weapons";
 import { ARMS, armsPoseOf, type ArmsPose } from "./arms";
 import { bend, bodyArm, flat, FORE_HAND, grip, handRotation, holdRotation, PISTOL_GRIP, reach, release, turnFrame, WRIST_GRIP, type BodyArm, type HandFrame, type SkinLike } from "./body-arms";
@@ -22,7 +24,7 @@ import { Input } from "./input";
 import type { PlayerEvents, PlayerSetting } from "./types";
 
 /** `scopeModel` (a scope from the armory) is drawn `scopeAt` off the gun; `scopeMesh` is the stand-in without one */
-type Carried = { gun: Gun; model: Model; hold: Hold; weapon?: WeaponFile; tune: { model: string; key: string }; zero?: number; scope?: Scope; zoom?: [number, number]; scopeModel?: Model; scopeAt?: Matrix4; scopeMesh?: GPUMesh; sid?: string; mount?: Vec3; arms?: ArmsPose; turn?: [[number, number], [number, number]]; hands?: { grip: Vec3; fore?: Vec3 }; base: Vec3 };
+type Carried = { gun: Gun; model: Model; hold: Hold; weapon?: WeaponFile; tune: { model: string; key: string }; zero?: number; scope?: Scope; zoom?: [number, number]; scopeModel?: Model; scopeAt?: Matrix4; scopeMesh?: GPUMesh; sid?: string; mount?: Vec3; arms?: ArmsPose; turn?: [[number, number], [number, number]]; hands?: { grip: Vec3; fore?: Vec3 }; base: Vec3; paths?: GunHands; pathsKey?: string; baked?: Baked | null };
 
 const LIMIT = Math.PI / 2 - .02;
 /** lean: metres the eye goes out, radians the view rolls */
@@ -635,6 +637,34 @@ export class Player {
         destroy: () => { this.input?.destroy(); this.input = undefined; },
     };
 
+    /** 0..1 fear: blasts, snaps, hits push it (the game pushes too: `player.stress.push(...)`); panic reloads fumble */
+    readonly stress = new Stress();
+    /** debug: force stress (0..1), undefined = live */
+    stressOverride?: number;
+    /** the hands' pose on the held gun this frame (reload / bolt paths) */
+    private handSample?: HandSample;
+    private handPlan: Plan = CALM;
+    /** mag / clip / round shapes for the hands (by gun + kind) */
+    private heldMeshes = new Map<string, { mesh: GPUMesh; centre: Vec3; size: Vec3 }>();
+    /** mags dropped in a panic: debris, drawn in the world pass */
+    private dropped: { piece: Piece; mesh: GPUMesh; matrix: Matrix4 }[] = [];
+
+    /** the thing `kind` in a hand for the held gun: a mag the size its points say, a clip, a round */
+    private heldMesh(c: Carried, kind: "mag" | "clip" | "round") {
+        const key = `${c.tune.model}:${kind}`;
+        let m = this.heldMeshes.get(key);
+        if (m) return m;
+        const pts = c.weapon?.points as Record<string, Vec3> | undefined;
+        const tall = pts?.mag && pts?.magBottom ? Math.max(.04, pts.mag[1] - pts.magBottom[1]) : .12;
+        const size: Vec3 = kind === "mag" ? [.024, tall, c.gun.spec.kind === "pistol" ? .03 : .045] : kind === "clip" ? [.012, .014, .055] : [.009, .009, .03];
+        const colour = kind === "mag" ? "#1d1e20" : "#b08a3a";
+        const centre: Vec3 = kind === "mag" ? [0, tall / 2, 0] : [0, 0, 0];
+        m = { mesh: upload(this.gl, new MeshBuilder().box(colour, { at: [0, 0, 0], scale: size }).build()), centre, size };
+        this.heldMeshes.set(key, m);
+        return m;
+    }
+    private handPlanFor = -1;
+
     /** the camera of the last update (cues need it) */
     private camera?: Camera;
     /** 0..1 camera shake, decays fast */
@@ -648,6 +678,7 @@ export class Player {
     /** a blast reached the player: `velocity` m/s pushes the body, `pressure` kPa sets shake, stumble and ringing ears */
     hit(velocity: ArrayLike<number>, pressure: number) {
         this.mover.push(velocity[0], velocity[1], velocity[2]);
+        this.stress.push({ kind: "jolt", amount: Math.min(1, pressure / 25) });
         this.shake(Math.min(1, pressure / 40));
         const k = Math.min(.5, pressure / 120), side = Math.random() < .5 ? -1 : 1;
         this.stumble[0] += k * .5; this.stumble[1] += k * side;
@@ -657,6 +688,7 @@ export class Player {
     /** shake the view 0..1 (far blasts, a near shell) */
     shake(amount: number) {
         this.shaking = Math.min(1, Math.max(this.shaking, amount));
+        this.stress.push({ kind: "jolt", amount: amount * .6 });
     }
 
     /** the player as a blast target (`@polywar/blast-force`) */
@@ -765,6 +797,10 @@ export class Player {
         }
         const strafe = m.velocity[0] * rx + m.velocity[2] * rz;
         this.vm.offhand = this.busyHand?.weight ?? 0;
+        this.stress.update(dt);
+        this.handSample = this.held && gun ? this.handPath(this.held, gun) : undefined;
+        this.vm.handTilt = this.handSample?.gun ?? { roll: 0, pitch: 0, yaw: 0, lift: [0, 0, 0] };
+        if (this.handSample?.dropped && this.held && this.dropped.every(d => d.piece.age > .5)) this.dropMag(this.held, camera);
         this.vm.update(dt, { yaw: turnYaw, pitch: turnPitch, speed: m.speed, strafe, grounded: m.grounded, landed: m.landed, aimed: gun?.aimed ?? 0, reload: gun && gun.reloading > 0 ? gun.progress : -1, sprint });
         // the barrel against the world (from last frame's camera)
         if (gun) { const f = this.vm.free, o = this.obstruction.update(camera.worldMatrix, f.grip, f.muzzle, this.pitch); this.vm.obstruct(this.room && o.tuck ? { yaw: 0, back: o.back, tuck: 0 } : o); }
@@ -831,6 +867,8 @@ export class Player {
         // loose guns: after the world step (in feel.update), their matrices from the bodies
         this.guns.update(dt);
         for (const l of this.loose.values()) if (l.piece) this.guns.matrix(l.piece, l.matrix);
+        for (const d of this.dropped) this.guns.matrix(d.piece, d.matrix);
+        this.dropped = this.dropped.filter(d => this.guns.pieces.includes(d.piece));
         this.bullets.update(dt);
         this.impacts.update(dt);
         this.impacts.tracers(this.bullets.list.filter(b => b.tracer));
@@ -908,6 +946,68 @@ export class Player {
 
     private posed?: Float32Array;
 
+    /** a panic: the new mag slips out of the support hand and falls (debris, stays a while) */
+    private dropMag(c: Carried, camera: Camera) {
+        const h = this.handSample!.hands[1], m = this.heldMesh(c, "mag");
+        const world = Matrix4.create(Array.from(this.vm.world(camera.worldMatrix)));
+        const at = world.clone.multiply([h.at[0] + m.centre[0], h.at[1] + m.centre[1], h.at[2] + m.centre[2], 1]) as unknown as number[];
+        const v = this.mover.velocity, r = Math.random;
+        const piece = this.guns.spawn("mag", {
+            shape: new Box(m.size[0], m.size[1], m.size[2]), mass: .5,
+            position: [at[0], at[1], at[2]], velocity: [v[0] + (r() - .5) * .6, v[1] - .5, v[2] + (r() - .5) * .6], angularVelocity: [(r() - .5) * 8, (r() - .5) * 4, (r() - .5) * 8],
+            rotation: quaternion([[world[0], world[1], world[2]], [world[4], world[5], world[6]], [world[8], world[9], world[10]]]),
+            friction: .8, restitution: .2,
+        });
+        this.dropped.push({ piece, mesh: m.mesh, matrix: Matrix4.create() });
+    }
+
+    /** the held gun's hand paths (`@polywar/gun-hands`) from its points, made again when the hold changes */
+    private pathsOf(c: Carried): GunHands {
+        const h = c.hands ?? c.hold, key = JSON.stringify([h.grip, h.fore]);
+        const wurl = (c.weapon as { url?: string } | undefined)?.url;
+        if (c.baked === undefined && wurl)
+        {
+            // the owner's hand clips (workshop -> model.hands.json), when there
+            c.baked = null;
+            fetch(`${wurl}model.hands.json`).then(r => r.ok ? r.json() : null).then(j => { if (j) c.baked = new Baked(j); }).catch(() => { });
+        }
+        if (c.paths && c.pathsKey === key) return c.paths;
+        const pts = c.weapon?.points as Record<string, Vec3> | undefined, m = c.model;
+        const bolt = pts?.bolt ?? bonePoint(m, "bolt") ?? bonePoint(m, "action");
+        const mag = pts?.mag ?? bonePoint(m, "mag");
+        c.paths = new GunHands({ kind: c.gun.spec.kind, action: c.gun.action as HandAction, points: { grip: h.grip, fore: h.fore, mag, magBottom: pts?.magBottom, bolt, eject: pts?.eject } });
+        c.pathsKey = key;
+        return c.paths;
+    }
+
+    /** this frame's hand paths: a reload (fumbles rolled once per reload from the stress), a hand worked cycle, or none */
+    private handPath(c: Carried, gun: Gun): HandSample | undefined {
+        if (!this.rigArms) return undefined;
+        const paths = this.pathsOf(c), s = this.stressOverride ?? this.stress.value;
+        if (gun.reloading > 0)
+        {
+            if (this.handPlanFor !== gun.reloads) { this.handPlan = fumbles(s, gun.reloads * 9973 + (this.shots & 1023)); this.handPlanFor = gun.reloads; }
+            gun.pace = this.handPlan.rate;
+            const made = paths.reload(gun.progress, gun.timeline, this.handPlan);
+            // baked clip (calm, no fumbles): its hands, the made path's gun tilt + shake
+            const clip = gun.emptyReload && c.baked?.has("reload-empty") ? "reload-empty" : "reload";
+            if (c.baked?.has(clip) && !this.handPlan.misses && !this.handPlan.drop)
+            {
+                const s2: HandSample = { hands: c.baked.sample(clip, gun.progress), gun: made.gun };
+                if (this.handPlan.tremor > .05) paths.shake(s2, gun.progress, this.handPlan);
+                return s2;
+            }
+            return made;
+        }
+        gun.pace = 1;
+        const a = gun.action, interval = gun.spec.interval;
+        if ((a === "bolt" || a === "straight-pull" || a === "lever" || a === "pump") && gun.sinceShot < interval && c.baked?.has("cycle") && s <= .5)
+            return { hands: c.baked.sample("cycle", gun.sinceShot / interval), gun: paths.cycle(gun.sinceShot / interval, cycleCues(gun.spec, a), CALM).gun };
+        if ((a === "bolt" || a === "straight-pull" || a === "lever" || a === "pump") && gun.sinceShot < interval)
+            return paths.cycle(gun.sinceShot / interval, cycleCues(gun.spec, a), s > .5 ? { ...CALM, tremor: s, short: ((gun.reloads + this.shots) * 2654435761 >>> 0) / 4294967296 < s * .4 } : CALM);
+        return undefined;
+    }
+
     /** bends the body's arms onto the held gun's hands (skin space), elbows toward the arm poses */
     private reachGun(skin: SkinLike, cam: ArrayLike<number>, carried: Carried) {
         const toSkin = this.bodyMatrix().multiply(this.body!.skeletonMatrix).clone.inverse();
@@ -941,6 +1041,7 @@ export class Player {
             reach(skin, arm, from.lerp(new Vector3(to[0], to[1], to[2]), busy.weight), holdRotation(arm, along(camDir([0, 1, 0])), along(camDir([-1, 0, 0]))), pole(0));
             grip(skin, arm, f.radius * .8);
         }
+        else if (this.pathHand(0, skin, at, dir, pole)) { /* on a reload / bolt path */ }
         else hand(0, hands.grip, carried.gun.spec.kind === "rifle" ? WRIST_GRIP : PISTOL_GRIP, trigger);
         const b = this.brace.value;
         if (b.weight > .01)
@@ -962,11 +1063,23 @@ export class Player {
             if (b.weight > .5) { if (b.bar) grip(skin, arm, .02); else flat(skin, arm); }
             else if (hands.fore) grip(skin, arm, FORE_HAND.radius);
         }
+        else if (this.pathHand(1, skin, at, dir, pole)) { /* on a reload path */ }
         else if (hands.fore) hand(1, hands.fore, FORE_HAND);
         // no fore end (a pistol) but the trigger hand busy: the off hand takes the grip
         else if (busy && busy.weight > .5) hand(1, hands.grip, PISTOL_GRIP);
         else release(skin, this.rigArms![1]);
         skin.update();
+    }
+
+    /** hand `i` on this frame's path (if it's off its normal hold): reach, turn, close / open / flat */
+    private pathHand(i: 0 | 1, skin: SkinLike, at: (p: Vec3) => Vec3, dir: (d: Vec3) => Vec3, pole: (i: 0 | 1) => Vec3): boolean {
+        const h = this.handSample?.hands[i];
+        if (!h || h.weight < .01) return false;
+        const arm = this.rigArms![i];
+        reach(skin, arm, at(h.at), holdRotation(arm, dir(h.frame.axis), dir(h.frame.palm)), pole(i));
+        if (h.close < 0) flat(skin, arm);
+        else grip(skin, arm, h.frame.radius + (1 - h.close) * .045);
+        return true;
     }
 
     /** where the body is drawn: at the feet, facing the view, a little back so the eye doesn't look into it */
@@ -1052,6 +1165,13 @@ export class Player {
         r.begin({ viewMatrix: camera.viewMatrix, projectionMatrix: this.near, worldPosition: camera.worldPosition }, null);
         const world = Matrix4.create(Array.from(this.vm.world(cam)));
         carried.model.draw(r, world);
+        // what the hands hold (a gun with its own `mag` bone moves its own mag)
+        for (const h of this.handSample?.hands ?? [])
+        {
+            if (!h.holds || (h.holds === "mag" && bonePoint(carried.model, "mag"))) continue;
+            const m = this.heldMesh(carried, h.holds), a = h.at;
+            r.draw(m.mesh, world.clone.multiply(Matrix4.create([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, a[0] + m.centre[0], a[1] + m.centre[1], a[2] + m.centre[2], 1])));
+        }
         if (carried.scopeModel && carried.scopeAt) carried.scopeModel.draw(r, world.clone.multiply(carried.scopeAt));
         if (carried.scopeMesh) r.draw(carried.scopeMesh, world);
         const skin = this.body?.skin as unknown as SkinLike | undefined;
@@ -1068,6 +1188,7 @@ export class Player {
     /** the put-down / stowed gun: in the world pass (before `renderer.reset`); `draw` does it on foot */
     drawDown() {
         const r = this.renderer;
+        for (const d of this.dropped) r.draw(d.mesh, d.matrix);
         for (const l of this.loose.values())
         {
             const c = this.carried[l.index];

@@ -21,11 +21,11 @@ const parts = [
 demo.draw = camera => {
     const o = paint.options;
     o.mode = $('#mode').value;
-    for (const k of ['radius', 'sharpness', 'alpha', 'shift', 'saturation']) o[k] = Number($('#' + k).value);
+    for (const k of ['radius', 'sharpness', 'alpha', 'shift', 'saturation', 'posterize', 'size', 'jitter', 'stretch', 'ragged', 'amount']) o[k] = Number($('#' + k).value);
     const on = $('#on').checked;
     if (on) paint.begin();
     renderer.begin(camera, demo.background);
     for (const [mesh, matrix] of parts) renderer.draw(mesh, matrix);
-    if (on) paint.end();
+    if (on) paint.end(camera);
 };
 demo.look([6, 5, 7], [0, .7, 0]);

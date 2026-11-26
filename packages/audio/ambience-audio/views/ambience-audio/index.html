@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ambience audio</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+<body>
+    <h1>ambience audio</h1>
+    <button id="start" type="button">start</button>
+    <label>hour <input id="hour" type="range" min="0" max="24" step=".1" value="22" /><span></span></label>
+    <label>rain <input id="rain" type="range" min="0" max="1" step=".01" value="0" /><span></span></label>
+    <label>walk (x, m) <input id="x" type="range" min="-60" max="60" step=".5" value="0" /><span></span></label>
+    <p>crickets at x -10 / 0 / 12, frogs (pond) at x 30. <output id="mix"></output></p>
+</body>
+</html>

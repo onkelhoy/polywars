@@ -21,6 +21,12 @@ export class Gun {
     reloading = 0;
     /** the reload under way started on an empty gun (the `reload-empty` clip) */
     emptyReload = false;
+    /** the reload under way's cue timeline (0..1 of it), for hand paths */
+    timeline: [number, Cue][] = [];
+    /** reload time x this (stress / fumbles slow it), read each update */
+    pace = 1;
+    /** counts reloads (a seed for per reload randomness) */
+    reloads = 0;
     /** 0..1 how far up at the eye */
     aimed = 0;
     /** radians the next shot can go off for the shots just before it */
@@ -155,7 +161,9 @@ export class Gun {
         this.emptyReload = this.rounds === 0;
         this.reloading = this.emptyReload ? this.spec.reloadEmpty : this.spec.reload;
         const missing = Math.min(this.spec.magazine - this.rounds, this.spare);
-        this.schedule(reloadCues(this.spec, this.action, this.emptyReload, missing), this.reloading, true);
+        this.timeline = reloadCues(this.spec, this.action, this.emptyReload, missing);
+        this.reloads++;
+        this.schedule(this.timeline, this.reloading, true);
         return true;
     }
 
@@ -176,7 +184,8 @@ export class Gun {
     }
 
     update(dt: number): GunEvent {
-        for (const p of this.pending) p.at -= dt;
+        const slow = dt / Math.max(.2, this.pace);
+        for (const p of this.pending) p.at -= p.reload ? slow : dt;
         while (this.pending.length && this.pending[0].at <= 0) this.oncue?.(this.pending.shift()!.cue, this);
         this.wait = Math.max(0, this.wait - dt);
         this.sinceShot += dt;
@@ -188,7 +197,7 @@ export class Gun {
         const up = this.aiming && this.reloading <= 0 ? 1 : 0;
         this.aimed += Math.sign(up - this.aimed) * Math.min(Math.abs(up - this.aimed), dt / this.spec.raise);
         if (this.reloading <= 0) return null;
-        this.reloading -= dt;
+        this.reloading -= slow;
         if (this.reloading > 0) return null;
         this.reloading = 0;
         if (this.barrels)

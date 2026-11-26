@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>fireflies</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+<body>
+    <pw-viewport near=".1" far="400">
+    <aside>
+        <h1>fireflies</h1>
+        <p>Over the green (grass) only, not the grey road. Walk: click walk, WASD.</p>
+        <button id="walk" type="button">walk</button>
+        <label>night <input id="night" type="range" min="0" max="1" step=".01" value="1" /><span></span></label>
+        <label>count <input id="count" type="range" min="10" max="400" step="10" value="120" /><span></span></label>
+        <output id="info"></output>
+    </aside>
+    </pw-viewport>
+</body>
+</html>

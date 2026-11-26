@@ -24,10 +24,15 @@ void main() {
 /** the colour shift: cool shadows, warm lights, saturation; shared by both filters */
 const GRADE = /* glsl */ `
 uniform vec3 shadowTint, lightTint;
-uniform float shift, saturation;
+uniform float shift, saturation, posterize;
 vec3 grade(vec3 c) {
     float l = dot(c, vec3(.299, .587, .114));
     c = mix(vec3(l), c, saturation);
+    // posterize: light in soft bands (flat painted planes), 0 = off
+    if (posterize > 0.) {
+        float x = l * posterize, b = (floor(x) + smoothstep(.35, .65, fract(x))) / posterize;
+        c *= b / max(l, 1e-3);
+    }
     c = mix(c, c * shadowTint, (1. - smoothstep(.1, .55, l)) * shift);
     c = mix(c, c * lightTint, smoothstep(.45, .9, l) * shift);
     return c;
@@ -134,7 +139,71 @@ void main() {
     color = vec4(grade(o.w > 0. ? o.rgb / o.w : c0.rgb), c0.a);
 }`;
 
+/**
+ * Strokes: brush strokes laid out in world space (from depth), so they stick to surfaces. Each surface pixel finds the
+ * strokes of the 3x3 cells round it on the face's main plane; the top one covering it wins and paints one flat colour,
+ * the scene at the stroke's centre (a nudged hue / value per stroke): hard edged dabs that scramble the colours, no blur.
+ * Silhouettes stay crisp (a pixel only takes strokes of its own surface). Far away the cells grow (min `pixels` on
+ * screen), two sizes cross faded.
+ */
+const STROKES = HEAD + /* glsl */ `
+uniform mat4 inverseViewProjection, viewProjection;
+uniform float size, pixels, jitter, stretch, ragged, amount;
+vec3 worldAt(vec2 p) {
+    vec4 c = inverseViewProjection * vec4(vec3(p, texture(depth, p).r) * 2. - 1., 1.);
+    return c.xyz / c.w;
+}
+float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+
+// one stroke size: rgb + 1 when a stroke covered the pixel
+vec4 stroke(vec3 P, vec3 N, float s) {
+    vec3 a = abs(N);
+    float axis = a.x > a.y && a.x > a.z ? 0. : a.y > a.z ? 1. : 2.;
+    vec3 U = axis == 0. ? vec3(0., 0., 1.) : vec3(1., 0., 0.), V = axis == 1. ? vec3(0., 0., 1.) : vec3(0., 1., 0.);
+    vec2 q = vec2(dot(P, U), dot(P, V)) / s;
+    vec2 base = floor(q);
+    float best = -1.; vec2 centre; vec3 seed; vec2 local;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        vec3 cell = vec3(base + vec2(i, j), axis * 17. + s * 3.1);
+        vec2 c = cell.xy + .5 + (vec2(hash(cell), hash(cell + 7.7)) - .5) * .9;
+        float t = hash(cell + 3.3) * 6.2832, ct = cos(t), st = sin(t);
+        vec2 d = q - c, l = vec2(ct * d.x + st * d.y, -st * d.x + ct * d.y) / vec2(.55 * stretch, .55);
+        // ragged ends: bristles of different length
+        float tip = abs(l.x) + ragged * (hash(vec3(floor(l.y * 7.), cell.xy)) - .5);
+        if (tip > 1. || abs(l.y) > 1. - .25 * l.x * l.x) continue;
+        float top = hash(cell + 11.1);
+        if (top > best) { best = top; centre = c; seed = cell; local = l; }
+    }
+    if (best < 0.) return vec4(0.);
+    // the colour at the stroke's centre, if that point is on this surface (else the pixel's own)
+    vec3 W = P + (U * (centre.x - q.x) + V * (centre.y - q.y)) * s;
+    vec4 clip = viewProjection * vec4(W, 1.);
+    vec2 at = clamp(clip.xy / clip.w * .5 + .5, vec2(0.), vec2(1.));
+    vec3 col = length(worldAt(at) - W) < s * .5 ? texture(scene, at).rgb : texture(scene, uv).rgb;
+    // per stroke value / hue nudge, bristle streaks along the stroke
+    float v = hash(seed + 5.5) - .5, h = hash(seed + 9.9) - .5;
+    col *= 1. + jitter * (v * 2. + h * vec3(.8, .2, -.8));
+    col *= 1. + jitter * .6 * (hash(vec3(floor(local.y * 9.), seed.xy)) - .5);
+    return vec4(col, 1.);
+}
+
+void main() {
+    float d = texture(depth, uv).r;
+    gl_FragDepth = d;
+    vec4 c0 = texture(scene, uv);
+    if (d >= 1.) { color = vec4(grade(c0.rgb), c0.a); return; }
+    vec3 P = worldAt(uv), X = worldAt(uv + vec2(texel.x, 0.)) - P, Y = worldAt(uv + vec2(0., texel.y)) - P;
+    vec3 N = normalize(cross(X, Y));
+    // world size: at least pixels on screen; between two powers of two cross faded
+    float level = min(5., log2(max(size, length(X) * pixels) / size)), l0 = floor(level), f = fract(level);
+    vec4 a = stroke(P, N, size * exp2(l0)), b = stroke(P, N, size * exp2(l0 + 1.));
+    vec3 ca = a.w > 0. ? a.rgb : c0.rgb, cb = b.w > 0. ? b.rgb : c0.rgb;
+    // amount: strokes over the plain scene (1 = full paint, less = details show through)
+    color = vec4(grade(mix(c0.rgb, mix(ca, cb, smoothstep(.3, .7, f)), amount)), c0.a);
+}`;
+
 export const SHADERS = {
+    strokes: { vertex: FULLSCREEN, fragment: STROKES },
     tensor: { vertex: FULLSCREEN, fragment: TENSOR },
     plain: { vertex: FULLSCREEN, fragment: PLAIN },
     aniso: { vertex: FULLSCREEN, fragment: ANISO },

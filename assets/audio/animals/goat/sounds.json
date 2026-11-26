@@ -1,0 +1,23 @@
+{
+  "license": "CC0 (bigsoundbank.com, Joseph Sardin; freesound.org CC0 uploads)",
+  "sounds": {
+    "idle": [
+      "idle-1.m4a",
+      "idle-2.m4a",
+      "idle-3.m4a",
+      "idle-4.m4a"
+    ],
+    "young": [
+      "young-1.m4a",
+      "young-2.m4a"
+    ]
+  },
+  "sources": {
+    "idle-1.m4a": "https://bigsoundbank.com/sound-1380.html",
+    "idle-2.m4a": "https://bigsoundbank.com/sound-1381.html",
+    "idle-3.m4a": "https://bigsoundbank.com/sound-0279.html",
+    "idle-4.m4a": "https://bigsoundbank.com/sound-0280.html",
+    "young-1.m4a": "https://bigsoundbank.com/sound-1378.html",
+    "young-2.m4a": "https://bigsoundbank.com/sound-1379.html"
+  }
+}

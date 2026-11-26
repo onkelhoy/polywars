@@ -2,5 +2,11 @@
     "model": "model.glb",
     "action": "pistol",
     "sounds": "tt-pistol",
-    "scopes": []
+    "scopes": [],
+    "points": {
+        "grip": [0.0002, -0.0049, 0.0485],
+        "magBottom": [0, -0.0577, 0.0912],
+        "mag": [0, 0.0201, 0.0912],
+        "bolt": [0, 0.0438, 0.0863]
+    }
 }

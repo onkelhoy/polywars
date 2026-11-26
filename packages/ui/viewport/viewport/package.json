@@ -57,7 +57,8 @@
     "@papit/vector": "*",
     "@papit/web-component": "*",
     "@polywar/viewport-camera": "*",
-    "@polywar/ssao": "*"
+    "@polywar/ssao": "*",
+    "@polywar/painterly": "*"
   },
   "peerDependencies": {
     "react": "^19"

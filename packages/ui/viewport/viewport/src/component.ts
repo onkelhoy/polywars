@@ -7,6 +7,7 @@ import sheet from "./style.css" with { type: "css" };
 import "@papit/joystick";
 import { fly, panZoom, walk } from "@polywar/viewport-camera";
 import { SSAO } from "@polywar/ssao";
+import { Painterly } from "@polywar/painterly";
 import type { PanMode, TouchInput, WalkSetting } from "@polywar/viewport-camera";
 import type { Color, ViewportMode } from "./types";
 
@@ -45,6 +46,11 @@ export class Viewport extends CustomElement {
     /** the SSAO pass (made on first use) */
     get occlusion() { return this.ao ??= this.layer ? new SSAO(this.layer) : undefined; }
     private ao?: SSAO;
+    /** painterly brush strokes round `draw` (`@polywar/painterly`), inside SSAO; its look in `painterly.options` */
+    @property({ type: Boolean }) paint: boolean = false;
+    /** the painterly pass (made on first use) */
+    get painterly() { return this.painter ??= this.layer ? new Painterly(this.layer) : undefined; }
+    private painter?: Painterly;
 
     /** where the origin dot sits, world space */
     origin: [number, number, number] = [0, 0, 0];
@@ -123,20 +129,26 @@ export class Viewport extends CustomElement {
         layer.resize();
     }
 
-    /** `draw`, offscreen and darkened by SSAO when `ssao` is on */
+    /** `draw`, offscreen: painted when `paint` is on, darkened by SSAO when `ssao` is on */
     private frame(camera: Camera) {
         const ao = this.ssao ? this.occlusion : undefined;
         this.drawing = camera;
         ao?.begin();
+        this.painting = this.paint ? this.painterly : undefined;
+        this.painting?.begin();
         this.draw?.(camera, this);
         this.endOcclusion();
         this.drawing = undefined;
     }
 
-    /** Finish SSAO now (inside `draw`): what's drawn after goes straight to the canvas, e.g. first person hands. */
+    /** Finish the paint and SSAO now (inside `draw`): what's drawn after goes straight to the canvas, e.g. first person hands. */
     endOcclusion() {
-        if (this.drawing) this.ao?.end(this.drawing);
+        if (!this.drawing) return;
+        this.painting?.end(this.drawing);
+        this.painting = undefined;
+        this.ao?.end(this.drawing);
     }
+    private painting?: Painterly;
     private drawing?: Camera;
 
     disconnectedCallback() {

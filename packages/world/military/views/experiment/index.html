@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>military | experiment</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+<body>
+    <pw-viewport near=".3" far="3000" speed="30">
+    <aside>
+        <h1>military</h1>
+        <output id="info"></output>
+        <label>kind <select id="kind"><option>camp</option><option>airfield</option><option>hill</option><option>coast</option></select></label>
+        <label>seed <input id="seed" type="number" min="0" step="1" value="1" /></label>
+        <label>terrain seed <input id="tseed" type="number" min="0" step="1" value="1" /></label>
+        <label>radius m <input id="radius" type="range" min="40" max="400" step="10" value="90" /></label>
+        <label>hills m <input id="height" type="range" min="0" max="120" step="5" value="25" /></label>
+        <label>grass <input id="grass" type="checkbox" checked /></label>
+    </aside>
+    </pw-viewport>
+</body>
+</html>

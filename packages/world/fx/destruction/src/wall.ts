@@ -148,7 +148,9 @@ export class Wall {
     /** cells standing at the start (after carving windows / gables): `health` counts from here */
     full?: number;
     /** take the live cells now as whole (call after carving the wall's shape) */
-    mark() { this.full = Math.max(1, this.alive); }
+    mark() { this.full = Math.max(1, this.alive); this.shape = this.hp.map(h => h > 0 ? 1 : 0); }
+    /** live cells at `mark()`: openings already there (doors, windows) keep straight edges, only damage is ragged */
+    private shape?: Float32Array;
 
     /** the whole wall comes down (its support went): what's left falls as `parts` slabs, broken at random columns */
     drop(parts = 3, push: Vec3 = [0, 0, 0]) {
@@ -173,7 +175,8 @@ export class Wall {
             let x = -this.size[0] / 2 + i * this.cw, y = -this.size[1] / 2 + j * this.ch;
             // a corner touching a hole (not on the wall's rim) is pulled about: ragged edges
             const inside = i > 0 && j > 0 && i < this.cols && j < this.rows;
-            if (inside && !(live(i - 1, j - 1) && live(i, j - 1) && live(i - 1, j) && live(i, j)))
+            const broken = (a: number, b: number) => !live(a, b) && (!this.shape || this.shape[this.index(a, b)] > 0);
+            if (inside && (broken(i - 1, j - 1) || broken(i, j - 1) || broken(i - 1, j) || broken(i, j)))
             {
                 x += (hash(i, j, 1) - .5) * this.cw * .7;
                 y += (hash(i, j, 2) - .5) * this.ch * .7;
@@ -203,14 +206,19 @@ export class Wall {
     private boxCache?: { at: Vec3; size: Vec3; rotation: Quat }[];
     private boxVersion = -1;
 
-    private runs(): { at: Vec3; size: Vec3; rotation: Quat }[] {
+    /** cells broken since `mark()` (holes, not doors / windows) as boxes: a run per row; centre, size, rotation */
+    holes(): { at: Vec3; size: Vec3; rotation: Quat }[] {
+        return this.runs(c => this.hp[c] <= 0 && (!this.shape || this.shape[c] > 0));
+    }
+
+    private runs(want = (c: number) => this.hp[c] > 0): { at: Vec3; size: Vec3; rotation: Quat }[] {
         const out: { at: Vec3; size: Vec3; rotation: Quat }[] = [];
         for (let j = 0; j < this.rows; j++)
         {
             let start = -1;
             for (let i = 0; i <= this.cols; i++)
             {
-                const on = i < this.cols && this.hp[this.index(i, j)] > 0;
+                const on = i < this.cols && want(this.index(i, j));
                 if (on && start < 0) start = i;
                 if (!on && start >= 0)
                 {

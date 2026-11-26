@@ -34,7 +34,7 @@ export class Vehicles {
         const car = new Vehicle({ ...setting, ground: this.setting.ground, world: this.world }, at, yaw);
         car.solids = this.solids;
         this.list.push(car);
-        this.solids.gather(this.list.map(c => c.body.position));
+        this.solids.gather(this.list.flatMap(c => c.reach()));
         return car;
     }
 
@@ -42,7 +42,7 @@ export class Vehicles {
     update(dt: number, inputs?: Map<Vehicle, DriveInput>) {
         const step = this.world.timestep;
         this.left += Math.min(dt, .25);
-        this.solids.gather(this.list.map(c => c.body.position));
+        this.solids.gather(this.list.flatMap(c => c.reach()));
         while (this.left >= step)
         {
             this.left -= step;

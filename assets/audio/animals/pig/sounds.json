@@ -1,0 +1,31 @@
+{
+  "license": "CC0 (bigsoundbank.com, Joseph Sardin; freesound.org CC0 uploads)",
+  "sounds": {
+    "idle": [
+      "idle-1.m4a",
+      "idle-2.m4a",
+      "idle-3.m4a",
+      "idle-4.m4a",
+      "idle-5.m4a",
+      "idle-6.m4a"
+    ],
+    "alarm": [
+      "alarm-1.m4a"
+    ],
+    "angry": [
+      "angry-1.m4a",
+      "angry-2.m4a"
+    ]
+  },
+  "sources": {
+    "idle-1.m4a": "https://bigsoundbank.com/sound-1658.html",
+    "idle-2.m4a": "https://bigsoundbank.com/sound-1658.html",
+    "idle-3.m4a": "https://bigsoundbank.com/sound-1659.html",
+    "idle-4.m4a": "https://bigsoundbank.com/sound-1659.html",
+    "idle-5.m4a": "https://bigsoundbank.com/sound-1691.html",
+    "idle-6.m4a": "https://bigsoundbank.com/sound-1692.html",
+    "alarm-1.m4a": "https://freesound.org/s/344972/",
+    "angry-1.m4a": "https://freesound.org/s/352698/",
+    "angry-2.m4a": "https://freesound.org/s/352698/"
+  }
+}

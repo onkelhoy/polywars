@@ -1,0 +1,23 @@
+{
+  "license": "CC0 (bigsoundbank.com, Joseph Sardin; freesound.org CC0 uploads)",
+  "sounds": {
+    "idle": [
+      "idle-1.m4a"
+    ],
+    "angry": [
+      "angry-1.m4a",
+      "angry-2.m4a",
+      "angry-3.m4a"
+    ],
+    "hurt": [
+      "hurt-1.m4a"
+    ]
+  },
+  "sources": {
+    "idle-1.m4a": "https://freesound.org/s/472402/",
+    "angry-1.m4a": "https://freesound.org/s/829986/",
+    "angry-2.m4a": "https://freesound.org/s/401820/",
+    "angry-3.m4a": "https://freesound.org/s/401820/",
+    "hurt-1.m4a": "https://freesound.org/s/827539/"
+  }
+}

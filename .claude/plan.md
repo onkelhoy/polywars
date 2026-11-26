@@ -1,7 +1,25 @@
 # Plan
 
 ## Where we are
-Everything is on `main` (farm, smoke, explosion, knockdown, grenades, camp upgrade, gun drop, fx fixes). Smoke 4 done, jeep 7 was already done. Open: arms-grip 5 (grab animation: owner designs). Vehicles round: motorbike + ragdoll + close-dark merged to main (needs check below). Next: fighter round 1 check, then bomber.
+Everything is on `main` (farm, smoke, explosion, knockdown, grenades, camp upgrade, gun drop, fx fixes). Smoke 4 done, jeep 7 was already done. Open: arms-grip 5 (grab animation: owner designs). Vehicles round: motorbike + ragdoll + close-dark merged to main (needs check below). Bomber round (feature/bomber): needs check, see below.
+
+## Military (on feature/castle, owner's call): needs check
+1. [x] Camp airstrip grass: no-grass zones over runway, apron, hangar floor, vehicle park (`range.json`).
+2. [x] Models: `tools/blender/packs/military.py` -> `~/Developer/3d/military/military.blend` + `assets/models/military/*.glb` (hill bunker, pillbox, casemate, MG nest, sandbag wall, hedgehog, dragon tooth, AA gun, Nissen hut, hangar, control tower, runway / end / apron tiles, runway light, windsock). Re-export after editing: `blender -b <blend> -P tools/blender/packs/military.py -- --export`.
+3. [x] `@polywar/military` (world): `military(area, ground, { kind })` camp / airfield / hill / coast, `militaryGround` (pads, paint, grass), `pressMilitary`. View `military/views/experiment` (`#airfield&radius=300`).
+4. [x] World: airfield first (flattest spot), camps beside towns + remote (gentle land only), hill lines on peak / pass sites, coast batteries on beach sites; own scatter (no far cards), paint, no grass, no trees. `settings.military` chances / `off`.
+5. [ ] Military bunkers breakable (world has no destruction hookup yet), collision solids for the pieces in the world.
+Rough: hilly maps (island) get few camps; hill lines only 2-3 bunkers; hedgehog stands a bit odd.
+
+## Gun hands + panic (feature/bomber)
+1. [x] Workshop: `tools/blender/packs/gun-workshop.py` -> `assets/models/weapons/guns/guns.workshop.blend` (one collection per gun: mesh, `<id>.rig`, clips `<id>.<clip>` (fire -> shoot), `<id>.hands` = base rig copy, right hand on the grip). Rebuild only on purpose: it overwrites owner edits in the workshop.
+2. [x] Palette: `gun-palette.py` (one `gun` material, 4x4 `assets/textures/palette/guns.png` + `guns.pbr.png`, faces by hue group, vertex colours `Col`). Rough: some stocks grey / pistol frames brown where the store had them so (owner repaints).
+3. [x] Export: `gun-export.py` (workshop -> every `<id>/model.glb`, + `model.hands.json` when `<id>.hands.<clip>` actions exist: wrists in gun body space + finger rotations).
+4. [x] `@polywar/gun-hands` (animation): hand paths per feed (mag / clip / rounds / break) + bolt / pump / lever cycle, gun tilt, stress plan (tremor, misses, drop, short stroke, slower). Player uses it (`pathHand`), viewmodel `handTilt`, gun `timeline` / `pace` / `reloads`.
+5. [x] `@polywar/stress` (play): meter (blast / snap / hit / close / jolt), latched panic. Player: blasts + shakes push it; camp: plane rounds near the head; menu slider "panic" forces it.
+6. [x] Seeded hand keys: `node tools/weapons/hand-points.mjs --paths /tmp/hand-paths.json` then `gun-hands-seed.py` (keys every 3rd frame on `hand.L` / `hand.R` + props `close` / `holds`, actions `<id>.hands.reload` / `reload-empty` / `cycle`; keeps owner edited actions unless `--force`). Export -> `model.hands.json` (at / thumb / palm / close / holds per hand). Player plays them calm (no misses / drop), the made paths under panic.
+7. [x] Points per gun into weapon.json (`hand-points.mjs --write`, only missing: grip / fore / mag / magBottom / bolt; bones win). Mag / clip / round box in the hand (not for guns with a `mag` bone: their clips move it), a panic dropped mag falls as debris. Rough: store guns are one mesh, their mag stays in the gun while one is in the hand (owner: split + `mag` bone in the workshop).
+Owner loop: edit hands in the workshop -> `gun-export.py [-- <id>]` -> reload camp.
 
 ## Destruction (feature/destruction)
 Approach: assets as named pieces (`post_` / `plank_` / `wall_`, material tag), pack script pre-cuts (wood: grain splinters, concrete: voronoi); support graph (pieces = nodes, ground = root, hp, load from above: overload sags then fails), cut off clusters -> rigid bodies (sleep, capped). Vehicles: part hp (wheels, doors, hood, engine, fuel, turret, wings), vertex dents + frame squeeze, smoke -> fire -> explode, parts fly off. Craters: height dent + burnt cover + no grass.
@@ -32,10 +50,11 @@ Papit gap (owner): `@papit/rigidbody` has no joints / constraints (hinged doors,
 Round 3: no twitching, observer invisible (you only in play), spawner + live tuning, play mode (`onstrike` -> push / daze / knockdown, rifle damage by mass), goat (Alpaca stand-in), real world (grass, forests, farm fences / buildings as obstacles). Known: missing `Plant_*.lod5.glb` (500s, world assets).
 Round 4: fences passable (player), spawner min / max per trait + click to place, size aware picking, `sim.shot` zones (head kills ~90%, vitals x2 + bleed, legs half), wounds ride on the animal / ragdoll, `QuadrupedRagdoll` (@polywar/ragdoll: bones by name, hoof / IK handles moved, armature `turn`), dinos (raptor pack, triceratops / stegosaurus / apatosaurus / parasaur herds), chicken + goose (static goose glb from the store zip, waddle in code; chickens tinted, fill the farm's run). Rough: ragdoll legs stretch a bit; goose zip has no licence file.
 Round 5 (feature/castle): bigger livestock (cattle 2.7-3.3 m, horse 2.6-3.1, sheep / goat / pig / deer up), attacks run to nose contact + face you + strike only when facing (`a.struck` restarts the attack clip), `tether` (number = r round the spawn, or `{x, z, r}`) + `still` (stall: turns / looks, never walks) on `spawn` / `AnimalOptions`, `Obstacles.boxes` (footprint -> wall segments once, `open` sides for doors). Sandbox: tether / still in the spawner.
-Round 6 (feature/castle): clip speed per animal (`gait` table in the sandbox, `window.gait` live), calls: `Preset.voice` (range, idle gap, answer chance), `sim.oncall(a, kind, range)` (idle / alarm / angry / hurt / death / young; kin may answer, answers never chain), `@polywar/animal-audio` (packages/audio: `<id>/sounds.json` per species, 3D, follows the animal, max 6 nearest, pitch per animal, young higher; view `calls`). Needs: owner drops CC0 files in `assets/audio/animals/<id>/` (README there).
+Round 6 (feature/castle): clip speed per animal (`gait` table in the sandbox, `window.gait` live), calls: `Preset.voice` (range, idle gap, answer chance), `sim.oncall(a, kind, range)` (idle / alarm / angry / hurt / death / young; kin may answer, answers never chain), `@polywar/animal-audio` (packages/audio: `<id>/sounds.json` per species, 3D, follows the animal, max 6 nearest, pitch per animal, young higher; view `calls`). Sounds: `tools/animal-sounds.mjs` (CC0, 20 species, 112 calls, 2.4 MB; no dolphin; rough picks, owner swaps ids).
 Next: owner tunes presets / rules, then models + clips, quadruped ragdoll (weight), animals in camp / farm.
 
 ## Needs in-game check (owner)
+- Ambience (on main): `@polywar/ambience-audio` (crickets dusk / night in bursts, frogs louder at night / rain), `@polywar/fireflies` (grass, night, not in rain; drawn by `@polywar/light` Glow), `@polywar/footstep-audio` (6 steps + wet set, landing thump). Camp: `views/camp/ambience.js`. Rough: emitters on a 14 m grid at load, frogs in the ditch (ground < -1 m, no swamps in camp), one step set for all surfaces, no crouch.
 - Camp: range rework (ditch, targets per board, markers, props, movable lane targets, binoculars / fixed scopes, scope on any gun), gun obstruction, lights + glow, doors, grass (falloff, no SSAO on tufts, grass in the scope), optics 1-6.
 - Jeep dust now via `@polywar/smoke` (grenades' `nades.smoke`, one puff per Dust emit).
 - Arms-grip 4 / 4b (brace hand on walls / rails, aim at a wall backs off). Jeep 1-8, jeep crash fix.
@@ -149,3 +168,13 @@ Clouds = the sky shader layer only (puff clouds removed). weather changes over m
 - Controls: mouse aim (`instruct` in `@polywar/aircraft`: banks / pulls / rudders the flight path onto the aim, levels the wings near it, eases off near the stall). Ground: W go, S brake then back up, A / D steer. Air: W / S throttle, A / D roll by hand. Flaps auto (down on the ground / low and slow). I engine. Chase cam on the aim, level horizon (V cockpit); a ring shows where the nose / guns point.
 - Gusts 1 m/s (was 2.5). Headless: 90° turn in ~7 s, no wing rocking, holds height after.
 - Round 3: `assist` (arcade, camp: 1): controls are turn rates (pitch 1.4 / roll 3 / yaw .5 rad/s, reached fast), the flight path follows the nose (`grip` 2.5/s), lift holds it up above ~50 m/s. Tail wheel steer fixed (was mirrored going forward). Chase cam fixed to the plane (no lag). Headless: off the ground ~200 m, 90° turn in ~3 s. Wheels / folding gear: owner fixes the model. Touch controls for phone: later.
+
+## Bomber round (feature/bomber): needs in-game check (owner)
+- Perf: `Bullets(cast, stride)` (cast per n steps over the chord); plane guns stride 8 (~1/8 the casts).
+- Guns: wing muzzle flashes (fly with the plane), tracers seen from outside too, hits x2 (`impacts.hit(.., scale)`), .50 rounds (46 g) go through the camp hit (breakables, vehicle damage).
+- Wings: solids gathered round the hard points (`Vehicle.reach`), swept point test = crash at speed.
+- Vapour also from the tip cut (tip speed across the wing), eased.
+- `handling` (rates / stick / spool) + `air` (Aircraft overrides) + `chase` [back, up] in vehicle.json; throttle spools (W no jump). Chase 24 m, sinks to centre with speed.
+- Bomber: `packs/bomber.py` (31.6 m, 25 t, 4 rotors: right two mirrored), placed bomber props fly (main.js, + ASSET_VEHICLES). G drops a stick (6 x 900 kg, 250 kg TNT). `BombWhistle` (@polywar/explosion-audio): heard on the ground under it, falls in pitch.
+- Prop blur disc (blended, by rpm), all propellers spin.
+- Store planes: `packs/planes.py -- <id>` -> `vehicles/planes/{a6m2-zero,a6m3-zero,ki-43}` (parked by the fighters until placed). Rough: guns / seat / wheels eyeballed, gear static. Spitfire is a .rar (unpack), biplane / Fighters.dae not done.

@@ -15,7 +15,9 @@ export type WorldSettings = { terrain: Partial<TerrainSettings>; ecosystem: Part
      * towns on the town sites (`@polywar/settlement`): village sites become hamlets / villages, city sites towns, cities,
      * castle towns (`castle` chance) or hill towns (`hill` chance, when a hill is near); `off` = none
      */
-    settlements?: { castle?: number; hill?: number; off?: boolean } };
+    settlements?: { castle?: number; hill?: number; off?: boolean };
+    /** military sites (`@polywar/military`): chance per town (camp), per peak / pass (hill bunkers), per beach (coast battery), of an airfield */
+    military?: { off?: boolean; camp?: number; hill?: number; coast?: number; airfield?: number } };
 
 /** Per player, not part of the world: how much is drawn. */
 export type WorldView = {

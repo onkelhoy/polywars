@@ -12,6 +12,7 @@ import { bounds } from "@polywar/sweep";
 import { roadEdge, roadHooks, type RoadHooks } from "@polywar/ways";
 import { generateSites } from "@polywar/sites";
 import { pressCastle } from "@polywar/castle";
+import { military, militaryGround, pressMilitary, type MilitaryKind, type MilitaryLayout } from "@polywar/military";
 import { kitKind, kitLodUrl } from "@polywar/building-builder";
 import { KitDraw } from "@polywar/kit-draw";
 import { settlement, settlementGround, type SettlementKind, type SettlementLayout } from "@polywar/settlement";
@@ -86,6 +87,8 @@ export class World {
     readonly built: Scatter;
     /** farm buildings + fences (asset lods: `assets/models/buildings/farm/lod.json`) */
     readonly farmBuilt: Scatter;
+    /** military pieces: full models only (no far cards: they have no lod files) */
+    readonly militaryBuilt: Scatter;
     /** batches for `built`, gathered while the world grows */
     private builtBatches: ScatterBatch[] = [];
     /** everything placed on the world (bridges, portals, trail props, ...): one record, saved / sent per player changes */
@@ -110,6 +113,9 @@ export class World {
     /** their houses, walls, castles: kit pieces instanced */
     private kit: KitDraw;
     private settlementOptions: { castle: number; hill: number; off: boolean };
+    /** military sites: camps beside towns, bunker lines on hills, coast batteries, an airfield (laid out before the farms) */
+    military: { layout: MilitaryLayout; ground: ReturnType<typeof militaryGround> }[] = [];
+    private militaryOptions: { off: boolean; camp: number; hill: number; coast: number; airfield: number };
     /** made on first use of `view.wire` */
     private wire?: Wire;
     /** after the nature is grown (terrain or ecosystem change) */
@@ -120,6 +126,7 @@ export class World {
         const s = typeof settings === "string" ? World.parse(settings) : settings;
         this.extraFarms = s.farms ?? [];
         this.settlementOptions = { castle: .3, hill: .35, off: false, ...(s.settlements ?? {}) };
+        this.militaryOptions = { off: false, camp: .5, hill: .5, coast: .7, airfield: 1, ...(s.military ?? {}) };
         this.ecosystem = new Ecosystem(nature, s.ecosystem ?? {});
         this.scatter = new Scatter(renderer, (name, lod) => modelUrl(nature, name, lod), { quality: this.v.quality });
         const models = nature.base.replace(/[^/]+\/$/, "");
@@ -127,6 +134,7 @@ export class World {
         this.kit = new KitDraw(renderer, kitLodUrl(models), kitKind);
         this.built = new Scatter(renderer, (name, lod) => lod ? undefined : `${models}${name}.glb`, { quality: this.v.quality, lods: [], distance: { sleeper: 120, trail: 180, rock: 400, default: 400 } });
         this.farmBuilt = new Scatter(renderer, (name, lod) => lod && !name.startsWith("buildings/farm/") ? undefined : `${models}${name}${lod ? `.lod${lod}` : ""}.glb`, { quality: this.v.quality, distance: { farm: 1500, farmprop: 220, default: 400 } });
+        this.militaryBuilt = new Scatter(renderer, (name, lod) => lod ? undefined : `${models}${name}.glb`, { quality: this.v.quality, lods: [], distance: { building: 1500, pad: 1500, prop: 250, default: 400 } });
         this.grass = new Grass(layer, this.grassOptions());
         this.ecosystem.onchange = () => this.planted();
         this.roads = roadHooks(raw => generateSites(raw, raw.cities, s.sites ?? {}), s.roads ?? {}, JSON.stringify(s.sites ?? {}));
@@ -158,6 +166,7 @@ export class World {
             this.scatter.set({ quality: this.v.quality });
             this.built.set({ quality: this.v.quality });
             this.farmBuilt.set({ quality: this.v.quality });
+            this.militaryBuilt.set({ quality: this.v.quality });
             this.grass.set(this.grassOptions());
             this.plantGrass();
         }
@@ -216,6 +225,7 @@ export class World {
         if (this.v.roads) this.built.draw(view, time, wire ? { fill, part: (m, model, instances) => parts.push([m, model, { ...instances }]) } : {});
         if (this.v.props && fill) this.kit.draw(view);
         if (this.v.props) this.farmBuilt.draw(view, time, wire ? { fill, part: (m, model, instances) => parts.push([m, model, { ...instances }]) } : {});
+        if (this.v.props) this.militaryBuilt.draw(view, time, wire ? { fill, part: (m, model, instances) => parts.push([m, model, { ...instances }]) } : {});
         if (this.v.props) this.scatter.draw(view, time, wire ? { fill, part: (m, model, instances) => parts.push([m, model, { ...instances }]) } : {});
         p?.end();
         if (wire) { for (const [m, model, instances] of parts) wire.draw(view, m, { model, instances }); this.renderer.reset(); }
@@ -240,6 +250,7 @@ export class World {
         this.scatter.destroy();
         this.built.destroy();
         this.farmBuilt.destroy();
+        this.militaryBuilt.destroy();
         this.grass.destroy();
         this.wire?.destroy();
         this.dropTiles(this.wayTiles); this.dropTiles(this.fenceTiles); this.dropTiles(this.tunnelTiles);
@@ -382,6 +393,7 @@ export class World {
     private layFarms(d: { n: number; cell: number; size: number; height: Float32Array; water: Uint8Array; surface: Float32Array; rivers?: { points: [number, number, number, number][] }[] }) {
         this.farms = [];
         this.laySettlements(d);
+        this.layMilitary(d);
         const base = d.height.slice(), h0 = d.size / 2;
         const at = (a: Float32Array | Uint8Array, x: number, z: number) => {
             const fx = Math.max(0, Math.min(d.n - 1.001, (x + h0) / d.cell)), fz = Math.max(0, Math.min(d.n - 1.001, (z + h0) / d.cell));
@@ -411,6 +423,7 @@ export class World {
             placed.push({ x, z, r: room });
         };
         const placed: { x: number; z: number; r: number }[] = this.settlements.flatMap(c => c.layout.clear.map(k => ({ x: k.x, z: k.z, r: k.r + 10 })));
+        for (const m of this.military) placed.push({ x: m.layout.area.x, z: m.layout.area.z, r: m.ground.reach + 10 });
         for (const f of this.extraFarms) lay(f.x, f.z, f.radius, 1);
         // the settlements' own farm sites (round their edges, along the roads out)
         for (const c of this.settlements) c.layout.farms.forEach((f, i) => {
@@ -496,6 +509,95 @@ export class World {
         }
     }
 
+    /**
+     * Military sites (`@polywar/military`), pressed into the height grid: a camp beside some towns (on the road out),
+     * hill bunker lines on peak / pass sites, coast batteries on beach sites, one airfield on the flattest open land.
+     */
+    private layMilitary(d: { n: number; cell: number; size: number; height: Float32Array; water: Uint8Array }) {
+        this.military = [];
+        const o = this.militaryOptions;
+        if (o.off) return;
+        const base = d.height.slice(), h0 = d.size / 2;
+        const height = (x: number, z: number) => {
+            const fx = Math.max(0, Math.min(d.n - 1.001, (x + h0) / d.cell)), fz = Math.max(0, Math.min(d.n - 1.001, (z + h0) / d.cell));
+            const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * d.n + i;
+            return (base[k] * (1 - u) + base[k + 1] * u) * (1 - v) + (base[k + d.n] * (1 - u) + base[k + d.n + 1] * u) * v;
+        };
+        const wet = (x: number, z: number) => Math.abs(x) < h0 && Math.abs(z) < h0 && d.water[Math.round((z + h0) / d.cell) * d.n + Math.round((x + h0) / d.cell)] > 0;
+        const ground = { height, water: wet };
+        const ways = this.roads.roads?.network.roads ?? [];
+        const taken = this.settlements.map(c => ({ x: c.x, z: c.z, r: c.radius * 1.3 + 20 }));
+        const free = (x: number, z: number, r: number) => Math.abs(x) < h0 - r - 40 && Math.abs(z) < h0 - r - 40 && !wet(x, z) && !taken.some(t => Math.hypot(t.x - x, t.z - z) < t.r + r);
+        const roadNear = (x: number, z: number, within: number) => {
+            let entry: { x: number; z: number } | undefined, near = within;
+            for (const w of ways) for (const p of w.points) { const dd = Math.hypot(p[0] - x, p[2] - z); if (dd < near) { near = dd; entry = { x: p[0], z: p[2] }; } }
+            return entry;
+        };
+        /** height range over a circle: low = flat */
+        const rough = (x: number, z: number, r: number) => {
+            let lo = Infinity, hi = -Infinity;
+            for (let k = 0; k < 12; k++) for (const f of [.5, 1]) { const y = height(x + Math.cos(k / 12 * 6.283) * r * f, z + Math.sin(k / 12 * 6.283) * r * f); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+            return hi - lo;
+        };
+        const add = (kind: MilitaryKind, x: number, z: number, radius: number, seed: number) => {
+            if (!free(x, z, kind === "airfield" ? radius * .7 : radius)) return false;
+            const layout = military({ x, z, radius, entry: roadNear(x, z, radius * 3) }, ground, { seed, kind });
+            const g = militaryGround(ground, layout);
+            // no building or paved tile in water (a fence over a stream is fine)
+            if (layout.pieces.some(p => p.kind !== "prop" && wet(p.x, p.z))) return false;
+            pressMilitary(d, layout, g);
+            this.military.push({ layout, ground: g });
+            taken.push({ x, z, r: g.reach + 15 });
+            return true;
+        };
+        let seed = 1;
+        const chance = (p: number) => ((seed = (seed * 16807) % 2147483647) / 2147483647) < p;
+        // one airfield first (it needs the most room): the flattest open spot, away from towns
+        if (chance(o.airfield)) {
+            // a 400 m strip: the round area may brush a town's edge, the strip itself picks the flattest bearing; the
+            // flattest spots first, until one fits (no building on water); up to 70 m of rise is pressed flat (cut / bank)
+            const R = 220, spots: { x: number; z: number; s: number }[] = [];
+            for (let z = -h0 + R + 60; z < h0 - R - 60; z += 100) for (let x = -h0 + R + 60; x < h0 - R - 60; x += 100)
+                if (free(x, z, R * .7)) spots.push({ x, z, s: rough(x, z, R) });
+            spots.sort((a, b) => a.s - b.s);
+            const s0 = seed++;
+            // (a few seeds each: the apron goes on either side)
+            find: for (const p of spots.slice(0, 12)) for (let k = 0; k < 4; k++) if (p.s < 70 && add("airfield", p.x, p.z, R, s0 + k * 101)) break find;
+        }
+        // a camp beside a town: the flattest of 8 spots round it
+        for (const c of this.settlements) {
+            if (!chance(o.camp)) continue;
+            const R = 60, ring = c.radius * 1.3 + 20 + R + 10;
+            const spots = Array.from({ length: 8 }, (_, k) => ({ x: c.x + Math.cos(k / 8 * 6.283) * ring, z: c.z + Math.sin(k / 8 * 6.283) * ring })).filter(p => free(p.x, p.z, R));
+            spots.sort((a, b) => rough(a.x, a.z, R) - rough(b.x, b.z, R));
+            // only on gentle land (the whole camp is one flat pad: no 20 m cliffs)
+            if (spots[0] && rough(spots[0].x, spots[0].z, R) < 18) add("camp", spots[0].x, spots[0].z, R, seed++);
+        }
+        // remote camps: up to two on the flattest free land anywhere
+        {
+            const R = 60, spots: { x: number; z: number; s: number }[] = [];
+            for (let z = -h0 + 200; z < h0 - 200; z += 120) for (let x = -h0 + 200; x < h0 - 200; x += 120)
+                if (free(x, z, R)) { const s = rough(x, z, R); if (s < 18) spots.push({ x, z, s }); }
+            spots.sort((a, b) => a.s - b.s);
+            let n = 0;
+            for (const p of spots) { if (n >= 2) break; if (chance(o.camp) && add("camp", p.x, p.z, R, seed++)) n++; }
+        }
+        // hill bunker lines on peaks / passes, a bit down the slope
+        for (const s of this.roads.sites.filter(s => s.kind === "peak" || s.kind === "pass")) {
+            if (!chance(o.hill)) continue;
+            const e = 25, gx = height(s.x + e, s.z) - height(s.x - e, s.z), gz = height(s.x, s.z + e) - height(s.x, s.z - e), l = Math.hypot(gx, gz) || 1;
+            add("hill", s.x - gx / l * 40, s.z - gz / l * 40, 70, seed++);
+        }
+        // coast batteries on beach sites, set back from the water
+        for (const s of this.roads.sites.filter(s => s.kind === "beach")) {
+            if (!chance(o.coast)) continue;
+            let bx = 0, bz = 0;
+            for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; if (wet(s.x + Math.cos(a) * 80, s.z + Math.sin(a) * 80)) { bx -= Math.cos(a); bz -= Math.sin(a); } }
+            const l = Math.hypot(bx, bz) || 1;
+            add("coast", s.x + bx / l * 70, s.z + bz / l * 70, 90, seed++);
+        }
+    }
+
     /** every settlement's pieces (houses, walls, castles) + far stand-ins into the kit drawer */
     private buildSettlements() {
         void this.kit.place(this.settlements.flatMap(c => [...c.layout.pieces, ...c.layout.standins]));
@@ -521,6 +623,16 @@ export class World {
                 for (let i = Math.max(0, Math.floor((c.x - r + h0) / cell)); i <= Math.min(p.n - 1, Math.ceil((c.x + r + h0) / cell)); i++) {
                     const paint = c.ground.paint((i + .5) * cell - h0, (j + .5) * cell - h0);
                     if (!paint || paint === "water") continue;
+                    const k = (j * p.n + i) * 2;
+                    p.data[k] = 255; p.data[k + 1] = G[paint];
+                }
+        }
+        for (const m of this.military) {
+            const a = m.layout.area, r = m.ground.reach;
+            for (let j = Math.max(0, Math.floor((a.z - r + h0) / cell)); j <= Math.min(p.n - 1, Math.ceil((a.z + r + h0) / cell)); j++)
+                for (let i = Math.max(0, Math.floor((a.x - r + h0) / cell)); i <= Math.min(p.n - 1, Math.ceil((a.x + r + h0) / cell)); i++) {
+                    const paint = m.ground.paint((i + .5) * cell - h0, (j + .5) * cell - h0);
+                    if (!paint) continue;
                     const k = (j * p.n + i) * 2;
                     p.data[k] = 255; p.data[k + 1] = G[paint];
                 }
@@ -579,6 +691,14 @@ export class World {
             add(p.asset, p.asset.startsWith("nature/") ? "farm" : "farmprop", p.x, p.z, p.scale, p.yaw * Math.PI / 180);
             const b = batch.get(p.asset)!; b.list[b.list.length - 7] = p.y;
         }
+        // military pieces into their own scatter (given heights kept: dug in bunkers, runway tiles)
+        const mil = new Map<string, { model: string; kind: string; list: number[] }>();
+        for (const { layout } of this.military) for (const p of layout.pieces) {
+            let b = mil.get(p.asset);
+            if (!b) mil.set(p.asset, b = { model: p.asset, kind: p.kind, list: [] });
+            b.list.push(p.x, p.y ?? this.terrain.groundAt(p.x, p.z), p.z, p.scale, -p.yaw, 1, 0, 0);
+        }
+        this.militaryBuilt.place([...mil.values()].map(b => ({ model: b.model, kind: b.kind, data: new Float32Array(b.list), count: b.list.length / 8 })));
         this.buildSettlements();
         this.farmBuilt.place([...batch.values()].map(b => ({ model: b.model, kind: b.kind, data: new Float32Array(b.list), count: b.list.length / 8 })));
     }
@@ -606,7 +726,7 @@ export class World {
     /** ecosystem grown: hand props to the scatter and replant the grass */
     private planted() {
         // nature keeps off the castles (open fields round the walls, the gate road)
-        const clear = this.settlements.flatMap(c => c.layout.clear);
+        const clear = [...this.settlements.flatMap(c => c.layout.clear), ...this.military.flatMap(m => m.layout.clear)];
         const kept = this.ecosystem.batches.map(b => {
             const out = new Float32Array(b.data.length); let n = 0;
             for (let i = 0; i < b.count; i++) { const x = b.data[i * 8], z = b.data[i * 8 + 2]; if (clear.some(c => Math.hypot(x - c.x, z - c.z) < c.r)) continue; out.set(b.data.subarray(i * 8, i * 8 + 8), n * 8); n++; }
@@ -634,6 +754,7 @@ export class World {
         this.terrain.cover(coverMap(d.size, COVER[this.v.quality], (x, z, out) => {
             this.ecosystem.grassAt(x, z, out);
             if (out.density > 0) out.density *= farm(x, z);
+            if (out.density > 0) for (const m of this.military) if (Math.abs(x - m.layout.area.x) < m.ground.reach && Math.abs(z - m.layout.area.z) < m.ground.reach) out.density *= m.ground.grass(x, z);
             if (out.density > 0) for (const c of castleNo) if (Math.abs(x - c.x) < c.r && Math.abs(z - c.z) < c.r) out.density *= c.no(x, z);
         }));
         this.bake = true;

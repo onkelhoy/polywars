@@ -1,0 +1,11 @@
+{
+  "license": "CC0 (bigsoundbank.com, Joseph Sardin; freesound.org CC0 uploads)",
+  "sounds": {
+    "idle": [
+      "idle-1.m4a"
+    ]
+  },
+  "sources": {
+    "idle-1.m4a": "https://freesound.org/s/173208/"
+  }
+}

@@ -84,14 +84,15 @@ export class Impacts {
 
     /**
      * a bullet hit: bits + dust (when near the camera) and a mark; `direction` the bullet's way (for the spray),
-     * `carrier` what was hit when it moves (the mark rides on it)
+     * `carrier` what was hit when it moves (the mark rides on it), `scale` bigger rounds (aircraft cannon / .50s):
+     * more, bigger bits seen further off
      */
-    hit(point: Vec3, normal: Vec3, surface = "default", direction?: Vec3, carrier?: Carrier) {
+    hit(point: Vec3, normal: Vec3, surface = "default", direction?: Vec3, carrier?: Carrier, scale = 1) {
         const look = this.surfaces[surface] ?? this.surfaces.default;
         const d = Math.hypot(point[0] - this.eye[0], point[1] - this.eye[1], point[2] - this.eye[2]);
-        if (look.mark > 0) this.mark(point, normal, look.mark * (.8 + Math.random() * .4), look.markColour, look.rimColour, carrier);
+        if (look.mark > 0) this.mark(point, normal, look.mark * scale * (.8 + Math.random() * .4), look.markColour, look.rimColour, carrier);
         // sparks show far out (steel plates seen through a scope), bigger with distance; other bits stay near
-        const far = look.sparks ? this.far * 6 : this.far, grow = look.sparks ? Math.max(1, d / 40) : 1;
+        const far = (look.sparks ? this.far * 6 : this.far) * scale * scale, grow = (look.sparks ? Math.max(1, d / 40) : 1) * scale;
         if (d > far) return;
         // fewer bits further off: nobody sees them
         const near = Math.max(look.sparks ? .6 : .25, 1 - d / far);
@@ -111,18 +112,18 @@ export class Impacts {
         for (let i = 0, c = Math.round(look.puff * near); i < c; i++)
         {
             const v = cone(normal, .6, .4 + Math.random() * .8);
-            this.add({ p: [point[0] + normal[0] * .05, point[1] + normal[1] * .05, point[2] + normal[2] * .05], v, age: 0, life: .8 + Math.random() * .8, size: look.puffSize * .4, grow: look.puffSize * 1.5, colour: look.puffColour, glow: false, drag: 3, gravity: -.3 });
+            this.add({ p: [point[0] + normal[0] * .05, point[1] + normal[1] * .05, point[2] + normal[2] * .05], v, age: 0, life: .8 + Math.random() * .8, size: look.puffSize * .4 * scale, grow: look.puffSize * 1.5 * scale, colour: look.puffColour, glow: false, drag: 3, gravity: -.3 });
         }
     }
 
-    /** a muzzle flash at `at` firing along `direction` (unit), `size` m */
-    flash(at: Vec3, direction: Vec3, size = .12) {
+    /** a muzzle flash at `at` firing along `direction` (unit), `size` m; `velocity` the gun's (on a plane: it flies with it) */
+    flash(at: Vec3, direction: Vec3, size = .12, velocity?: Vec3) {
         for (let i = 0; i < 4; i++)
         {
             const s = size * (1 - i * .2);
             // the first one starts at the muzzle (its back edge), not over the barrel
             const ahead = s * (i * .8 + .5);
-            this.add({ p: [at[0] + direction[0] * ahead, at[1] + direction[1] * ahead, at[2] + direction[2] * ahead], v: [0, 0, 0], age: 0, life: .045, size: s, grow: 0, colour: [1, .75, .35], glow: true, drag: 0, gravity: 0, flash: ahead });
+            this.add({ p: [at[0] + direction[0] * ahead, at[1] + direction[1] * ahead, at[2] + direction[2] * ahead], v: velocity ? [...velocity] : [0, 0, 0], age: 0, life: .045, size: s, grow: 0, colour: [1, .75, .35], glow: true, drag: 0, gravity: 0, flash: ahead });
         }
         for (let i = 0; i < 2; i++)
             this.add({ p: [...at], v: cone(direction, .5, 1 + Math.random()), age: 0, life: .6 + Math.random() * .4, size: .05, grow: .4, colour: [.6, .6, .6], glow: false, drag: 4, gravity: -.4 });

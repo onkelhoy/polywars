@@ -6,4 +6,6 @@ One folder per species id (`cattle`, `sheep`, `goat`, `chicken`, `goose`, `pig`,
 { "sounds": { "idle": ["moo-1.ogg", "moo-2.ogg"], "alarm": [], "angry": [], "hurt": [], "death": [], "young": [] } }
 ```
 
-Missing kinds fall back to `idle` (`death` to `hurt` first). Goat uses `sheep/` until it has its own. Short mono files, trimmed, no room echo.
+Missing kinds fall back to `idle` (`death` to `hurt` first). Short mono files, trimmed, no room echo.
+
+First set: `node tools/animal-sounds.mjs` (CC0 bigsoundbank + freesound, calls cut out, dinos pitched; sources in each `sounds.json`). Dolphin has none yet.

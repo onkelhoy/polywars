@@ -1,4 +1,5 @@
 import { campWeather } from './weather.js';
+import { campAmbience } from './ambience.js';
 import '@polywar/viewport';
 import { Camera } from '@papit/game-engine';
 import { Renderer, Model } from '@polywar/renderer';
@@ -20,7 +21,7 @@ import { thumbnail } from '@polywar/renderer';
 import { Grass } from '@polywar/grass';
 import { TerrainMaterial, coverMap, BIOMES } from '@polywar/terrain-material';
 import { Craters } from '@polywar/craters';
-import { upload } from '@papit/game-mesh';
+import { MeshBuilder, upload } from '@papit/game-mesh';
 import { aimLines } from './aimline.js';
 import { Lights, Glow } from '@polywar/light';
 import { grenades } from './grenades.js';
@@ -28,6 +29,7 @@ import { vehicleDamage } from './wrecks.js';
 import { campDestruction } from './destruction.js';
 import { tankGun, GUN } from './tank.js';
 import { planes as planeSetup } from './plane.js';
+import { bombs as bombSetup } from './bombs.js';
 import { Shadows } from '@polywar/shadows';
 import { Scatter } from '@polywar/scatter';
 
@@ -56,8 +58,20 @@ const EARTH = name => name === 'Ground' || /earth/i.test(name) || name.startsWit
 const NO_TERRAIN = { skip: model.gltf.nodes.map(n => n.name ?? '').filter(EARTH) };
 window.range = range;
 window.campModel = model;
+// placed bombers (asset empties still baked as props until the next camp bake: ASSET_VEHICLES has them now) fly
+{
+    const BOMBER = 'assets/models/vehicles/ww2-bomber/model', list = range.data.props?.[BOMBER];
+    // the store planes (packs/planes.py): until placed in the layout they park in a row by the fighters
+    const STORE_PLANES = ['planes/a6m2-zero', 'planes/a6m3-zero', 'planes/ki-43'];
+    STORE_PLANES.forEach((kind, i) => {
+        if (range.data.vehicles?.some(v => v.kind === kind)) return;
+        const x = 119.3, z = -12 - i * 13;
+        range.data.vehicles = [...(range.data.vehicles ?? []), { name: kind, kind, at: [x, range.ground(x, z), z], yaw: Math.PI / 2 }];
+    });
+    if (list) { delete range.data.props[BOMBER]; range.data.vehicles = [...(range.data.vehicles ?? []), ...list.map(([x, y, z, yaw], i) => ({ name: `Bomber ${i}`, kind: 'ww2-bomber', at: [x, y, z], yaw: yaw + Math.PI / 2 }))]; }
+}
 // ---- props (range.json `props`): each model loaded once, all copies instanced (@polywar/scatter) ----
-const props = new Scatter(renderer, (name, lod) => lod ? undefined : range.propUrl(name), { lods: [], distance: { prop: 2500 }, fade: .05, surface: { bands: 0, soft: 0, grit: 0 } });
+const props = new Scatter(renderer, (name, lod) => lod ? undefined : range.propUrl(name), { lods: [], distance: { prop: 2500 }, fade: .05, surface: { bands: 0, soft: 0 } });
 await props.place(range.propBatches());
 window.props = props;
 // rigged props (tanks): a few, drawn one by one in rest pose
@@ -194,6 +208,8 @@ const player = new Player(layer, renderer, {
     exit: () => { if (!tuner?.open && !menuOpen) document.body.classList.remove('playing'); },
 }, range.spawn);
 window.player = player;
+// panic slider: below 0 = live stress, else forced (reload fumbles, tremor)
+$('#panic').oninput = e => { const v = +e.target.value; player.stressOverride = v < 0 ? undefined : v; $('#panicOut').value = v < 0 ? 'live' : v.toFixed(2); };
 let tuner, menuOpen = false;
 // cases bounce off every box (the player steps its own world)
 for (const s of range.solids)
@@ -319,6 +335,12 @@ const AO = 'polywar.ssao';
 demo.ssao = localStorage.getItem(AO) !== 'off';
 $('#ao').checked = demo.ssao;
 $('#ao').onchange = e => { demo.ssao = e.target.checked; localStorage.setItem(AO, demo.ssao ? 'on' : 'off'); };
+// painterly brush strokes over the world (the viewport's pass; grass tufts, glass and hands after it stay crisp)
+const PAINT = 'polywar.paint';
+demo.paint = localStorage.getItem(PAINT) === 'on';
+$('#paint').checked = demo.paint;
+$('#paint').onchange = e => { demo.paint = e.target.checked; localStorage.setItem(PAINT, demo.paint ? 'on' : 'off'); };
+$('#paintAmount').oninput = e => { if (demo.painterly) demo.painterly.options.amount = +e.target.value; };
 $('#character').innerHTML = Object.entries(CHARACTERS).map(([id, c]) => `<option value="${id}">${c.name}</option>`).join('');
 $('#character').value = CHARACTERS[characterId] ? characterId : 'ww2-soldier-us';
 $('#character').onchange = e => { localStorage.setItem(CHARACTER, e.target.value); void player.setCharacter(CHARACTERS[e.target.value].url); };
@@ -360,7 +382,7 @@ demo.tick = () => {
     $('#prompt').value = text;
     fAction = action;
     $('#ammo').value = `${g.spec.name}\n${g.reloading > 0 ? 'reloading…' : `${g.rounds} / ${g.spec.magazine}`}${c.scope && g.aimed > .5 ? `\n${c.scope.zoom.toFixed(1)}×` : ''}`;
-    $('#state').value = `shots ${player.shots} · hits ${player.hits}\n${lastHit}`;
+    $('#state').value = `shots ${player.shots} · hits ${player.hits}\n${lastHit}${player.stress.value > .05 || player.stressOverride !== undefined ? `\nstress ${(player.stressOverride ?? player.stress.value).toFixed(2)}${player.stress.panic ? ' PANIC' : ''}` : ''}`;
 };
 demo.draw = camera => {
     // binoculars in the hands while raised (hidden otherwise)
@@ -384,7 +406,7 @@ const PLANE = { travel: .3, frequency: 1.4, damping: .45, grip: 1, brake: 3.5, s
 const FAST = new URLSearchParams(location.search).has('fast') || localStorage.getItem('camp.dev') === '1';
 window.DEV = FAST;
 { const box = document.getElementById('dev'); if (box) { box.checked = FAST; box.onchange = () => { localStorage.setItem('camp.dev', box.checked ? '1' : '0'); location.reload(); }; } }
-const VEHICLES = (range.data.vehicles ?? []).filter(v => !FAST || !/fighter|bomber/.test(v.kind));
+const VEHICLES = (range.data.vehicles ?? []).filter(v => !FAST || !/fighter|bomber|planes\//.test(v.kind));
 const SETTINGS = { bike: BIKE, tank: TANK, plane: PLANE };
 const cars = await Promise.all(VEHICLES.map(async v => {
     const base = `/assets/models/vehicles/${v.kind}/`;
@@ -439,6 +461,8 @@ const chase = { yaw: 0, pos: [0, 0, 0], look: [0, 0] };
 let gun;
 /** the fighters (set up after the grenades: smoke for the vapour) */
 let planes;
+/** bombers' bombs (bombs.js) */
+let bombing;
 const carMatrix = Matrix4.create();
 const forward = c => { const f = c.toWorld([0, 0, -1], undefined, 0); return Math.atan2(-f[0], -f[2]); };
 // the player stands in the driven car: two cylinders per car for the mover (front / back half)
@@ -472,10 +496,14 @@ function drawCars() {
         m.draw(renderer, car.matrix(carMatrix), { tint: harm?.tint(c) }, { skip: c.lost ? GLASS.concat(c.lost) : GLASS });
     }
 }
+let PROP_DISC;
 function drawGlass() {
     // after the SSAO pass / grass: blend + depth state back to the renderer's
     renderer.begin(layer.camera, null);
     for (const { car, model: m, lost } of cars) if (!lost?.includes('Window')) m.draw(renderer, car.matrix(carMatrix), {}, { only: GLASS });
+    // prop blur discs (planes)
+    PROP_DISC ??= upload(gl, new MeshBuilder().cylinder('#8a8a86', { pitch: Math.PI / 2, scale: [1, 1, 1] }, 20).build());
+    for (const c of cars) for (const d of planes?.discs(c) ?? []) renderer.draw(PROP_DISC, d.matrix, { tint: [1, 1, 1, d.alpha], unlit: true });
     renderer.reset();
 }
 // the driver: hips on the seat, feet on the pedals, knees up, hands on the rim (car space offsets from the seat)
@@ -601,8 +629,10 @@ function thrown(c, speed, impact) {
     player.mover.place(at[0], at[2]);
     nades.fling([v[0] * .85, Math.max(1.5, v[1] + 1.5 + speed * .08), v[2] * .85], speed);
 }
+addEventListener('keyup', e => { if (e.key.toLowerCase() === 'g') for (const c of cars) bombing?.drop(c, false); });
 addEventListener('keydown', e => {
     if (e.key.toLowerCase() === 'v' && driving) seatCam = !seatCam;
+    if (driving?.spec.bombs && e.key.toLowerCase() === 'g') { bombing?.drop(driving, true); return; }
     if (driving?.spec.kind === 'plane' && e.key.toLowerCase() === 'i') { const a = planes.of(driving).air; a.engine(!a.running); return; }
     if (e.key.toLowerCase() !== 'e' || !document.body.classList.contains('playing')) return;
     if (driving?.spec.kind === 'tank' || driving?.spec.kind === 'plane') { if (Math.abs(driving.car.speed) < 2) leave(); return; }
@@ -655,7 +685,11 @@ function driveCamera(camera, dt) {
         if (seatCam) eye = car.toWorld(spec.eye);
         else
         {
-            const want = [p.x - d[0] * 18, p.y - d[1] * 18 + 4.5, p.z - d[2] * 18];
+            // further back (vehicle.json `chase` [back, up], bigger planes further), and the faster the more centred
+            // on the plane: the height above it sinks (a focus feel)
+            const [back, up] = spec.chase ?? [24, 5.5], fast = Math.min(1, Math.max(0, (planes.of(driving).air.airspeed - 40) / 80));
+            const lift = up * (1 - .65 * fast);
+            const want = [p.x - d[0] * back, p.y - d[1] * back + lift, p.z - d[2] * back];
             want[1] = Math.max(want[1], range.ground(want[0], want[2]) + 1);
             // fixed to the plane (no easing: no lag)
             for (let i = 0; i < 3; i++) chase.pos[i] = want[i];
@@ -753,6 +787,7 @@ const seat = {
         }
         fleet.update(dt, inputs);
         planes?.update(dt, driving);
+        bombing?.update(dt);
         gun?.update(dt, driving, driving?.spec.kind === 'tank' ? chase.lookDir : undefined);
         driving?.hands?.update(dt, driving.car.wheelTurn);
         if (mounting) { mount = Math.max(0, Math.min(1, mount + mounting * dt / MOUNT)); if (mount >= 1 && mounting > 0) mounting = 0; else if (mount <= 0 && mounting < 0) leave(); }
@@ -821,7 +856,8 @@ if (wreck) { const heard = nades.explosion.onexplode; nades.explosion.onexplode 
 gun = tankGun({ gl, renderer, nades, shots, dev: FAST, dust: (at, v) => { at[1] = range.ground(at[0], at[2]) + .3; puffOut(at, v, { life: 3.5, size: 2.2, grow: 1.2, drag: 1.4, colour: DUST_GROUND.dirt.colour, opacity: .6 }); } });
 window.gun = gun;
 // ---- fighters (hold click fires): plane.js ----
-planes = planeSetup({ cars, player, shots, nades, range });
+bombing = bombSetup({ gl, renderer, nades, shots, range, mixer: player.feel.mixer, bombers: cars.filter(c => c.spec.bombs).map(c => c.car), listener: () => { const p = layer.camera.position; return [p[0] ?? p.x, p[1] ?? p.y, p[2] ?? p.z]; } });
+planes = planeSetup({ cars, player, shots, nades, range, hit: (b, h) => { wreck?.hit(b, h); harm?.hit(b, h); } });
 window.planes = planes;
 addEventListener('mousedown', e => { if (e.button === 0 && driving?.spec.kind === 'plane') { planes.fire(driving, true); player.feel.mixer.context.resume?.(); } });
 addEventListener('mouseup', e => { if (e.button === 0) for (const c of cars) planes.fire(c, false); });
@@ -847,7 +883,7 @@ demo.tick = dt => {
         if (driving.spec.kind === 'plane')
         {
             $('#prompt').value = `E get out (stopped) · V ${seatCam ? 'chase' : 'cockpit'} · Shift / Ctrl throttle · ground: W gas, S / Space brake (stopped: S back), A / D steer · air: W nose down, S nose up, A / D roll, Q / E rudder, mouse look · hold click fire`;
-            $('#ammo').value = planes.hud(driving);
+            $('#ammo').value = planes.hud(driving) + (driving.spec.bombs ? ` · bombs ${bombing.left(driving)} (G)` : '');
             $('#cross').style.opacity = '1';
         }
         if (driving.spec.kind === 'tank')
@@ -872,6 +908,9 @@ const weather = campWeather({ layer, renderer, mixer: player.feel.mixer, ground:
     blast: at => nades.explosion.explode(at, { power: 8, tag: 'lightning' }),
     cover: (x, y, z) => { const hit = shots([x, y, z], [x, y - 80, z]); return hit ? hit.point[1] : null; } });
 window.weather = weather;
+// ---- ambience (camp/ambience.js): crickets, frogs, fireflies, footsteps ----
+const ambience = campAmbience({ layer, mixer: player.feel.mixer, ground: (x, z) => range.ground(x, z), grassy: (x, z) => !inZone('none', x, z) && !covered(x, z) });
+window.ambience = ambience;
 // menu: weather, time of day, time runs (kept in localStorage; URL ?weather / ?hour win)
 {
     const W = 'camp.weather', url = new URLSearchParams(location.search), saved = JSON.parse(localStorage.getItem(W) ?? '{}');
@@ -892,7 +931,12 @@ window.weather = weather;
 let lastFrame = performance.now();
 demo.draw = camera => {
     const now = performance.now(), frame = Math.min(.1, (now - lastFrame) / 1000); lastFrame = now;
-    weather.step(camera, frame, driving ? { vehicle: 1 } : {}, driving && driving.spec.kind !== 'bike' ? .8 : 0);
+    const sky = weather.step(camera, frame, driving ? { vehicle: 1 } : {}, driving && driving.spec.kind !== 'bike' ? .8 : 0);
+    {
+        const e = camera.worldPosition ?? { x: 0, y: 0, z: 0 };
+        ambience.update(frame, { eye: [e.x ?? e[0], e.y ?? e[1], e.z ?? e[2]], hour: weather.state.hour, rain: sky.snow ? 0 : sky.precipitation,
+            mover: document.body.classList.contains('playing') && !driving && !player.ragdoll ? player.mover : null, inside: driving && driving.spec.kind !== 'bike' ? .8 : 0 });
+    }
     // the casters into the shadow map first (range, gun stands, cars; grass doesn't cast)
     shadows.cast(camera, renderer.light.sunDirection, view => { renderer.begin(view, null); drawWorld(view); drawStands(); drawCars(); renderer.reset(); });
     renderer.begin(camera, SKY);
@@ -903,8 +947,10 @@ demo.draw = camera => {
     drawCars();
     nades.draw();
     gun.draw();
+    bombing?.draw();
     if (driving) { stowGun(); player.drawDown(); }
     glow.draw(camera, renderer.lights);
+    ambience.draw(camera);
     renderer.reset();
     if (!document.body.classList.contains('playing')) { demo.endOcclusion(); drawTufts(camera); weather.drawAfter(camera); drawGlass(); player.impacts.draw(camera); renderer.reset(); drawAir(camera); }
     else if (driving) { drawDriver(camera); demo.endOcclusion(); drawTufts(camera); weather.drawAfter(camera); drawGlass(); drawAir(camera); }

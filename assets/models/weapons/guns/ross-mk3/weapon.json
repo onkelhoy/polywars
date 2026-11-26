@@ -2,11 +2,7 @@
     "model": "model.glb",
     "action": "straight-pull",
     "sounds": "ross-mk3",
-    "scopes": [
-        "scope-1",
-        "scope-2",
-        "scope-3"
-    ],
+    "scopes": ["scope-1", "scope-2", "scope-3"],
     "points": {
         "muzzle": [0, 0.0625, -0.6425],
         "front": [0, 0.0939, -0.6086],
@@ -16,6 +12,7 @@
         "fore": [0, 0.0171, 0.0425],
         "eject": [0.012, 0.068, 0.2425],
         "mount": [0, 0.068, 0.2425],
-        "notch": [0, 0.082, 0.2832]
+        "notch": [0, 0.082, 0.2832],
+        "bolt": [0.055, 0.0186, 0.2925]
     }
 }

@@ -14,8 +14,8 @@ export type ScatterOptions = {
     lods: number[];
     /** wind: x z direction and strength (top sway in metres per metre of height) */
     wind: { direction: Vec2; strength: number };
-    /** prop surface (see `@polywar/renderer` `Surface`): toon bands, soft edges, world space grit */
-    surface: { bands: number; soft: number; grit: number };
+    /** prop surface (see `@polywar/renderer` `Surface`): toon bands, soft edges */
+    surface: { bands: number; soft: number };
     /** sun highlight 0..1 per prop kind (missing = matte) */
     gloss: Record<string, number>;
 };

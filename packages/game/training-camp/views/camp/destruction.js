@@ -672,14 +672,18 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
         }
         b.walls = walls;
         // a wall keeps only the cells its piece's surface covers (a gable stays a triangle, a bunker's slits open)
-        for (const w of walls) if (w.shape) carve(w.wall, w.shape);
+        for (const w of walls) { if (w.shape) carve(w.wall, w.shape); w.wall.mark(); }
         // skins seen before the walls existed (pieces come in any order): drop those on a wall too
         for (let i = rest.length - 1; i >= 0; i--) if ((Math.min(...rest[i].size) < .03 || (b.copy && Math.max(...rest[i].size) < 1.2)) && walls.some(w => onWall(w.wall, rest[i]))) rest.splice(i, 1);
         b.st = new Structure(rest, { ground: (x, z, y) => range.ground(x, z, y === undefined ? (b.floor ?? Infinity) + .3 : y + .3), holds: q => walls.some(w => w.wall.holds(q)), onloose, link: .06 });
         for (const q of b.st.pieces) whole.add(q);
-        for (const pt of b.parts) hide?.(pt.name);
-        if (b.copy) { hidden.add(b.copy); replace = true; }
-        range.removeSolids(s => s.name.startsWith(b.base.replace(/\.\d+$/, '')) && s.max[0] > b.lo[0] - .5 && s.min[0] < b.hi[0] + .5 && s.max[2] > b.lo[2] - .5 && s.min[2] < b.hi[2] + .5);
+        // the model stays drawn until something really breaks (a cell or piece gone): a hit alone changes no look
+        b.start = b.walls.map(w => w.wall.version).join() + '/' + b.st.version;
+        // its authored solids stay as they are: holes get cut out of them later (resolidB), nothing is guessed
+        const mine = s => s.name.startsWith(b.base.replace(/\.\d+$/, '')) && s.max[0] > b.lo[0] - .5 && s.min[0] < b.hi[0] + .5 && s.max[2] > b.lo[2] - .5 && s.min[2] < b.hi[2] + .5;
+        b.orig = range.solids.filter(mine);
+        b.solids = [...b.orig];
+        b.first = new Set(b.st.pieces);
         resolidB(b);
         return b;
     }
@@ -706,23 +710,41 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
         b.st.recheck();
     }
 
-    /** the walls' live runs and the pieces as range solids */
+    /** the authored solids minus the holes: broken wall cells and pieces gone since wake (one box cut = up to 6 boxes) */
     function resolidB(b) {
+        if (!b.shown) return;
         const v = b.walls.map(w => w.wall.version).join() + '/' + b.st.version;
         if (v === b.version) return;
         b.version = v;
-        const mine = new Set(b.solids);
-        range.removeSolids(s => mine.has(s));
-        b.solids = [];
-        const add = (at, size, rotation) => {
-            const corners = [];
-            for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) { const d = rot(rotation, [x * size[0], y * size[1], z * size[2]]); corners.push([d[0] + at[0], d[1] + at[1], d[2] + at[2]]); }
-            const s = { name: `bld ${b.id}`, min: [0, 1, 2].map(i => Math.min(...corners.map(c => c[i]))), max: [0, 1, 2].map(i => Math.max(...corners.map(c => c[i]))), surface: 'wood' };
-            b.solids.push(s);
-            range.addSolid(s);
+        const aabb = (at, size, rotation) => {
+            const c = [];
+            for (const x of [-.5, .5]) for (const y of [-.5, .5]) for (const z of [-.5, .5]) { const d = rot(rotation, [x * size[0], y * size[1], z * size[2]]); c.push([d[0] + at[0], d[1] + at[1], d[2] + at[2]]); }
+            return { min: [0, 1, 2].map(i => Math.min(...c.map(p => p[i]))), max: [0, 1, 2].map(i => Math.max(...c.map(p => p[i]))) };
         };
-        for (const w of b.walls) for (const q of w.wall.boxes()) add(q.at, q.size, q.rotation);
-        for (const p of b.st.pieces) if (Math.max(...p.size) > .3) add(p.at, p.size, p.rotation);
+        const holes = [];
+        for (const w of b.walls) for (const q of w.wall.holes()) {
+            // through the whole wall's depth (an authored solid may be thicker than the cell)
+            holes.push(aabb(q.at, [q.size[0], q.size[1], q.size[2] + 1.2], q.rotation));
+        }
+        for (const p of b.first) if (!b.st.pieces.has(p)) holes.push(aabb(p.at, p.size, p.rotation));
+        let out = b.orig.map(s => ({ ...s }));
+        for (const h of holes) {
+            const next = [];
+            for (const s of out) {
+                if ([0, 1, 2].some(i => h.max[i] <= s.min[i] || h.min[i] >= s.max[i])) { next.push(s); continue; }
+                // slice off what sticks out of the hole, axis by axis; the middle (inside the hole) goes
+                let lo = [...s.min], hi = [...s.max];
+                for (let i = 0; i < 3; i++) {
+                    if (h.min[i] > lo[i]) { const m = [...hi]; m[i] = h.min[i]; next.push({ ...s, min: [...lo], max: m }); lo[i] = h.min[i]; }
+                    if (h.max[i] < hi[i]) { const m = [...lo]; m[i] = h.max[i]; next.push({ ...s, min: m, max: [...hi] }); hi[i] = h.max[i]; }
+                }
+            }
+            out = next.filter(s => [0, 1, 2].every(i => s.max[i] - s.min[i] > .01));
+        }
+        const old = new Set(b.solids);
+        range.removeSolids(s => old.has(s));
+        b.solids = out;
+        for (const s of out) range.addSolid(s);
     }
     const buildingOf = (name, at) => name.startsWith('bld ') ? buildings[+name.slice(4)] :
         buildings.find(b => name.startsWith(b.base.replace(/\.\d+$/, '')) && at[0] > b.lo[0] - 1 && at[0] < b.hi[0] + 1 && at[2] > b.lo[2] - 1 && at[2] < b.hi[2] + 1);
@@ -903,6 +925,12 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
             }
             for (const b of buildings) {
                 if (!b.st) continue;
+                if (!b.shown) {
+                    if (b.walls.map(w => w.wall.version).join() + '/' + b.st.version === b.start) continue;
+                    b.shown = true;
+                    for (const pt of b.parts) hide?.(pt.name);
+                    if (b.copy) { hidden.add(b.copy); replace = true; }
+                }
                 for (const w of b.walls) {
                     if (w.version !== w.wall.version) {
                         const mb = new MeshBuilder();

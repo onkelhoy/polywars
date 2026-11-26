@@ -12,12 +12,17 @@
         <aside>
             <h1>painterly</h1>
             <label><input id="on" type="checkbox" checked /> on</label>
-            <label>mode <select id="mode"><option>anisotropic</option><option>plain</option></select></label>
+            <label>mode <select id="mode"><option>strokes</option><option>anisotropic</option><option>plain</option></select></label>
             <label>radius <input id="radius" type="range" min="1" max="12" step="1" value="5" /></label>
             <label>sharpness <input id="sharpness" type="range" min="1" max="18" step="1" value="8" /></label>
             <label>stretch <input id="alpha" type="range" min=".2" max="4" step=".1" value="1" /></label>
             <label>colour shift <input id="shift" type="range" min="0" max="1" step=".05" value=".6" /></label>
             <label>saturation <input id="saturation" type="range" min="0" max="2" step=".05" value="1.1" /></label>
+            <label>light bands <input id="posterize" type="range" min="0" max="8" step="1" value="0" /></label>
+            <label>stroke size (m) <input id="size" type="range" min=".05" max="1" step=".05" value=".5" /></label>
+            <label>stroke jitter <input id="jitter" type="range" min="0" max=".4" step=".01" value=".12" /></label>
+            <label>stroke length <input id="stretch" type="range" min="1" max="4" step=".1" value="1.8" /></label>
+            <label>ragged <input id="ragged" type="range" min="0" max="1" step=".05" value=".5" /></label>            <label>strokes amount <input id="amount" type="range" min="0" max="1" step=".05" value=".4" /></label>
         </aside>
     </pw-viewport>
 </body>

@@ -10,7 +10,7 @@ export const DEFAULTS: ScatterOptions = {
     fade: .15,
     lods: [.005, .105, .21, .42, .63],
     wind: { direction: [1, .3], strength: .03 },
-    surface: { bands: 3, soft: .35, grit: .04 },
+    surface: { bands: 3, soft: .35 },
     gloss: {},
 };
 

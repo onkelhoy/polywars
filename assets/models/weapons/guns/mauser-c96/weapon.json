@@ -2,5 +2,9 @@
     "model": "model.glb",
     "action": "pistol",
     "sounds": "mauser-c96",
-    "scopes": []
+    "scopes": [],
+    "points": {
+        "grip": [0, -0.0541, 0.0456],
+        "bolt": [0, 0.0159, 0.144]
+    }
 }

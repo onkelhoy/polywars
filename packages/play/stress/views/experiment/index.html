@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Stress | meter</title>
+<style>body{font:14px monospace;background:#111;color:#ddd;padding:20px} #bar{height:24px;background:#333;width:400px} #fill{height:100%;background:#c93;width:0} .panic #fill{background:#e33} button{margin:4px}</style>
+<script defer type="module" src="main.js"></script></head>
+<body><h1>Stress meter</h1>
+<div id="bar"><div id="fill"></div></div><p id="txt"></p>
+<button data-e='{"kind":"blast","distance":5}'>blast 5 m</button><button data-e='{"kind":"blast","distance":15}'>blast 15 m</button>
+<button data-e='{"kind":"snap","distance":.5}'>snap .5 m</button><button data-e='{"kind":"hit","damage":.2}'>hit 20%</button>
+<label><input type="checkbox" id="close"> enemy at 3 m</label>
+</body></html>

@@ -2,5 +2,11 @@
     "model": "model.glb",
     "action": "pistol",
     "sounds": "m1911",
-    "scopes": []
+    "scopes": [],
+    "points": {
+        "grip": [0, -0.0527, 0.0415],
+        "magBottom": [0, -0.0696, 0.0703],
+        "mag": [0, -0.0277, 0.0703],
+        "bolt": [0, 0.0173, 0.103]
+    }
 }

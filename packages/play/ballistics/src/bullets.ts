@@ -15,7 +15,11 @@ export class Bullets {
     gravity = GRAVITY;
     private left = 0;
 
-    constructor(private cast: Cast) { }
+    /**
+     * `stride`: steps per cast (the cast spans the chord of that many steps). 1 = every step; fast rounds in
+     * numbers (aircraft guns) take 8 or so: same flight, an eighth of the casts.
+     */
+    constructor(private cast: Cast, private stride = 1) { }
 
     fire(shot: Shot): Bullet {
         const d = shot.direction, s = shot.speed;
@@ -47,7 +51,11 @@ export class Bullets {
         v[0] *= slow; v[1] = v[1] * slow - this.gravity * dt; v[2] *= slow;
         const to: Vec3 = [p[0] + v[0] * dt, p[1] + v[1] * dt, p[2] + v[2] * dt];
         b.previous[0] = p[0]; b.previous[1] = p[1]; b.previous[2] = p[2];
-        const hit = this.cast(p, to);
+        const m = (b as any).mark ??= [p[0], p[1], p[2]];
+        (b as any).n = ((b as any).n ?? 0) + 1;
+        const last = b.age + dt >= (b.life ?? 3);
+        const hit = ((b as any).n >= this.stride || last) ? this.cast(m, to) : null;
+        if ((b as any).n >= this.stride) { (b as any).n = 0; m[0] = to[0]; m[1] = to[1]; m[2] = to[2]; }
         if (hit)
         {
             b.travelled += Math.hypot(to[0] - p[0], to[1] - p[1], to[2] - p[2]) * hit.t;

@@ -135,6 +135,10 @@ export class ViewModel {
         const rs = this.rise.value;
         const kick = multiply(mat4(), compose(mat4(), g[0], g[1] + rs[2], g[2] + rc[1], rc[2] + rs[1], rc[0] + rs[0], rc[3] - rs[1] * .5), compose(mat4(), -g[0], -g[1], -g[2]));
         multiply(this.matrix, this.matrix, kick);
+        // the hands' work on the gun (a reload rolls the well over, a slap jolts it): round the grip, set by the host
+        const ht = this.handTilt;
+        if (ht.roll || ht.pitch || ht.yaw || ht.lift[0] || ht.lift[1] || ht.lift[2])
+            multiply(this.matrix, this.matrix, multiply(mat4(), compose(mat4(), g[0] + ht.lift[0], g[1] + ht.lift[1], g[2] + ht.lift[2], ht.yaw, ht.pitch, ht.roll), compose(mat4(), -g[0], -g[1], -g[2])));
         this.base.set(this.matrix);
         // the world in the way: turned aside / back / tucked round the grip
         this.blocked.update(dt);
@@ -152,6 +156,8 @@ export class ViewModel {
             multiply(this.matrix, D, this.matrix);
         }
     }
+    /** extra turn (rad) + shift (m, gun space) round the grip from the hands (`@polywar/gun-hands` tilt) */
+    handTilt: { roll: number; pitch: number; yaw: number; lift: Vec3 } = { roll: 0, pitch: 0, yaw: 0, lift: [0, 0, 0] };
     /** 0..1 the gun in the off hand only (dipped low left): the host eases it */
     offhand = 0;
     /** where the fore hand holds it then (camera space) and the turn round it (yaw, pitch, roll rad) */

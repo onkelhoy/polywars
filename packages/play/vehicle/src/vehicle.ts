@@ -68,6 +68,8 @@ export class Vehicle {
     private corners: Vector3[];
     /** spec `points` from the centre of mass */
     private points: Vector3[];
+    /** the hard points' world spots a step ago (swept hits) */
+    private pointsWas: number[][] = [];
     // scratch (the step loop allocates nothing)
     private up = new Vector3(0, 0, 0);
     private nose = new Vector3(0, 0, 0);
@@ -164,11 +166,24 @@ export class Vehicle {
         this.place(this.body.position.x, this.body.position.z, Math.atan2(-n[0], -n[2]));
     }
 
+    /** where solids should be gathered round: the body, plus its hard points and a little ahead when it has any (wings) */
+    reach(): ArrayLike<number>[] {
+        const b = this.body, out: ArrayLike<number>[] = [b.position];
+        if (!this.points.length) return out;
+        const v = b.velocity, t = .15;
+        for (const c of this.points)
+        {
+            const w = this.toWorld([c[0] + this.com[0], c[1] + this.com[1], c[2] + this.com[2]]);
+            out.push(w, [w[0] + v.x * t, w[1], w[2] + v.z * t]);
+        }
+        return out;
+    }
+
     /** alone: steps its own world. Shared: use `Vehicles.update` */
     update(dt: number, input: DriveInput = { throttle: 0, steer: 0 }) {
         const step = this.world.timestep;
         this.left += Math.min(dt, .25);
-        this.solids.gather([this.body.position]);
+        this.solids.gather(this.reach());
         while (this.left >= step)
         {
             this.left -= step;
@@ -402,6 +417,19 @@ export class Vehicle {
                 const fy = Math.max(0, kc * depth - cc * pv[1]), rub = spec.mass * .5 * Math.min(1, fy / (spec.mass * G));
                 this.push(r, set(force, -pv[0] * rub, fy, -pv[2] * rub));
             }
+            // fast: the point may skip clean through a thin solid (a tree, a post) in one step: a segment test from
+            // where it was, a hit is a crash at the point's speed
+            const i = this.points.indexOf(c), was = this.pointsWas[i];
+            if (was && this.calm <= 0)
+                for (const s of this.solids.solids)
+                    if (segmentBox(was, corner, s.min, s.max) && !inside(was, s.min, s.max))
+                    {
+                        pointVelocity(b, r, pv);
+                        const sp = Math.hypot(pv[0], pv[1], pv[2]);
+                        if (sp > this.crashAt) { this.calm = 1; this.crashVelocity.set(b.velocity); this.oncrash?.(sp, sp); }
+                        break;
+                    }
+            (this.pointsWas[i] ??= [0, 0, 0]).splice(0, 3, corner[0], corner[1], corner[2]);
             for (const s of this.solids.solids)
             {
                 let axis = -1, d = Infinity, sign = 0;
@@ -575,4 +603,23 @@ function pivot<T extends M16>(out: T, p: Point, lift: number): T {
         out[12 + i] = p[i] + (i === 1 ? lift : 0) - (out[i] * p[0] + out[4 + i] * p[1] + out[8 + i] * p[2]);
     out[15] = 1;
     return out;
+}
+
+/** the segment a -> b crosses the box (slabs) */
+function segmentBox(a: ArrayLike<number>, b: ArrayLike<number>, min: ArrayLike<number>, max: ArrayLike<number>) {
+    let t0 = 0, t1 = 1;
+    for (let k = 0; k < 3; k++)
+    {
+        const d = b[k] - a[k];
+        if (Math.abs(d) < 1e-9) { if (a[k] < min[k] || a[k] > max[k]) return false; continue; }
+        let u = (min[k] - a[k]) / d, w = (max[k] - a[k]) / d;
+        if (u > w) [u, w] = [w, u];
+        t0 = Math.max(t0, u); t1 = Math.min(t1, w);
+        if (t0 > t1) return false;
+    }
+    return true;
+}
+
+function inside(p: ArrayLike<number>, min: ArrayLike<number>, max: ArrayLike<number>) {
+    return p[0] > min[0] && p[0] < max[0] && p[1] > min[1] && p[1] < max[1] && p[2] > min[2] && p[2] < max[2];
 }

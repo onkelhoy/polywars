@@ -2,11 +2,7 @@
     "model": "model.glb",
     "action": "semi",
     "sounds": "gewehr-43",
-    "scopes": [
-        "scope-1",
-        "scope-2",
-        "scope-3"
-    ],
+    "scopes": ["scope-1", "scope-2", "scope-3"],
     "points": {
         "muzzle": [0, 0.0567, -0.565],
         "front": [0, 0.0988, -0.5321],
@@ -16,6 +12,7 @@
         "fore": [0, 0.0115, -0.035],
         "eject": [0.012, 0.0668, 0.165],
         "mount": [0, 0.0668, 0.165],
-        "notch": [0, 0.086, 0.0993]
+        "notch": [0, 0.086, 0.0993],
+        "bolt": [-0.03, 0.0316, 0.155]
     }
 }

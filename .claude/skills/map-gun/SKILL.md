@@ -5,6 +5,8 @@ description: Map a gun the owner rigged in Blender (assets/models/weapons/guns/<
 
 # Map a gun
 
+**Workshop first:** all guns live in `assets/models/weapons/guns/guns.workshop.blend` (collection `<id>`: mesh, `<id>.rig`, clips `<id>.<clip>`, hands rig `<id>.hands` with `<id>.hands.<clip>`). Export: `Blender -b <workshop> -P tools/blender/packs/gun-export.py [-- <id> ...]` -> `<id>/model.glb` + `model.hands.json`. Palette: `gun-palette.py` (one `gun` material). The per gun blend steps below are the old path.
+
 Owner rigs + animates in Blender; we export and map.
 Files per gun folder `assets/models/weapons/guns/<id>/`: `<id>.model.blend`, `<id>.model.glb`, `<id>.weapon.json`. Never edit the owner's animations; ask if something is missing.
 

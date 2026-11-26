@@ -65,8 +65,12 @@ ASSET_VEHICLES = {
     "vehicles/ww2-motorcycle/model": ("ww2-motorcycle", -math.pi / 2),
     "vehicles/ww2-tank/model": ("ww2-tank", -math.pi / 2),
     "vehicles/ww2-fighter/model": ("ww2-fighter", math.pi / 2),
+    "vehicles/ww2-bomber/model": ("ww2-bomber", math.pi / 2),
     # new exports (packs/challenger.py) already have the nose on +y
     "vehicles/tanks/challenger-a30/model": ("tanks/challenger-a30", 0),
+    "vehicles/planes/a6m2-zero/model": ("planes/a6m2-zero", 0),
+    "vehicles/planes/a6m3-zero/model": ("planes/a6m3-zero", 0),
+    "vehicles/planes/ki-43/model": ("planes/ki-43", 0),
 }
 # one box per object, whatever its parts
 LUMPS = ("Rock.", "Sandbag", "Crate", "Barrel", "Flag stone", "Fence barbed", "Tank ", "Truck ", "Motorbike ", "Artillery ", "Fighter ", "Bomber")
