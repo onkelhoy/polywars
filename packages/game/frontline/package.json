@@ -67,7 +67,12 @@
     "@polywar/aircraft": "*",
     "@polywar/vehicle-audio": "*",
     "@polywar/impacts": "*",
-    "@polywar/health": "*"
+    "@polywar/health": "*",
+    "@polywar/bots": "*",
+    "@polywar/weapons": "*",
+    "@polywar/lobby": "*",
+    "@polywar/room": "*",
+    "@polywar/net": "*"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

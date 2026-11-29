@@ -10,13 +10,18 @@ import { World } from '@polywar/world';
 import { linear } from '@polywar/terrain-material';
 import { Player } from '@polywar/player';
 import { CHARACTERS } from '@polywar/characters';
+import { GUNS as GUN_SPECS } from '@polywar/weapons';
 import { Vehicles } from '@polywar/vehicle';
 import { castGround, nearest } from '@polywar/ballistics';
 // shared with the camp until they move into packages of their own
 import { planes as planeSetup } from '../../../training-camp/views/camp/plane.js';
 import { campHealth } from '../../../training-camp/views/camp/health.js';
+import { war as warSetup } from './war.js';
 
 const $ = s => document.querySelector(s);
+// the game's setup: ?mode=war|flight|walk&guns=a,b,c&quality=..&sense=.. (the menu writes it, a new game reloads)
+const q = new URLSearchParams(location.search);
+const MODE = q.get('mode') ?? 'war', GUNS = (q.get('guns') ?? 'kar98k,m1911,mp40').split(','), QUALITY = q.get('quality') ?? 'medium';
 const demo = $('pw-viewport');
 await demo.ready;
 const layer = demo.layer, gl = layer.gl;
@@ -30,7 +35,7 @@ const SKY = [...renderer.light.fogColor.map(c => Math.pow(c, 1 / 2.2)), 1];
 const t0 = performance.now();
 const nature = await loadNature();
 const hash = decodeURIComponent(location.hash.slice(1));
-const world = new World(layer, renderer, nature, hash || {}, { quality: 'medium' });
+const world = new World(layer, renderer, nature, hash || {}, { quality: QUALITY });
 window.world = world;
 const { terrain } = world;
 terrain.onprogress = p => { $('#info').value = `generating · ${p.stage} ${(p.done * 100).toFixed(0)}%`; };
@@ -56,15 +61,19 @@ const cars = (field?.parking ?? []).map(p => {
 window.cars = cars;
 
 // ---- the player ----
-const shots = nearest((from, to) => castGround(ground, from, to, 2), fleet.cast);
+// rounds: ground + planes (bots see / shoot through this), and the bots' bodies for your rounds
+const groundShots = nearest((from, to) => castGround(ground, from, to, 2), fleet.cast);
+let fight;
+const shots = nearest(groundShots, (from, to) => fight?.cast(from, to) ?? null);
 const carMatrix = Matrix4.create();
 const drawCars = () => { for (const c of cars) c.model.draw(renderer, c.car.matrix(carMatrix)); };
 const player = new Player(layer, renderer, {
     ground, cast: shots,
-    scene: view => { world.draw(view, renderer.light, demo.time); drawCars(); },
+    scene: view => { world.draw(view, renderer.light, demo.time); drawCars(); fight?.draw(); },
     character: CHARACTERS['ww2-soldier-us'].url,
-    guns: ['kar98k', 'm1911', 'mp40'],
-}, { exit: () => document.body.classList.remove('playing') }, spawn);
+    guns: GUNS,
+    sensitivity: +(localStorage.getItem('polywar.sense') ?? 1),
+}, { exit: () => document.body.classList.remove('playing'), hit: (bullet, hit) => fight?.hit(bullet, hit) }, spawn);
 window.player = player;
 await player.ready;
 const planes = planeSetup({ cars, player, shots, nades: undefined, range: { ground }, hit: () => {} });
@@ -72,6 +81,8 @@ window.planes = planes;
 const hurt = campHealth({ player, range: { cast: shots }, spawn, dev: false });
 window.health = hurt.health;
 planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
+fight = MODE !== 'war' ? undefined : await warSetup({ gl, renderer, ground, world, player, hurt, shots: groundShots, spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url] });
+window.fight = fight;
 
 // ---- getting in / out ----
 let driving, seatCam = false;
@@ -130,10 +141,20 @@ const seat = {
         fleet.update(dt, inputs);
         planes.update(dt, driving);
         hurt.update(dt);
+        fight?.update(dt);
         if (driving) { player.impacts.update(dt); flyCamera(c, dt); }
         else walkCam.update(c, dt);
     },
     destroy: () => walkCam.destroy?.(),
+};
+// ---- the menu (Esc): mode, guns, quality, mouse; a new game reloads with them ----
+const gunNames = Object.entries(GUN_SPECS).map(([id, g]) => `<option value="${id}">${g.name}</option>`).join('');
+['gun1', 'gun2', 'gun3'].forEach((id, i) => { $('#' + id).innerHTML = gunNames; $('#' + id).value = GUNS[i] ?? GUNS[0]; });
+$('#mode').value = MODE; $('#quality').value = QUALITY; $('#sense').value = localStorage.getItem('polywar.sense') ?? 1;
+$('#sense').oninput = e => { localStorage.setItem('polywar.sense', e.target.value); if (player.setting) player.setting.sensitivity = +e.target.value; };
+$('#apply').onclick = () => {
+    const p = new URLSearchParams({ mode: $('#mode').value, guns: ['gun1', 'gun2', 'gun3'].map(id => $('#' + id).value).join(','), quality: $('#quality').value });
+    location.href = `?${p}#${$('#code').value}`; location.reload();
 };
 $('#play').disabled = false;
 $('#play').onclick = () => {
@@ -141,19 +162,23 @@ $('#play').onclick = () => {
     layer.camera = new Camera({ near: .2, far: 40000, controllers: [seat] });
 };
 demo.look([spawn[0] - 30, spawn[1] + 14, spawn[2] + 30], spawn);
+// free flight: straight into the first plane
+if (MODE === 'flight' && cars[0]) { $('#play').onclick(); enter(cars[0]); }
 
 // ---- loop ----
 demo.tick = () => {
     if (!document.body.classList.contains('playing')) return;
     const g = player.gun;
     if (driving) { $('#prompt').value = 'E get out (stopped) · V cockpit / chase · W / S throttle · mouse / arrows pitch · A / D roll · hold click fire'; $('#ammo').value = planes.hud(driving); return; }
-    $('#prompt').value = nearPlane() ? 'E  fly the fighter' : '';
+    const n = fight?.count, d = fight && Math.round(Math.hypot(fight.post.x - player.mover.feet[0], fight.post.z - player.mover.feet[2]));
+    $('#prompt').value = (nearPlane() ? 'E  fly the fighter\n' : '') + (fight ? `enemy outpost ${d} m · axis ${n.axis} · allies ${n.allies}${n.axis ? '' : ' · OUTPOST TAKEN'}` : '');
     $('#ammo').value = `${g.spec.name}\n${g.reloading > 0 ? 'reloading…' : `${g.rounds} / ${g.spec.magazine}`}`;
 };
 demo.draw = camera => {
     renderer.begin(camera, SKY);
     world.draw(camera, renderer.light, demo.time);
     drawCars();
+    fight?.draw();
     if (!document.body.classList.contains('playing')) { renderer.reset(); return; }
     if (driving) { player.impacts.draw(camera); renderer.reset(); }
     else player.draw(camera);
