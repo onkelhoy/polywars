@@ -17,7 +17,7 @@ Work the phases in order, the tasks in each phase top down. One line status afte
 ## Phase 1: package restructure
 Goal: folders say what a package is for; the owner can read one file to know what each package does. Package names (`@polywar/x`) stay unless a rename is listed.
 
-### 1.1 [ ] PACKAGES.md
+### 1.1 [x] PACKAGES.md
 - **Where**: new `PACKAGES.md` in the repo root.
 - **Do**: one line per package: name, folder, what it does (one sentence, plain words), headless or client. Read each package's README / `src/index.ts` to write it. Group by the new folders below (write the new folder even before moving).
 - **Done when**: every `packages/**/package.json` has a line.
