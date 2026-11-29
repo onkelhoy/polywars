@@ -66,7 +66,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 ## Phase 4: game modes as packages
 Split `packages/game/frontline` (main.js does everything now) into a shared session + one package per mode. All via `npm run create`.
 
-### 4.1 [ ] `@polywar/session` (games/session)
+### 4.1 [x] `@polywar/session` (games/session)
 - **Do**: move from frontline `views/play/main.js`: world load (from settings), player, health, planes / vehicles, doors, HUD base, pause menu, online sync (`sync.js`), wildlife setup. API: `const s = await session(settings)`; `s.tick(fn)`, `s.hud`, `s.world`, `s.player`.
 - **Done when**: frontline play still works on top of it.
 

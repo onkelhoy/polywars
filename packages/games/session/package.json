@@ -1,0 +1,92 @@
+{
+  "name": "@polywar/session",
+  "description": "Shared game session: world, player, planes, doors, HUD, pause menu, online sync, wildlife",
+  "keywords": [
+    "papit",
+    "game",
+    "session"
+  ],
+  "version": "0.0.1",
+  "scripts": {
+    "build": "npx @papit/build -- --error --ancestors",
+    "watch": "tsc -w",
+    "start": "npx @papit/server --info --live",
+    "preversion": "papit-version",
+    "postversion": "papit-version"
+  },
+  "main": "./lib/bundle.js",
+  "types": "./lib/bundle.d.ts",
+  "type": "module",
+  "files": [
+    "asset/",
+    "lib/"
+  ],
+  "exports": {
+    ".": {
+      "import": "./lib/bundle.js",
+      "types": "./lib/bundle.d.ts"
+    }
+  },
+  "author": "henry",
+  "private": false,
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/henry/polywar/tree/main/packages/games/session",
+  "bugs": {
+    "url": "https://github.com/henry/polywar/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/henry/polywar.git",
+    "directory": "packages/games/session"
+  },
+  "sideEffects": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@polywar/viewport": "*",
+    "@papit/game-engine": "*",
+    "@polywar/renderer": "*",
+    "@papit/matrix": "*",
+    "@polywar/nature-assets": "*",
+    "@polywar/world": "*",
+    "@polywar/terrain-material": "*",
+    "@polywar/player": "*",
+    "@polywar/characters": "*",
+    "@polywar/vehicle": "*",
+    "@polywar/ballistics": "*",
+    "@polywar/aircraft": "*",
+    "@polywar/vehicle-audio": "*",
+    "@polywar/impacts": "*",
+    "@polywar/health": "*",
+    "@polywar/weapons": "*",
+    "@polywar/net": "*",
+    "@polywar/animal": "*",
+    "@polywar/doors": "*",
+    "@papit/quaternion": "*",
+    "@polywar/building-builder": "*"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "playwright": "1.64.1",
+    "typescript": "5.9.3",
+    "@papit/theme": "*",
+    "@papit/translator": "*",
+    "@papit/codeblock": "*"
+  },
+  "browserslist": [
+    "defaults",
+    "not IE 11",
+    "not dead"
+  ],
+  "papit": {
+    "publish": true,
+    "type": "browser",
+    "main": "session",
+    "htmlprefix": "pw"
+  }
+}

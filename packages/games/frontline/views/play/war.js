@@ -5,7 +5,7 @@ import { Bots } from '@polywar/bots';
 import { Bullets } from '@polywar/ballistics';
 import { Matrix4 } from '@papit/matrix';
 import { jeeps as jeepSetup } from './jeeps.js';
-import { soldier } from './soldier.js';
+import { soldier } from '@polywar/session';
 
 /** a bot's round: 7.92 mm ball, ~3500 J at the muzzle */
 const ROUND = { speed: 760, drag: .0011, life: 2.5, mass: .0128 };
