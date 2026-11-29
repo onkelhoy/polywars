@@ -32,6 +32,8 @@ export class Aircraft {
     /** load factor (lift / weight) */
     g = 1;
     stalled = false;
+    /** a wing shot off: -1 the left gone .. 1 the right gone (0 both on): lift falls, it rolls onto the lost side */
+    wingLoss = 0;
     /** 0..1 wing tip vapour */
     vapour = 0;
     /** steady wind (world, m/s); gusts come on top */
@@ -118,7 +120,7 @@ export class Aircraft {
             // lift at right angles to the air flow, in the plane's symmetry plane
             const ld = set(this.ld, right[1] * air[2] - right[2] * air[1], right[2] * air[0] - right[0] * air[2], right[0] * air[1] - right[1] * air[0]);
             ld.divide(V);
-            const L = qd * S * cl, D = qd * S * cd, Y = -qd * 4.5 * this.beta;
+            const L = qd * S * cl * (1 - .55 * Math.abs(this.wingLoss)), D = qd * S * cd, Y = -qd * 4.5 * this.beta;
             b.applyForce({
                 x: ld[0] * L - air[0] / V * D + right[0] * Y,
                 y: ld[1] * L - air[1] / V * D + right[1] * Y,
@@ -149,7 +151,9 @@ export class Aircraft {
         const pitch = fc * c.pitch * s.elevator - f * 10 * (this.alpha - .03) - 3 * fs * pr + f * bump(2);
         const roll = fc * c.roll * s.aileron - 3 * fs * p - f * 1.5 * this.beta + f * this.drop * 2.5 + f * bump(6) * 4;
         const yaw = -fc * c.yaw * s.rudder - f * 4 * this.beta - 1.5 * fs * r + f * bump(9);
-        const help = s.assist * clamp((V - 22) / 30, 0, 1);
+        const help = s.assist * clamp((V - 22) / 30, 0, 1) * (1 - Math.abs(this.wingLoss));
+        // a wing gone: the other one's lift rolls it hard onto the lost side
+        om.x += fwd[0] * this.wingLoss * fc * 2.2 * dt; om.y += fwd[1] * this.wingLoss * fc * 2.2 * dt; om.z += fwd[2] * this.wingLoss * fc * 2.2 * dt;
         // arcade: the controls ask for turn rates (pitch / roll / yaw rad/s), reached fast; the real moments fade out
         const tp = c.pitch * s.rates[0], tr = c.roll * s.rates[1], ty = -c.yaw * s.rates[2], snap = Math.min(1, dt * 9);
         const dp = (1 - help) * pitch * dt + help * (tp - pr) * snap, dr = (1 - help) * roll * dt + help * (tr - p) * snap, dy = (1 - help) * yaw * dt + help * (ty - r) * snap;

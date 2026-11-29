@@ -454,7 +454,7 @@ const dust = new Dust({
 });
 window.dust = dust;
 window.cars = cars;
-for (const c of cars) c.car.oncrash = (speed, impact) => thrown(c, speed, impact);
+for (const c of cars) c.car.oncrash = (speed, impact) => { harm?.crash(c, impact); thrown(c, speed, impact); };
 const chase = { yaw: 0, pos: [0, 0, 0], look: [0, 0] };
 /** the tank gun (set up after the grenades: it uses their explosions) */
 let gun;
@@ -492,14 +492,14 @@ function drawCars() {
         if (sw) m.move(spec.steeringWheel.node, sw);
         const fork = car.fork(Matrix4.create());
         if (fork) m.move(spec.fork.node, fork);
-        m.draw(renderer, car.matrix(carMatrix), { tint: harm?.tint(c) }, { skip: c.lost ? GLASS.concat(c.lost) : GLASS });
+        m.draw(renderer, harm ? harm.bent(c, car.matrix(carMatrix)) : car.matrix(carMatrix), { tint: harm?.tint(c) }, { skip: c.lost ? GLASS.concat(c.lost) : GLASS });
     }
 }
 let PROP_DISC;
 function drawGlass() {
     // after the SSAO pass / grass: blend + depth state back to the renderer's
     renderer.begin(layer.camera, null);
-    for (const { car, model: m, lost } of cars) if (!lost?.includes('Window')) m.draw(renderer, car.matrix(carMatrix), {}, { only: GLASS });
+    for (const c of cars) if (!c.lost?.includes("Window")) c.model.draw(renderer, harm ? harm.bent(c, c.car.matrix(carMatrix)) : c.car.matrix(carMatrix), {}, { only: GLASS });
     // prop blur discs (planes)
     PROP_DISC ??= upload(gl, new MeshBuilder().cylinder('#8a8a86', { pitch: Math.PI / 2, scale: [1, 1, 1] }, 20).build());
     for (const c of cars) for (const d of planes?.discs(c) ?? []) renderer.draw(PROP_DISC, d.matrix, { tint: [1, 1, 1, d.alpha], unlit: true });
@@ -849,7 +849,7 @@ wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await 
     dig: (x, z, y, r) => { if (craters.blast([x, y, z], (r / .8) ** 3, y)) retile(craters.dirty()); } });
 window.wreck = wreck;
 // vehicle damage: a wreck throws its driver out
-harm = vehicleDamage({ cars, nades, fling: (...a) => wreck?.fling(...a), onwreck: c => {
+harm = vehicleDamage({ cars, nades, air: c => planes?.of(c)?.air, fling: (...a) => wreck?.fling(...a), onwreck: c => {
     if (driving !== c) return;
     const v = c.car.body.velocity;
     leave();
