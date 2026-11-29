@@ -507,6 +507,18 @@ export class Player {
         const w = this.bodyMatrix().multiply(this.body!.skeletonMatrix).multiply([b.head[0], b.head[1], b.head[2], 1]) as unknown as number[];
         return point(invertRigid(mat4(), cam), [w[0], w[1], w[2]]);
     }
+    /** camera space finger lines of the body's hand (0 right, 1 left): per finger its joints, base to tip (the editor draws them) */
+    fingersOf(side: 0 | 1): Vec3[][] | undefined {
+        const skin = this.body?.skin as unknown as SkinLike | undefined, cam = this.camera?.worldMatrix, arm = this.rigArms?.[side];
+        if (!this.bodyHolds || !skin || !cam || !arm) return undefined;
+        const toCam = invertRigid(mat4(), cam), M = this.bodyMatrix().multiply(this.body!.skeletonMatrix);
+        const put = (p: ArrayLike<number>) => { const w = M.multiply([p[0], p[1], p[2], 1]) as unknown as number[]; return point(toCam, [w[0], w[1], w[2]]); };
+        return arm.fingers.map(f => {
+            const chain: { head: ArrayLike<number>; tail: ArrayLike<number> }[] = [];
+            for (let b = skin.armature.find(f.ik) ?? null, i = 0; b && i < 3; b = b.parent, i++) chain.unshift(b);
+            return chain.length ? [...chain.map(b => put(b.head)), put(chain[chain.length - 1].tail)] : [];
+        });
+    }
     get armsLook() { return ARMS; }
     get held() { return this.carried[this.current]; }
     get gun() { return this.held?.gun; }

@@ -411,7 +411,14 @@ export class WeaponEditor {
             // the hand: palm, fingers curled round the grip, thumb; along the forearm, turned by tilt
             const [fx, fy] = pts[1], [hx, hy] = pts[2];
             const ang = Math.atan2(hy - fy, hx - fx) + (this.view === "side" ? -turn[side][0] * Math.PI / 180 : 0);
-            this.hand(g, hx, hy, ang, Math.max(8, .09 * k), colors[side], side === 1);
+            // the body's real fingers on the gun when there (7.13), else a drawn hand
+            const fingers = this.player.fingersOf(side);
+            if (fingers?.some(f => f.length))
+            {
+                g.strokeStyle = colors[side]; g.lineWidth = 2;
+                for (const f of fingers) { g.beginPath(); f.map(p => this.toScreen(p)).forEach(([x, y], n) => n ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
+            }
+            else this.hand(g, hx, hy, ang, Math.max(8, .09 * k), colors[side], side === 1);
         }
         for (const handle of this.handles())
         {
