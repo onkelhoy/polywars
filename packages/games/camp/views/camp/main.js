@@ -887,6 +887,12 @@ window.gun = gun;
 bombing = bombSetup({ gl, renderer, nades, shots, range, mixer: player.feel.mixer, bombers: cars.filter(c => c.spec.bombs).map(c => c.car), listener: () => { const p = layer.camera.position; return [p[0] ?? p.x, p[1] ?? p.y, p[2] ?? p.z]; } });
 planes = planeSetup({ cars, player, shots, nades, range, hit: (b, h) => { wreck?.hit(b, h); harm?.hit(b, h); } });
 window.planes = planes;
+// enemy fighter (?enemy, or planes.enemy(c, [x, z]) in the console): the first parked fighter goes up with a bot pilot
+planes.target = () => {
+    const b = driving?.spec.kind === 'plane' ? driving.car.body : undefined, f = player.mover.feet;
+    return b ? { at: [b.position.x, b.position.y, b.position.z], velocity: [b.velocity.x, b.velocity.y, b.velocity.z] } : { at: [f[0], f[1] + 1, f[2]], velocity: [0, 0, 0] };
+};
+if (new URLSearchParams(location.search).has('enemy')) { const c = cars.find(c => c.spec.kind === 'plane' && !c.spec.bombs); if (c) planes.enemy(c, [range.spawn[0] + 600, range.spawn[2] + 600]); }
 planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
 addEventListener('mousedown', e => { if (e.button === 0 && driving?.spec.kind === 'plane') { planes.fire(driving, true); player.feel.mixer.context.resume?.(); } });
 addEventListener('mouseup', e => { if (e.button === 0) for (const c of cars) planes.fire(c, false); });

@@ -4,7 +4,7 @@
 // steer. Air: A / D roll, W nose down, S nose up (eased in, arrows too), Q / E rudder. The mouse looks round (springs back
 // behind the plane); mouse flight (the mouse is the stick, C looks) is an option: `planes.mouseFlight` (saved). Flaps by speed. I engine, hold click fires. Wind: `planes.wind` (m/s, world), gusts `planes.gust`.
 import { Matrix4 } from '@papit/matrix';
-import { Aircraft, Guns } from '@polywar/aircraft';
+import { Aircraft, Guns, Pilot } from '@polywar/aircraft';
 import { Bullets } from '@polywar/ballistics';
 import { PlaneSound } from '@polywar/vehicle-audio';
 import { Trail } from '@polywar/impacts';
@@ -59,6 +59,7 @@ export function planes({ cars, player, shots, nades, range, hit: onhit }) {
     const aim = { yaw: 0, pitch: 0, rest: 0 };
     /** mouse flight: a virtual stick (-1..1) the mouse pushes, it centres again when the mouse rests; hold C to look round instead */
     const mstick = { pitch: 0, roll: 0 };
+    let target;
     let mouseFlight = localStorage.getItem('polywar.mouseFlight') === '1';
 
     return {
@@ -85,6 +86,21 @@ export function planes({ cars, player, shots, nades, range, hit: onhit }) {
             aim.rest += dt;
             if (aim.rest > 1) { const k = Math.exp(-dt * 3); aim.yaw *= k; aim.pitch *= k; }
         },
+        /** an enemy plane: `c` (a parked plane) up in the air `height` m over `at` [x, z], flying, a bot at the stick */
+        enemy(c, at, height = 350) {
+            const p = list.get(c);
+            if (!p) return;
+            const b = c.car.body, y = range.ground(at[0], at[1]) + height;
+            b.position.x = at[0]; b.position.y = y; b.position.z = at[1];
+            const f = nose(c), V = 85;
+            b.velocity.x = f[0] * V; b.velocity.y = 0; b.velocity.z = f[2] * V;
+            p.air.engine(true); p.air.rpm = p.air.s.idle * 3;
+            p.pilot = new Pilot(p.air);
+            c.awake = 1e9;
+            return p.pilot;
+        },
+        /** who the bots hunt: `() => ({ at, velocity })` */
+        set target(f) { target = f; },
         /** the throttle lever, 0..1 (phone slider) */
         throttle(c, v) { const p = list.get(c); if (p) p.lever = Math.max(0, Math.min(1, v)); },
         /** before the vehicles step: controls in, wheel input out (`inputs`) */
@@ -126,6 +142,15 @@ export function planes({ cars, player, shots, nades, range, hit: onhit }) {
                         if (grounded) { ctl.yaw = side || rudder; ctl.roll = 0; }
                         ctl.brake = grounded && !!k(' '); p.reverse = false;
                     }
+                }
+                else if (p.pilot && !c.dead)
+                {
+                    // a bot pilot: after the plane you fly, else you on foot
+                    const tc = target?.();
+                    p.pilot.fly(tc?.at, tc?.velocity, range.ground(c.car.body.position.x, c.car.body.position.z));
+                    p.guns.trigger = p.pilot.trigger;
+                    inputs.set(c.car, p.air.drive(true));
+                    continue;
                 }
                 else { ctl.pitch = ctl.roll = ctl.yaw = 0; p.guns.trigger = false; }
                 // backing up on the ground: the wheels pull (a tug, really), slowly
