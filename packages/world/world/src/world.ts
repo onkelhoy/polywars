@@ -128,7 +128,7 @@ export class World {
         this.settlementOptions = { castle: .3, hill: .35, off: false, ...(s.settlements ?? {}) };
         this.militaryOptions = { off: false, camp: .5, hill: .5, coast: .7, airfield: 1, ...(s.military ?? {}) };
         this.ecosystem = new Ecosystem(nature, s.ecosystem ?? {});
-        this.scatter = new Scatter(renderer, (name, lod) => modelUrl(nature, name, lod), { quality: this.v.quality });
+        this.scatter = new Scatter(renderer, (name, lod) => lod > 4 ? undefined : modelUrl(nature, name, lod), { quality: this.v.quality });
         const models = nature.base.replace(/[^/]+\/$/, "");
         this.modelsBase = models;
         this.kit = new KitDraw(renderer, kitLodUrl(models), kitKind);
@@ -362,7 +362,7 @@ export class World {
         this.dropTiles(this.fenceTiles);
         this.fenceTiles = runs.length ? this.tile([merge(runs)]) : [];
         void this.farmFences();
-        this.builtBatches.push(...P.batches(k => k.includes(":") || k === "portal" ? undefined : k, k => k.startsWith("nature/") ? "rock" : "trail"));
+        this.builtBatches.push(...P.batches(k => k.includes(":") || k === "portal" || k === "boardwalk" || k === "steps" ? undefined : k, k => k.startsWith("nature/") ? "rock" : "trail"));
     }
 
     private modelsBase = "/assets/models/";
