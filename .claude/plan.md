@@ -76,7 +76,7 @@ Flow: start screen -> pick mode (Explore / Hunt / Warfare) -> Warfare asks Offli
 - **Do**: place in the scene: a soldier (character model, idle clip), 2-3 tanks / a jeep (stylised: our vehicle models), a few trees, sandbags. 5 camera presets per screen (start: wide, far away; warfare: the soldier close; hunt: a deer / hunter; explore: landscape). Pick a preset at random on load, slow drift.
 - **Done when**: the menu view shows the scene behind the menu, a new angle on reload, < 3 s load.
 
-### 3.3 [ ] Time + light from the clock
+### 3.3 [x] Time + light from the clock
 - **Do**: `sky.setTime(local hour)` from `new Date()`; sun / moon / night light as in the world view.
 - **Done when**: at 22:00 local the menu scene is night.
 

@@ -37,7 +37,10 @@ export async function menuScene(viewport, { base = '/assets/menu/' } = {}) {
     };
     pick('start');
 
-    const state = { hour: new Date().getHours() + new Date().getMinutes() / 60 };
+    // time of day from the local clock (state.clock = false to set state.hour by hand)
+    const now = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
+    const state = { hour: now(), clock: true };
+    setInterval(() => { if (state.clock) state.hour = now(); }, 60000);
     viewport.draw = camera => {
         since += 1 / 60;
         const { eye, at } = shot, dx = at[0] - eye[0], dz = at[2] - eye[2], l = Math.hypot(dx, dz) || 1;
