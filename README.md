@@ -23,7 +23,7 @@
 ### Everyday
 | command | what it does |
 | --- | --- |
-| `npm start` | dev server (port 4000) + local signal server. Open a package's `views/` page, e.g. the camp: `/packages/game/training-camp/views/camp/` |
+| `npm start` | dev server (port 4000) + local signal server. Open a package's `views/` page, e.g. the camp: `/packages/games/camp/views/camp/` |
 | `npm run build` | build every package (`lib/`). A package's `npm run build` builds just it; the dev server serves `lib/`, so rebuild after editing `src/` |
 | `npm run create` | new package (the only way to make one) |
 | `npm run assets` | export every changed `.blend` in `assets/` to `.glb` (+ LODs), write `assets/manifest.json`, serve the asset gallery. `-- --all` re-exports all, `-- --no-serve` just exports |

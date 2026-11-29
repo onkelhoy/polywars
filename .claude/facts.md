@@ -11,7 +11,7 @@ Sections "needs in-game check" are listed as owner checks in `plan.md` (phase 0b
 - Mover colliders: `kind: "box"` (min / max with heights, optional `yaw`) or `"cylinder"`. Any other kind has no height: it blocks at every height.
 - World: `world.colliders(x, z)` (8 m grid, settlement kit pieces + `addSolids`), `world.cast(from, to)`, `World` option `swingDoors` (doors drawn by the game, `world.doorPieces`).
 - Character models face +z: draw with rotationY(yaw + pi). Bots / player: forward = (-sin yaw, -cos yaw).
-- Frontline (`packages/game/frontline/views/play`): main.js (world, player, planes, hud), war.js (bots, areas, raids), soldier.js (bot / remote body + rifle + crouch pose), jeeps.js, wildlife.js, sync.js (online), solids.js (military boxes), towndoors.js.
+- Frontline (`packages/games/frontline/views/play`): main.js (world, player, planes, hud), war.js (bots, areas, raids), soldier.js (bot / remote body + rifle + crouch pose), jeeps.js, wildlife.js, sync.js (online), solids.js (military boxes), towndoors.js.
 
 ## Military: needs check
 1. [x] Camp airstrip grass: no-grass zones over runway, apron, hangar floor, vehicle park (`range.json`).
@@ -183,6 +183,6 @@ Clouds = the sky shader layer only (puff clouds removed). weather changes over m
 ## Jeep (notes)
 - Owner tests 1-5 in the browser (sound unheard so far; dust looked streaky over the bank in the range: maybe SSAO).
 - Pieces: `tools/blender/packs/jeep.py` -> `assets/models/vehicles/willys-jeep/` (model.glb, vehicle.json: wheels, seat, eye, exit, steeringWheel axis). `@polywar/vehicle` (Vehicle, Vehicles shared world + bullet cast, NearSolids, Dust; view `drive`), `@polywar/vehicle-audio` (EngineSound; view `engine`), `@polywar/impacts` `emit`.
-- Range glue: `packages/game/training-camp/views/camp/main.js` bottom (fleet, enter / leave on E, seat / chase cam via one camera controller wrapping `player.controller`, engine per car, dust). Jeeps in range.json `vehicles` (exporter role "vehicle"; camp jeep mesh nose is -y, yaw + pi).
+- Range glue: `packages/games/camp/views/camp/main.js` bottom (fleet, enter / leave on E, seat / chase cam via one camera controller wrapping `player.controller`, engine per car, dust). Jeeps in range.json `vehicles` (exporter role "vehicle"; camp jeep mesh nose is -y, yaw + pi).
 - Math on `@papit/vector` / `quaternion` / `matrix`; own helpers only where they save allocations.
 - 6: `Player.drawSeated` + `SteeringHands` (vehicle pkg); seat / eye lowered 12 cm (window frame in view), pedal / knee offsets in range main.js `FEET` / `KNEES`.

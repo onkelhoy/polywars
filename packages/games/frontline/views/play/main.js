@@ -14,8 +14,8 @@ import { GUNS as GUN_SPECS } from '@polywar/weapons';
 import { Vehicles } from '@polywar/vehicle';
 import { castGround, nearest } from '@polywar/ballistics';
 // shared with the camp until they move into packages of their own
-import { planes as planeSetup } from '../../../training-camp/views/camp/plane.js';
-import { campHealth } from '../../../training-camp/views/camp/health.js';
+import { planes as planeSetup } from '../../../camp/views/camp/plane.js';
+import { campHealth } from '../../../camp/views/camp/health.js';
 import { war as warSetup } from './war.js';
 import { online } from './sync.js';
 import { wildlife } from './wildlife.js';
