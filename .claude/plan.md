@@ -159,7 +159,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 9.1 Gun per case picked on purpose; armory room with every gun on racks.
 - [ ] 9.2 Textured draw for distance numbers, target faces, flag (needs renderer textures, see 10.3).
 - [x] 9.3 Booth collision as boxes; tents / trees collision; mover with more than one floor per spot. (already in code: checked headless, no change)
-- [ ] 9.4 Surroundings from our packages (terrain patch, mountains, trees by weight paint); proper tree models (owner).
+- [ ] 9.4 Surroundings from our packages (terrain patch, mountains, trees by weight paint); proper tree models (owner). Rough terrain ring + mountains done (`views/camp/surroundings.js`); left: trees by weight paint (owner paints in camp.blend), tree models (owner).
 - [ ] 9.5 Leftovers: vehicle empties preview in camp.blend, fence shadow cut-out, berm rename (owner), impacts before tufts while driving, leftover meshes to camp-props.blend (owner), light decor vehicle versions, motorbike stray wheel.
 
 ## Phase 10: tech + cleanup
@@ -217,3 +217,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
   6. Online (phase net): each station a player slot.
   Questions: alone = swap seats or auto crew? Loading as a mini game or a timed hold?
 - 6.4 left: tracks scroll needs a texture or link mesh on `Tracks` (vertex colours only now, road wheels already turn). Cannon sound files: none in `assets/audio`, owner records / picks (explosion-audio `deep` meanwhile). Tank in the exported camp layout: `tools/blender/packs/camp-layout.py` `vehicles()` only places jeeps; needs the owner's Blender run.
+
+## Notes from phase 9
+- 9.4 commit 540d075 also took phase 6's unstaged main.js lines (shared file, `commit -- path`).
+- 9.2 waits for 10.3. Owner: weight paint for trees, tree models, berm rename, camp.blend vehicle empties / leftover meshes. 9.5 code items (stray wheel, decor vehicles) overlap phase 6: left.
