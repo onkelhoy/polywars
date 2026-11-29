@@ -20,12 +20,13 @@
     <aside id="menu">
         <h1>frontline</h1>
         <output id="info">generating the world…</output>
-        <p><b>click play</b> · WASD walk · shift run · mouse aim / fire · R reload · <b>E</b> plane / doors · in the plane: W / S throttle, mouse or arrows pitch, A / D roll, Q / E rudder, I engine, V cockpit, hold C look round · Esc menu</p>
+        <p><b>click play</b> · WASD walk · shift run · mouse aim / fire · R reload · <b>E</b> plane / doors · in the plane: shift / ctrl throttle, W nose down, S nose up, A / D roll, Q / E rudder, I engine, V cockpit, mouse looks · Esc menu</p>
         <label>world code <input id="code" spellcheck="false" /></label>
         <label>mode <select id="mode"><option value="war">war: take the outpost (bots)</option><option value="flight">free flight (start in a plane)</option><option value="hunter">hunter</option><option value="walk">walk (no bots)</option></select></label>
         <label>guns <select id="gun1"></select> <select id="gun2"></select> <select id="gun3"></select></label>
         <label>quality <select id="quality"><option>low</option><option selected>medium</option><option>high</option></select></label>
         <label>mouse <input id="sense" type="range" min=".3" max="2.5" step=".05" value="1" /></label>
+        <label><input id="mouseflight" type="checkbox" /> mouse flies the plane (C looks)</label>
         <div class="row"><button id="apply" type="button">new game with these</button> <a href="../online/">online…</a></div>
         <button id="play" type="button" disabled>play</button>
     </aside>

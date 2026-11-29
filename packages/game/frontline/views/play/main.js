@@ -178,6 +178,7 @@ const seat = {
 const gunNames = Object.entries(GUN_SPECS).map(([id, g]) => `<option value="${id}">${g.name}</option>`).join('');
 ['gun1', 'gun2', 'gun3'].forEach((id, i) => { $('#' + id).innerHTML = gunNames; $('#' + id).value = GUNS[i] ?? GUNS[0]; });
 $('#mode').value = MODE; $('#quality').value = QUALITY; $('#sense').value = localStorage.getItem('polywar.sense') ?? 1;
+$('#mouseflight').checked = planes.mouseFlight; $('#mouseflight').onchange = e => { planes.mouseFlight = e.target.checked; };
 $('#sense').oninput = e => { localStorage.setItem('polywar.sense', e.target.value); if (player.setting) player.setting.sensitivity = .0022 * +e.target.value; };
 $('#apply').onclick = () => {
     const p = new URLSearchParams({ mode: $('#mode').value, guns: ['gun1', 'gun2', 'gun3'].map(id => $('#' + id).value).join(','), quality: $('#quality').value });
@@ -198,7 +199,7 @@ demo.tick = () => {
     const now = performance.now(); link?.update(Math.min(.1, (now - lastTick) / 1000)); lastTick = now;
     if (!document.body.classList.contains('playing')) return;
     const g = player.gun;
-    if (driving) { $('#prompt').value = 'E get out (stopped) · V cockpit / chase · W / S throttle · mouse / arrows pitch · A / D roll · hold click fire'; $('#ammo').value = planes.hud(driving); return; }
+    if (driving) { $('#prompt').value = `E get out (stopped) · V cockpit / chase · shift / ctrl throttle · W nose down · S nose up · A / D roll · Q / E rudder${planes.mouseFlight ? ' · mouse steers (C looks)' : ' · mouse looks'} · hold click fire`; $('#ammo').value = planes.hud(driving); return; }
     const n = fight?.count, d = fight && Math.round(Math.hypot(fight.post.x - player.mover.feet[0], fight.post.z - player.mover.feet[2]));
     $('#prompt').value = (nearPlane() ? 'E  fly the fighter\n' : '') + (fight ? `outpost ${d} m (${fight.areas[0].owner}) · airfield (${fight.areas[1].owner}) · axis ${n.axis} · allies ${n.allies}${fight.news ? '\n' + fight.news : ''}` : MODE === 'hunter' && fauna ? `hunt · ${fauna.kills} down · ${fauna.sim.animals.filter(a => a.alive).length} animals` : '');
     $('#ammo').value = `${g.spec.name}\n${g.reloading > 0 ? 'reloading…' : `${g.rounds} / ${g.spec.magazine}`}`;

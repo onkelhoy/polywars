@@ -64,7 +64,9 @@ window.campModel = model;
 // placed bombers (asset empties still baked as props until the next camp bake: ASSET_VEHICLES has them now) fly
 {
     const BOMBER = 'assets/models/vehicles/ww2-bomber/model', list = range.data.props?.[BOMBER];
-    if (list) { delete range.data.props[BOMBER]; range.data.vehicles = [...(range.data.vehicles ?? []), ...list.map(([x, y, z, yaw], i) => ({ name: `Bomber ${i}`, kind: 'ww2-bomber', at: [x, y, z], yaw: yaw + Math.PI / 2 }))]; }
+    // parked nose out, on the apron in front of its hangar (its wings don't fit through the door)
+    // its baked solid box goes too (the flying bomber sat inside it: woken, the physics shot it out of the box into the sky)
+    if (list) { range.removeSolids(s => /^Bomber/.test(s.name)); delete range.data.props[BOMBER]; range.data.vehicles = [...(range.data.vehicles ?? []), ...list.map(([x, y, z, yaw], i) => { const a = yaw - Math.PI / 2, fx = x - Math.sin(a) * 45, fz = z - Math.cos(a) * 45; return { name: `Bomber ${i}`, kind: 'ww2-bomber', at: [fx, range.ground(fx, fz), fz], yaw: a }; })]; }
 }
 // ---- props (range.json `props`): each model loaded once, all copies instanced (@polywar/scatter) ----
 const props = new Scatter(renderer, (name, lod) => lod ? undefined : range.propUrl(name), { lods: [], distance: { prop: 2500 }, fade: .05, surface: { bands: 0, soft: 0 } });
