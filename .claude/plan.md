@@ -132,6 +132,14 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 6.7 Ladder climb (mover mode, hands / feet on rungs, broken rungs end it).
 - [x] 6.8 Put-down gun: real rigidbody drop, hand IK to the grip on take back.
 - [x] 6.9 Jeep: star decal (texture), roads in the camp drivable.
+- [ ] 6.10 Phase 6 leftovers (the owner does none of these: do them yourself, `.bak.blend` before saving a blend):
+  - Wings come off visibly: split each plane's wings into `Wing.L` / `Wing.R` parts by Blender script (fighter, bomber, store planes), re-export, hook them to the wing-off damage (part flies off as debris). Check the roll direction after a wing loss headless (plane rolls toward the lost side).
+  - Tank tracks scroll: a link mesh (one track link model repeated along the track path, moved by track speed) — no textures needed.
+  - Cannon sounds: make them with `@polywar/sfx-gen` (75 mm shot: sharp crack + deep boom + tail, 3 variants) into `assets/audio/`, use them for the tank gun instead of the explosion sound.
+  - Tank in the camp layout: extend `camp-layout.py` to place tanks too, run the Blender export.
+  - Plane imports: Spitfire / biplane files are not on this Mac: drop them (no task).
+  - Ladder hands + feet on the rungs: phase 7 is done, use the player body IK (hands to the rung above, feet below while climbing).
+  - Camp road edge: the 12 cm drop at the gravel road's edge: blend the road edge into the ground (ramp over ~1 m).
 
 ## Phase 7: player, guns, hands
 - [x] 7.1 Hand poses as clips (owner poses in model.blend: grip pistol / wrist / fore, mag, flat, open, trigger), blended per hand with a bone mask; replaces finger IK curl in `grip()`.
