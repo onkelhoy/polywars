@@ -1,0 +1,15 @@
+{
+    "rate": 32000,
+    "sounds": {
+        "steel": [
+            "steel-1.wav",
+            "steel-2.wav",
+            "steel-3.wav"
+        ],
+        "can": [
+            "can-1.wav",
+            "can-2.wav",
+            "can-3.wav"
+        ]
+    }
+}

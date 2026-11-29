@@ -2,7 +2,7 @@ import type { AudioMixer } from "@papit/audio";
 import type { PlayOptions, Scene, SoundsFile, Vec3, WeaponAudioOptions } from "./types";
 
 /** how far each kind of sound carries: [refDistance, rolloff, maxDistance] */
-const REACH = { shot: [6, 1, 3000], part: [1, 1.6, 60], brass: [.6, 2, 30] } as const;
+const REACH = { shot: [6, 1, 3000], part: [1, 1.6, 60], brass: [.6, 2, 30], target: [4, 1, 1500] } as const;
 
 /** 16 ways round, for the scene guess */
 const AROUND: Vec3[] = Array.from({ length: 16 }, (_, i): Vec3 => [Math.cos(i * Math.PI / 8), 0, Math.sin(i * Math.PI / 8)]);
@@ -98,6 +98,12 @@ export class WeaponAudio {
     brass(surface: string, at: Vec3, size = 1, volume = 1) {
         if (!this.files.get("brass")) return void this.load("brass");
         return this.play("brass", surface, at, "brass", { volume, rate: 1 / Math.sqrt(Math.max(.3, size)) });
+    }
+
+    /** A bullet on a target (the `targets` set): `steel` plate ping (carries far), `can` tin clank. */
+    target(kind: "steel" | "can", at: Vec3, volume = 1) {
+        if (!this.files.get("targets")) return void this.load("targets");
+        return this.play("targets", kind, at, "target", { volume });
     }
 
     private play(set: string, name: string, at: Vec3, kind: keyof typeof REACH, options: PlayOptions) {

@@ -132,3 +132,22 @@ export function voice(kind: GunVoice["kind"], action: Action, caliber: string, s
     // shot balls are round and slow off the muzzle quickly: no crack worth hearing
     return { kind, action, energy, supersonic: speed > 360 && caliber !== "12-gauge" };
 }
+
+/** What a bullet hitting a target sounds like: `steel` a plate's long bright ping (inharmonic plate modes), `can` a short tinny clank + rattle. */
+export function target(kind: "steel" | "can", seed: number) {
+    const rnd = random(seed), r = RATE;
+    if (kind === "steel")
+    {
+        const out = seconds(1.6), f = 620 + rnd() * 260;
+        band(out, r, rnd, 0, .02, 4200, 1.5, ad(.0002, .004), 1);
+        for (const [m, d, g] of [[1, .55, 1], [1.59, .42, .7], [2.14, .3, .55], [2.65, .26, .45], [3.6, .16, .3], [5.1, .08, .2]])
+            ring(out, r, .001, f * m * (1 + (rnd() - .5) * .01), d, g * .5, f * m, .01, rnd() * 6);
+        return finish(out, r, .9);
+    }
+    const out = seconds(.4), f = 1500 + rnd() * 700;
+    band(out, r, rnd, 0, .03, 3000, 2, ad(.0002, .006), 1);
+    for (const [m, d] of [[1, .06], [2.3, .04], [3.7, .025]]) ring(out, r, .001, f * m, d, .4 / m, f * m, .01, rnd() * 6);
+    // the can lands: two light knocks
+    for (const t of [.18 + rnd() * .05, .27 + rnd() * .05]) { band(out, r, rnd, t, .03, 2200, 3, ad(.0005, .01), .25); ring(out, r, t, f * 1.1, .02, .1); }
+    return finish(out, r, .7);
+}

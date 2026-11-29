@@ -1,4 +1,4 @@
-import { brass, PARTS, part, RATE, SCENES, shot, SURFACES } from "./recipes";
+import { brass, PARTS, part, RATE, SCENES, shot, SURFACES, target } from "./recipes";
 import type { GunVoice } from "./types";
 import { BOOM_SCENES, boom, tinnitus, type BoomSize } from "./explosions";
 
@@ -19,6 +19,13 @@ export function gunSet(id: string, v: GunVoice, variants = 2): SoundSet {
 export function brassSet(variants = 3): SoundSet {
     const set: SoundSet = {};
     for (const s of SURFACES) set[s] = Array.from({ length: variants }, (_, i) => brass(s, hash(`brass/${s}/${i}`)));
+    return set;
+}
+
+/** Bullet hits on targets: `steel` (plate ping), `can` (tin clank). */
+export function targetSet(variants = 3): SoundSet {
+    const set: SoundSet = {};
+    for (const k of ["steel", "can"] as const) set[k] = Array.from({ length: variants }, (_, i) => target(k, hash(`target/${k}/${i}`)));
     return set;
 }
 

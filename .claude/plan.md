@@ -153,7 +153,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 8.2 Roofs / tents give `under` in WeatherAudio; rain stops under roofs.
 - [x] 8.3 World tones per time / weather; storm towers (cumulonimbus + anvil); light fog (distance + height).
 - [x] 8.4 Explosion: own package composing smoke + debris + shock waves; ground blast side heavy, volcano debris, shock rings; knockdown poses by situation; shake through optics; ragdoll fall on big pushes. Ref GIF (dribbble 21023971), screenshot 2026-11-20 22.50.17.
-- [ ] 8.5 Steel plates ring + metal cans as targets.
+- [x] 8.5 Steel plates ring + metal cans as targets.
 
 ## Phase 9: training camp
 - [ ] 9.1 Gun per case picked on purpose; armory room with every gun on racks.

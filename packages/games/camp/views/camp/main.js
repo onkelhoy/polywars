@@ -23,6 +23,7 @@ import { TerrainMaterial, coverMap, BIOMES } from '@polywar/terrain-material';
 import { Craters } from '@polywar/craters';
 import { MeshBuilder, upload } from '@papit/game-mesh';
 import { aimLines } from './aimline.js';
+import { cans as canSetup } from './cans.js';
 import { Lights, Glow } from '@polywar/light';
 import { grenades } from './grenades.js';
 import { vehicleDamage } from './wrecks.js';
@@ -86,6 +87,7 @@ const drawWorld = view => {
     props.draw(view, performance.now() / 1000);
     for (const [m, at] of rigged) for (const a of at) m.draw(renderer, a);
     wreck?.draw();
+    tins?.draw();
     aims?.draw();
     hamlet.draw();
 };
@@ -189,7 +191,8 @@ window.grass = grass;
 // cars share one world (they hit each other); bullets hit them too
 const fleet = new Vehicles({ ground: range.ground, solids: range.colliders });
 // tents' canvas too (wreck: set up later)
-const shots = nearest(range.cast, fleet.cast, (from, to) => wreck?.cast(from, to) ?? null, hamlet.cast);
+let tins;
+const shots = nearest(range.cast, fleet.cast, (from, to) => wreck?.cast(from, to) ?? null, hamlet.cast, (from, to) => tins?.cast(from, to) ?? null);
 const closeDark = new CloseDark(layer);
 window.closeDark = closeDark;
 window.fleet = fleet;
@@ -203,7 +206,10 @@ const player = new Player(layer, renderer, {
     guns: new URLSearchParams(location.search).get('guns')?.split(',') ?? Object.keys(GUNS),
 }, {
     hit: (bullet, hit) => {
+        if (tins?.hit(bullet, hit)) return;
         if (hamlet.hit(bullet, hit)) return;
+        // steel plates ring
+        if (hit.target && hit.surface === 'metal') player.feel.audio.target('steel', hit.point);
         wreck?.hit(bullet, hit);
         harm?.hit(bullet, hit);
         if (!hit.target) return;
@@ -225,6 +231,9 @@ for (const s of range.solids)
     player.feel.world.add(new RigidBody({ shape: new Box(...size), position: { x: at[0], y: at[1], z: at[2] } }));
 }
 await player.ready;
+// tin cans on a plank by the spawn (window.tins.reset() stands them up)
+tins = canSetup({ gl, renderer, world: player.feel.world, ground: range.ground, at: [range.spawn[0] - 5, 0, range.spawn[2] - 9], audio: player.feel.audio });
+window.tins = tins;
 // ---- aim tuning (T): the player's panel ----
 tuner = new WeaponEditor(player, document.body, { active: () => document.body.classList.contains('playing') });
 
@@ -397,6 +406,7 @@ demo.draw = camera => {
     renderer.begin(camera, SKY);
     drawWorld(camera);
     drawStands();
+   
     if (document.body.classList.contains('playing')) player.draw(camera);
     else { player.impacts.draw(camera); renderer.reset(); }
 };
