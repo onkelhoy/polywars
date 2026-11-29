@@ -71,7 +71,7 @@ Flow: start screen -> pick mode (Explore / Hunt / Warfare) -> Warfare asks Offli
 - **Do**: one web component `pw-menu` with screens: start, mode, online / offline, setup, online list, room. Back button on each. Keys: Enter / Esc.
 - **Done when**: you can click through every screen in `menu/views/menu`.
 
-### 3.2 [ ] Background scene
+### 3.2 [x] Background scene
 - **Where**: a tool script `packages/tools/...` or `tools/menu-scene.mjs` that builds a small terrain (`@polywar/terrain`, 512 m, hills + trees + a road) once and saves it to `assets/menu/scene.glb` (+ `scene.json` for tree / prop placements). The menu loads only the files (no generation at runtime).
 - **Do**: place in the scene: a soldier (character model, idle clip), 2-3 tanks / a jeep (stylised: our vehicle models), a few trees, sandbags. 5 camera presets per screen (start: wide, far away; warfare: the soldier close; hunt: a deer / hunter; explore: landscape). Pick a preset at random on load, slow drift.
 - **Done when**: the menu view shows the scene behind the menu, a new angle on reload, < 3 s load.
@@ -235,3 +235,4 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 
 ## Notes from phase 7
 - 7.7 muzzle flash shape (star / cone) lives in `@polywar/impacts` `flash()` (effects, phase 8): add a `shape: "star" | "cone"` arg there; the player would pass `gun.spec.flashShape`. Not done here.
+- 3.2: `node tools/menu-scene.mjs [seed]` bakes `assets/menu/scene.glb` + `scene.json` (props, 5 cameras for start / warfare / hunt / explore). Runtime: `menu/views/menu/scene.js` (`menuScene(viewport)`, `pick(key)`). Rough: soldier idle clip holds arms out (no rifle), trees sparse.

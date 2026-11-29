@@ -60,7 +60,12 @@
     "@papit/dialog": "^0.0.17",
     "@papit/game-network": "^0.0.1",
     "@polywar/net": "*",
-    "@polywar/ping": "*"
+    "@polywar/ping": "*",
+    "@polywar/viewport": "*",
+    "@polywar/renderer": "*",
+    "@polywar/sky": "*",
+    "@papit/matrix": "*",
+    "@polywar/skeleton": "*"
   },
   "peerDependencies": {
     "react": "^19"
