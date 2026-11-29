@@ -29,7 +29,7 @@ demo.draw = camera => {
     const hour = $('#hour'), run = Number($('#clock').value);
     if (run) hour.value = (Number(hour.value) + run * dt) % 24;
     sky.setTime(Number(hour.value), Number($('#phase').value));
-    Object.assign(sky.state, { cover: ws.cover, grey: ws.grey, drift: weather.drift, base: ws.base });
+    Object.assign(sky.state, { cover: ws.cover, grey: ws.grey, drift: weather.drift, base: ws.base, storm: +(new URLSearchParams(location.search).get('storm') ?? 0) });
     sky.look.cloudScale = Number($('#scale').value);
     sky.look.bands = Number($('#bands').value);
     clear.sunDirection = sky.state.sun;

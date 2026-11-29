@@ -186,7 +186,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 ## Phase 8: effects, sky, weather
 - [x] 8.1 Wet / snowy ground on terrain + grass materials (`Precipitation.wetness` / `snowCover`).
 - [x] 8.2 Roofs / tents give `under` in WeatherAudio; rain stops under roofs.
-- [ ] 8.3 World tones per time / weather; storm towers (cumulonimbus + anvil); light fog (distance + height).
+- [x] 8.3 World tones per time / weather; storm towers (cumulonimbus + anvil); light fog (distance + height).
 - [ ] 8.4 Explosion: own package composing smoke + debris + shock waves; ground blast side heavy, volcano debris, shock rings; knockdown poses by situation; shake through optics; ragdoll fall on big pushes. Ref GIF (dribbble 21023971), screenshot 2026-11-20 22.50.17.
 - [ ] 8.5 Steel plates ring + metal cans as targets.
 

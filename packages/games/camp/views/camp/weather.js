@@ -56,7 +56,7 @@ export function campWeather({ layer, renderer, mixer, ground, blast, cover, surf
             const raw = s.storm ?? w.storm, storm = raw < .3 ? 0 : (raw - .3) / .7;
             bolts.storm = storm; bolts.base = w.base;
             bolts.update(dt);
-            Object.assign(sky.state, { cover: Math.max(w.cover, storm * .9), grey: Math.max(w.grey, storm * .8), drift: weather.drift, base: w.base, flash: bolts.flash, flashAt: bolts.flashAt });
+            Object.assign(sky.state, { cover: Math.max(w.cover, storm * .9), grey: Math.max(w.grey, storm * .8), drift: weather.drift, base: w.base, flash: bolts.flash, flashAt: bolts.flashAt, storm, wet: w.snow ? 0 : Math.max(w.precipitation, storm * .7) });
             sky.light(clear, renderer.light);
             const k = Math.max(w.precipitation, storm * .7);
             // the rain's slant follows the wind slowly (~20 s): a steady direction that drifts, no jumps

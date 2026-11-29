@@ -20,6 +20,10 @@ export type SkyState = {
     flash: number;
     /** unit, towards it */
     flashAt: Vec3;
+    /** 0..1 storm: cumulonimbus towers (anvil tops) rise round the horizon, the light goes dark and cold */
+    storm?: number;
+    /** 0..1 rain falling now: cooler, flatter tones */
+    wet?: number;
 };
 
 /** the look, linear colours (live) */
@@ -51,4 +55,6 @@ export type SkyLook = {
 export type SkyLight = {
     sunDirection?: Vec3; sunColor: Vec3; sunStrength: number; sky: Vec3; ground: Vec3; ambient: number;
     fogColor: Vec3; fogDensity: number;
+    /** height fog (see `@polywar/fog`): mist lies low at dawn and in rain */
+    fogFalloff?: number; fogBase?: number;
 };

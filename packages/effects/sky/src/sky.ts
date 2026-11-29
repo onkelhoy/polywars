@@ -33,7 +33,7 @@ out vec4 outColor;
 uniform mat4 view, projection;
 uniform vec3 eye, sun, moon, nZenith, nHorizon, zenith, horizon, oZenith, oHorizon, sunColour, cLit, cShade, cDark;
 uniform vec3 flashDir;
-uniform float flash, time, phase, cover, grey, base, scale, bands, cirrus, reach;
+uniform float flash, time, phase, cover, grey, base, scale, bands, cirrus, reach, storm;
 uniform vec2 drift;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -107,6 +107,7 @@ void main() {
     float keyLight = max(day, .13 * (1.0 - day) * smoothstep(-.05, .1, moon.y) + .05);
     vec3 keyCol = day > .02 ? sunCol : vec3(.6, .68, .9);
 
+
     // fake earth curve so the layer runs into the horizon
     float dy = dir.y + .035;
     if (dy > 0.0) {
@@ -139,11 +140,36 @@ void main() {
             col = mix(col, c, smoothstep(0.0, .35, d) * mix(.85, 1.0, cover));
         }
     }
+    // storm towers: cumulonimbus columns on the horizon, billowy sides, flat spreading anvil on top
+    if (storm > .01 && dir.y > -.02) {
+        float az = atan(dir.z, dir.x), el = max(dir.y, 0.0);
+        for (int i = 0; i < 5; i++) {
+            float fi = float(i), h0 = fract(sin(fi * 91.7 + 3.1) * 4375.5);
+            if (h0 > storm * 1.2) continue;
+            float ta = fi * 1.31 + h0 * 2.0 + drift.x * 1e-5, top = (.12 + .14 * fract(h0 * 7.3)) * min(1.0, storm * 1.5);
+            float da = abs(mod(az - ta + 3.14159, 6.28318) - 3.14159);
+            float t = el / top;
+            if (t > 1.05) continue;
+            float w0 = .05 + .04 * fract(h0 * 13.7);
+            float bil = fbm(vec2(az * 30.0, el * 30.0) + fi * 7.0 + time * .01) - .5;
+            float w = w0 * (1.0 - .25 * t) + w0 * 2.8 * smoothstep(.72, 1.0, t) + bil * w0 * .6;
+            float flatTop = 1.0 - smoothstep(.97, 1.03, t + bil * .04);
+            float m = smoothstep(w, w * .85, da) * flatTop;
+            if (m <= 0.0) continue;
+            // lit on the key side (lumpy), dark base, hazed by distance
+            float side = clamp(.5 + sign(sin(az - atan(key.z, key.x))) * -.25 + bil * .6 + t * .35, 0.0, 1.0);
+            if (bands > 0.0) side = floor(side * bands + .5) / bands;
+            vec3 tc = mix(cDark * 1.4, mix(cLit, vec3(.75, .74, .72), .4) * mix(vec3(1), keyCol, .3 + dusk * .6), side) * keyLight;
+            tc += vec3(.75, .8, 1.0) * flash * .6;
+            tc = mix(tc, hor, .35 * (1.0 - t * .5));
+            col = mix(col, tc, m);
+        }
+    }
     outColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`;
 
 const U = ["view", "projection", "eye", "flash", "flashDir", "sun", "moon", "nZenith", "nHorizon", "time", "phase", "zenith", "horizon", "oZenith", "oHorizon", "sunColour", "cLit", "cShade", "cDark",
-    "cover", "grey", "base", "scale", "bands", "cirrus", "reach", "drift"] as const;
+    "cover", "grey", "base", "scale", "bands", "cirrus", "reach", "drift", "storm"] as const;
 
 type View = { viewMatrix: ArrayLike<number>; projectionMatrix: ArrayLike<number>; worldPosition?: { x: number; y: number; z: number } };
 
@@ -209,14 +235,28 @@ export class Sky {
         const low = smooth(-.05, .35, s.sun[1]), warm: Vec3 = [1, .55, .3];
         const moonLight = .12 * moonUp * (1 - Math.abs(s.phase - .5) * 1.4);
         if (out.sunDirection) out.sunDirection = day > .02 ? s.sun : s.moon;
-        out.sunStrength = clear.sunStrength * sun * (day > .02 ? day : moonLight / Math.max(.01, clear.sunStrength));
+        const storm = s.storm ?? 0, wet = s.wet ?? 0;
+        out.sunStrength = clear.sunStrength * sun * (1 - storm * .4) * (day > .02 ? day : moonLight / Math.max(.01, clear.sunStrength));
         out.sunColor = day > .02 ? mix(mix(warm, clear.sunColor, low), [.8, .82, .85], o) : [.6, .7, 1];
-        out.sky = mix([.03, .04, .08], mix(clear.sky, this.horizon(), o * .8), day);
-        out.ground = mix([.02, .02, .025], clear.ground, day);
-        out.ambient = clear.ambient * (1 + o * .35) * (.12 + .88 * day);
+        // tones: golden hour warms the sky light, rain cools it, a storm goes dark and a little green
+        const golden = day * (1 - low) * (1 - o);
+        let sky = mix(clear.sky, this.horizon(), o * .8);
+        sky = mix(sky, [sky[0] * 1.25, sky[1] * 1.0, sky[2] * .75], golden);
+        sky = mix(sky, [sky[0] * .85, sky[1] * .92, sky[2] * 1.05], wet);
+        sky = mix(sky, [sky[0] * .55, sky[1] * .65, sky[2] * .6], storm);
+        out.sky = mix([.03, .04, .08], sky, day);
+        out.ground = mix([.02, .02, .025], mix(clear.ground, [clear.ground[0] * 1.15, clear.ground[1], clear.ground[2] * .85], golden), day);
+        out.ambient = clear.ambient * (1 + o * .35) * (1 - storm * .3) * (.12 + .88 * day);
         out.ambient += s.flash * .8;
         out.fogColor = this.horizon();
-        out.fogDensity = clear.fogDensity + o * .0006;
+        if (storm > 0) out.fogColor = mix(out.fogColor, [out.fogColor[0] * .7, out.fogColor[1] * .75, out.fogColor[2] * .72], storm);
+        // light fog: distance haze thicker when grey / wet; low mist round dawn (sun low and rising) and in rain
+        const dawn = smooth(-.1, .05, s.sun[1]) * (1 - smooth(.05, .3, s.sun[1])) * (s.sun[0] > 0 ? 1 : .3);
+        out.fogDensity = clear.fogDensity + o * .0006 + wet * .0005;
+        const mist = Math.max(dawn * .8, wet * .5);
+        out.fogFalloff = mist > .01 ? .02 : clear.fogFalloff ?? 0;
+        out.fogBase = clear.fogBase ?? 0;
+        if (mist > .01) out.fogDensity += mist * .004;
     }
 
     draw(camera: View) {
@@ -242,7 +282,7 @@ export class Sky {
         gl.uniform3fv(u.cShade!, l.cloudShade); gl.uniform3fv(u.cDark!, l.cloudDark);
         gl.uniform1f(u.cover!, s.cover); gl.uniform1f(u.grey!, s.grey); gl.uniform1f(u.base!, s.base);
         gl.uniform1f(u.scale!, l.cloudScale); gl.uniform1f(u.bands!, l.bands); gl.uniform1f(u.cirrus!, l.cirrus);
-        gl.uniform1f(u.reach!, l.reach);
+        gl.uniform1f(u.reach!, l.reach); gl.uniform1f(u.storm!, s.storm ?? 0);
         gl.uniform2f(u.drift!, s.drift[0] % 1e6, s.drift[1] % 1e6);
         gl.depthMask(false);
         gl.disable(gl.DEPTH_TEST);
