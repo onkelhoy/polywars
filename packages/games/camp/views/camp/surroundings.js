@@ -49,7 +49,15 @@ export function surroundings(gl, bounds, edge, { radius = 3000, seed = 7, around
     const mesh = q => q.p.length ? upload(gl, { positions: new Float32Array(q.p), normals: new Float32Array(q.n) }) : null;
     const low = mesh(parts.low), high = mesh(parts.high), I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     const MOUNTAIN = BIOMES.indexOf('mountain');
+    /** ground height at x / z outside the camp (same rule as the mesh, not its triangles) */
+    const height = (x, z) => {
+        const dx = x - cx, dz = z - cz, r = Math.hypot(dx, dz) || 1e-6, ux = dx / r, uz = dz / r;
+        const k = Math.min(hw / Math.max(1e-6, Math.abs(ux)), hd / Math.max(1e-6, Math.abs(uz)));
+        const base = edge(cx + ux * (k - 2), cz + uz * (k - 2)) - .3;
+        return r <= k ? base : lift(x, z, r - k, base);
+    };
     return {
+        height, bounds,
         draw(material) {
             if (low) material.drawPart(low, I);
             if (high) material.drawPart(high, I, MOUNTAIN);

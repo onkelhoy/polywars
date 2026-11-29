@@ -7,6 +7,7 @@ import { Matrix4 } from '@papit/matrix';
 import { GUNS } from '@polywar/weapons';
 import { armory } from './armory.js';
 import { surroundings } from './surroundings.js';
+import { trees } from './trees.js';
 import { Player, WeaponEditor } from '@polywar/player';
 import { Optic } from '@polywar/viewmodel';
 import { CHARACTERS } from '@polywar/characters';
@@ -83,12 +84,13 @@ const rigged = await Promise.all(range.riggedProps().map(async ([url, at]) => [a
 const hamlet = await houseSetup({ gl, renderer, ground: range.ground });
 window.hamlet = hamlet;
 /** your health (camp/health.js), made once the grenades exist */
-let hurt;
+let hurt, forest;
 const colliders = (x, z) => { const a = range.colliders(x, z), b = hamlet.colliders(x, z); return b.length ? [...a, ...b] : a; };
 /** the range model (no terrain) and its props */
 const drawWorld = view => {
     model.draw(renderer, identity, {}, NO_TERRAIN);
     props.draw(view, performance.now() / 1000);
+    forest?.draw(view, performance.now() / 1000);
     for (const [m, at] of rigged) for (const a of at) m.draw(renderer, a);
     wreck?.draw();
     tins?.draw();
@@ -141,6 +143,10 @@ const IDENTITY = Matrix4.create();
 // land round the camp out to the mountains (views/camp/surroundings.js)
 const around = (() => { const g = range.data.ground.flat(), xs = g.map(p => p[0]), zs = g.map(p => p[2]);
     return surroundings(gl, [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], (x, z) => range.ground(x, z)); })();
+// trees round it (views/camp/trees.js): not on solids
+forest = new URLSearchParams(location.search).has('notrees') ? undefined
+    : await trees(renderer, around, (x, z) => range.colliders(x, z).some(b => x >= b.min[0] - 3 && x <= b.max[0] + 3 && z >= b.min[2] - 3 && z <= b.max[2] + 3));
+window.forest = forest;
 function drawEarth() {
     around.draw(ground);
     for (const p of earthKept) ground.drawPart(p.mesh, p.matrix);
