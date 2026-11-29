@@ -75,6 +75,7 @@
     "@polywar/net": "*",
     "@polywar/animal": "*",
     "@polywar/doors": "*",
+    "@papit/quaternion": "*",
     "@polywar/building-builder": "*"
   },
   "devDependencies": {

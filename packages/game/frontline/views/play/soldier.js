@@ -4,10 +4,13 @@
 import { Character } from '@polywar/characters';
 import { Model } from '@polywar/renderer';
 import { Matrix4 } from '@papit/matrix';
+import { Quaternion } from '@papit/quaternion';
 import { bodyArm, holdRotation, reach, grip, release, WRIST_GRIP, FORE_HAND } from '@polywar/player';
 
 const CLIPS = { idle: ['Idle', 'idle'], walk: ['Walking', 'walk'], run: ['Run', 'run'] };
 const CARRY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, .2, 1.28, -.32, 1];
+// crouch (no clip in the pack): the legs bent on top of the pose, hip / knee / ankle (radians, round the body's side axis)
+const CROUCH = { thigh: -1.45, shin: 2.1, foot: -.75 };
 const DROPPED = [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, .6, .04, 0, 1];
 
 export async function soldier(gl, characterUrl, gunId) {
@@ -35,6 +38,21 @@ export async function soldier(gl, characterUrl, gunId) {
             ];
         }
     }
+    /** bend the legs (skin space side axis), hips kept: returns how far the feet came up (the body is drawn that much lower) */
+    const side = skin && (() => { const l = skin.armature.find('thigh.L'), r = skin.armature.find('thigh.R'); if (!l || !r) return; const d = [l.head[0] - r.head[0], l.head[1] - r.head[1], l.head[2] - r.head[2]], n = Math.hypot(...d); return d.map(x => x / n); })();
+    const crouch = () => {
+        if (!side) return 0;
+        const lowest = () => Math.min(...['foot.L', 'foot.R'].map(n => skin.armature.find(n)?.head[1] ?? Infinity));
+        const was = lowest();
+        for (const s2 of ['L', 'R']) for (const [part, angle] of Object.entries(CROUCH)) {
+            const bone = skin.armature.find(`${part}.${s2}`);
+            if (!bone) continue;
+            const world = Quaternion.multiplyInto(Quaternion.identity, Quaternion.fromAxisAngle(side, angle), bone.worldRotation);
+            Quaternion.multiplyInto(bone.rotation, bone.parent?.worldRotation.clone.conjugate() ?? Quaternion.identity, world);
+            bone.update();
+        }
+        return Math.max(0, lowest() - was);
+    };
     const clip = k => CLIPS[k].find(n => m.animation(n));
     return {
         /** feet, yaw (facing -z at 0, the bots' / player's), speed m/s, clip time, dead / ducked */
@@ -42,15 +60,16 @@ export async function soldier(gl, characterUrl, gunId) {
             const k = speed < .3 ? 'idle' : speed < 3 ? 'walk' : 'run';
             m.pose(clip(dead ? 'idle' : k), dead ? 0 : time, true);
             skin?.update?.();
+            const drop = ducked && !dead ? crouch() * (m.skeletonMatrix?.[5] ?? 1) : 0;
             if (hands) {
                 if (dead) for (const h of hands) release(skin, h.arm);
                 else for (const h of hands) { const wrist = reach(skin, h.arm, h.at, h.rot, h.pole); grip(skin, h.arm, h.radius, h.trigger && { at: h.trigger, wrist, rotation: h.rot }); }
                 skin.update();
             }
-            const c = Math.cos(yaw), s = Math.sin(yaw), sq = ducked ? .62 : 1;
+            const c = Math.cos(yaw), s = Math.sin(yaw), sq = 1, fy = f[1] - drop;
             // the model faces +z: turned by pi (dead: on its back)
-            m.draw(renderer, Matrix4.create(dead ? [-c, 0, s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [-c, 0, s, 0, 0, sq, 0, 0, -s, 0, -c, 0, f[0], f[1], f[2], 1]));
-            gun?.draw(renderer, Matrix4.create([c, 0, -s, 0, 0, sq, 0, 0, s, 0, c, 0, f[0], f[1], f[2], 1]).multiply(dead ? Matrix4.create(DROPPED) : carry));
+            m.draw(renderer, Matrix4.create(dead ? [-c, 0, s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [-c, 0, s, 0, 0, sq, 0, 0, -s, 0, -c, 0, f[0], fy, f[2], 1]));
+            gun?.draw(renderer, Matrix4.create([c, 0, -s, 0, 0, sq, 0, 0, s, 0, c, 0, f[0], dead ? f[1] : fy, f[2], 1]).multiply(dead ? Matrix4.create(DROPPED) : carry));
         },
     };
 }
