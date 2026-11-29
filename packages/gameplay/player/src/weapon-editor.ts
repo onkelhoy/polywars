@@ -2,13 +2,14 @@ import { invertRigid, mat4, point, type Vec3 } from "@polywar/viewmodel";
 import type { AimTune } from "@polywar/weapons";
 import { aimOf, type Player } from "./player";
 import { elbowOf } from "./arms";
+import type { HandFrame } from "./body-arms";
 import { HAND_POSES, type HandPoseName } from "./hand-poses";
 
 /**
  * weapon.json `hands`: grip / fore in gun space, shoulders / elbows in camera space ([right, left]),
  * the hip pose (`hip` camera space, `hipAngle` radians) and the hands' own `turn` ([tilt, twist] degrees, [right, left]).
  */
-export type HandsFile = { grip: Vec3; fore?: Vec3; shoulder: [Vec3, Vec3]; elbow: [Vec3, Vec3]; hip?: Vec3; hipAngle?: Vec3; turn?: [[number, number], [number, number]]; /** hand pose clip per hand [right, left] (`hand.<pose>` on the body) */ pose?: [HandPoseName, HandPoseName] };
+export type HandsFile = { grip: Vec3; fore?: Vec3; shoulder: [Vec3, Vec3]; elbow: [Vec3, Vec3]; hip?: Vec3; hipAngle?: Vec3; turn?: [[number, number], [number, number]]; /** hand pose clip per hand [right, left] (`hand.<pose>` on the body) */ pose?: [HandPoseName, HandPoseName]; /** hand frames [trigger, support] (thumb axis, palm, bar radius; gun space) over the kind's */ frames?: [HandFrame, HandFrame] };
 /** per gun model: `aim`, `aim@<scope>`, `hands` (the shape of weapon.json) */
 type Kept = Record<string, { hands?: HandsFile } & Record<string, AimTune | HandsFile | Vec3 | undefined>>;
 

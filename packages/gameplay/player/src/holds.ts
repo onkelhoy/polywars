@@ -63,11 +63,12 @@ const CHEEK = .12;
  * Undefined when the points are missing (the bones then).
  */
 export function holdFromPoints(weapon: WeaponFile, spec: GunSpec): Hold | undefined {
-    const p = weapon.points as WeaponFile["points"] & { notch?: Vec3 };
+    const p = weapon.points as WeaponFile["points"] & { notch?: Vec3; aperture?: Vec3 };
     if (!p.rear || !p.front || !p.muzzle) return undefined;
     const k = KIND[spec.kind];
     const trigger = p.trigger ?? p.grip ?? [0, 0, 0];
-    const sight: Vec3 = p.notch ?? [p.rear[0], p.rear[1] - DROP, p.rear[2]];
+    // an aperture (peep) sight: the eye looks through the ring's middle (`aperture`), a notch: its bottom
+    const sight: Vec3 = p.aperture ?? p.notch ?? [p.rear[0], p.rear[1] - DROP, p.rear[2]];
     const eye = Math.max(.07, trigger[2] + CHEEK - sight[2]);
     return {
         grip: p.grip ?? [trigger[0], trigger[1] - .035, trigger[2] + .03],

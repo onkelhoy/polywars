@@ -60,6 +60,8 @@ export type HandFrame = { axis: Vec3; palm: Vec3; radius: number };
 export const WRIST_GRIP: HandFrame = { axis: [0, .7, -.7], palm: [-1, .15, 0], radius: .017 };
 /** the trigger hand on a pistol grip: thumb up and forward */
 export const PISTOL_GRIP: HandFrame = { axis: [0, .9, -.4], palm: [-1, 0, 0], radius: .015 };
+/** the support hand cupped under a pistol's grip (two hand hold): thumb up and forward, palm on its left side */
+export const CUP_GRIP: HandFrame = { axis: [0, .9, -.4], palm: [1, 0, 0], radius: .02 };
 /** the support hand: thumb forward along the fore end, palm up under it */
 export const FORE_HAND: HandFrame = { axis: [0, 0, -1], palm: [.45, .9, 0], radius: .022 };
 

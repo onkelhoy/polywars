@@ -13,7 +13,7 @@ import { GunHands, Baked, CALM, plan as fumbles, type Plan, type Sample as HandS
 import { Stress } from "@polywar/stress";
 import { Armory, type AimTune, type ClipStep, type GunAnimation, type WeaponFile } from "@polywar/weapons";
 import { ARMS, armsPoseOf, type ArmsPose } from "./arms";
-import { bend, bodyArm, flat, FORE_HAND, grip, handRotation, holdRotation, PISTOL_GRIP, reach, release, turnFrame, WRIST_GRIP, type BodyArm, type HandFrame, type SkinLike } from "./body-arms";
+import { bend, bodyArm, CUP_GRIP, flat, FORE_HAND, grip, handRotation, holdRotation, PISTOL_GRIP, reach, release, turnFrame, WRIST_GRIP, type BodyArm, type HandFrame, type SkinLike } from "./body-arms";
 import type { HandsFile } from "./weapon-editor";
 import { Feel, quaternion } from "./feel";
 import { Box } from "@papit/rigidbody";
@@ -25,7 +25,7 @@ import { Input } from "./input";
 import type { PlayerEvents, PlayerSetting } from "./types";
 
 /** `scopeModel` (a scope from the armory) is drawn `scopeAt` off the gun; `scopeMesh` is the stand-in without one */
-type Carried = { gun: Gun; model: Model; hold: Hold; weapon?: WeaponFile; tune: { model: string; key: string }; zero?: number; scope?: Scope; zoom?: [number, number]; scopeModel?: Model; scopeAt?: Matrix4; scopeMesh?: GPUMesh; sid?: string; mount?: Vec3; arms?: ArmsPose; turn?: [[number, number], [number, number]]; hands?: { grip: Vec3; fore?: Vec3 }; pose?: [HandPoseName, HandPoseName]; base: Vec3; paths?: GunHands; pathsKey?: string; baked?: Baked | null };
+type Carried = { gun: Gun; model: Model; hold: Hold; weapon?: WeaponFile; tune: { model: string; key: string }; zero?: number; scope?: Scope; zoom?: [number, number]; scopeModel?: Model; scopeAt?: Matrix4; scopeMesh?: GPUMesh; sid?: string; mount?: Vec3; arms?: ArmsPose; turn?: [[number, number], [number, number]]; hands?: { grip: Vec3; fore?: Vec3 }; pose?: [HandPoseName, HandPoseName]; frames?: [HandFrame, HandFrame]; base: Vec3; paths?: GunHands; pathsKey?: string; baked?: Baked | null };
 
 const LIMIT = Math.PI / 2 - .02;
 export type Stance = "stand" | "crouch" | "prone";
@@ -479,7 +479,7 @@ export class Player {
     /** the hand pose of a carried gun (hand editor, weapon.json `hands`) */
     handsOf(index: number): HandsFile {
         const c = this.carried[index], pose = c.arms ?? armsPoseOf(ARMS), h = c.hands ?? c.hold;
-        return { grip: [...h.grip], fore: h.fore && [...h.fore], hip: [...c.hold.hip], hipAngle: [...(c.hold.hipAngle ?? [0, 0, 0])], turn: c.turn && [[...c.turn[0]], [...c.turn[1]]], shoulder: [[...pose.shoulder[0]], [...pose.shoulder[1]]], elbow: [[...pose.elbow[0]], [...pose.elbow[1]]], pose: c.pose && [...c.pose] };
+        return { grip: [...h.grip], fore: h.fore && [...h.fore], hip: [...c.hold.hip], hipAngle: [...(c.hold.hipAngle ?? [0, 0, 0])], turn: c.turn && [[...c.turn[0]], [...c.turn[1]]], shoulder: [[...pose.shoulder[0]], [...pose.shoulder[1]]], elbow: [[...pose.elbow[0]], [...pose.elbow[1]]], pose: c.pose && [...c.pose], frames: c.frames };
     }
     setHands(index: number, h: HandsFile) {
         const c = this.carried[index];
@@ -489,6 +489,7 @@ export class Player {
         if (h.turn) c.turn = h.turn;
         c.arms = { shoulder: h.shoulder, elbow: h.elbow };
         c.pose = h.pose;
+        c.frames = h.frames;
     }
     resetHands(index: number) {
         const c = this.carried[index];
@@ -1101,6 +1102,8 @@ export class Player {
         };
         // pistols and pistol grip guns (smgs) by their grip, rifles by the stock's wrist; the index on the trigger
         const trigger = carried.weapon?.points?.trigger ?? bonePoint(carried.model, "trigger");
+        // weapon.json `hands.frames` [trigger, support] win over the kind's frames (7.10)
+        const frames = carried.frames, pistol = carried.gun.spec.kind === "pistol";
         const busy = this.busyHand;
         if (busy && busy.weight > .01)
         {
@@ -1111,7 +1114,7 @@ export class Player {
             grip(skin, arm, f.radius * .8);
         }
         else if (this.pathHand(0, skin, at, dir, pole)) { /* on a reload / bolt path */ }
-        else hand(0, hands.grip, carried.gun.spec.kind === "rifle" ? WRIST_GRIP : PISTOL_GRIP, trigger);
+        else hand(0, hands.grip, frames?.[0] ?? (carried.gun.spec.kind === "rifle" ? WRIST_GRIP : PISTOL_GRIP), trigger);
         const b = this.brace.value;
         if (b.weight > .01)
         {
@@ -1133,7 +1136,8 @@ export class Player {
             else if (hands.fore && !handPose(this.poseSource, skin, arm, "grip-fore")) grip(skin, arm, FORE_HAND.radius);
         }
         else if (this.pathHand(1, skin, at, dir, pole)) { /* on a reload path */ }
-        else if (hands.fore) hand(1, hands.fore, FORE_HAND);
+        // pistols: the support hand cupped under the grip (two hand hold)
+        else if (hands.fore) hand(1, hands.fore, frames?.[1] ?? (pistol ? CUP_GRIP : FORE_HAND));
         // no fore end (a pistol) but the trigger hand busy: the off hand takes the grip
         else if (busy && busy.weight > .5) hand(1, hands.grip, PISTOL_GRIP);
         else release(skin, this.rigArms![1]);
