@@ -25,13 +25,13 @@ export const CALIBERS: Record<string, Caliber> = {
     "401-wsl": { speed: 650, grams: 13, drag: .0016, life: 3, model: "792x33-kurz" },
     "22-lr": { speed: 370, grams: 2.6, drag: .0030, life: 2, model: "9x19-parabellum" },
     "450-nitro": { speed: 650, grams: 31, drag: .0018, life: 3, model: "30-06-springfield" },
-    // 00 buck: 9 balls, ~4 cm a metre spread out of a cylinder bore; no hull model yet
-    "12-gauge": { speed: 400, grams: 35, drag: .0060, life: 1.5, model: "30-06-springfield", pellets: 9, pelletSpread: .035 },
+    // 00 buck: 9 balls, ~4 cm a metre spread out of a cylinder bore (hull: `tools/blender/packs/case-gen.py`)
+    "12-gauge": { speed: 400, grams: 35, drag: .0060, life: 1.5, model: "12-gauge", pellets: 9, pelletSpread: .035 },
     "7.62x38r": { speed: 272, grams: 7, drag: .0028, life: 3, model: "762x25-tokarev" },
     "8x22": { speed: 290, grams: 6.6, drag: .0028, life: 3, model: "9x19-parabellum" },
     "455-webley": { speed: 190, grams: 17, drag: .0030, life: 3, model: "45-acp" },
     "32-acp": { speed: 270, grams: 4.7, drag: .0030, life: 2, model: "9x19-parabellum" },
-    "20x138b": { speed: 800, grams: 120, drag: .0005, life: 6, model: "30-06-springfield" },
+    "20x138b": { speed: 800, grams: 120, drag: .0005, life: 6, model: "20x138b" },
 };
 
 const pistol = { kind: "pistol", action: "pistol", auto: false, zero: 25, hip: .025, aimed: .005, moving: .04, bloom: .015, settle: .08, kick: .09, climb: .02, side: .02, raise: .18, reload: 1.6, reloadEmpty: 1.9 } as const;
