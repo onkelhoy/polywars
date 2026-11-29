@@ -1,192 +1,246 @@
 # Plan
 
 ## Where we are
-Roadmap round done as rough first passes (all on main, see Roadmap). Needs owner check: wing lines, bolts, camp hamlet (houses, doors, props, blasts, health), frontline `views/play` + `views/online`. Dev server needs a restart (new packages: doors, props, health, bots, frontline). Next: the open parts of 7 / 8 / 9.
-Everything is on `main` (farm, smoke, explosion, knockdown, grenades, camp upgrade, gun drop, fx fixes). Smoke 4 done, jeep 7 was already done. Open: arms-grip 5 (grab animation: owner designs). Vehicles round: motorbike + ragdoll + close-dark merged to main (needs check below). Bomber round: needs check, see below.
+Phase 0 (bugs) is done (flight W / S, camp bomber, tank self kill). Next: phase 1 (package restructure), task 1.1.
+Work the phases in order, the tasks in each phase top down. One line status after each task (`done task, n/total, next`).
 
-## Roadmap (confirmed, in order)
-1. [x] Wing lines: faint tip streak at any speed > ~40 m/s, thicker on pulls.
-2. [x] Bolt / mag parts (`gun-parts.py`, 30 guns; rough: vz-52 / mas-36 / smle bolts grab ~30% of the mesh, revolvers get a cycle too): script cuts bolt (+ mag) verts out of one mesh guns into bones, rough cycle clip.
-3. [x] Houses: `building-builder` `solids` / `place` / `leaves` (wall slabs, doorway gaps, floors, steps, props), `@polywar/doors` (E opens away from you, locked stay shut, turned box per leaf), mover takes turned boxes (`yaw`). Camp hamlet (`camp/houses.js`, x 14..25 z -36..-23, third house locked). Rough: bullets pass walls, windows are full walls, no stairs / rooms inside yet, door leaf model is the small kit door in a 1.5 m gap.
-4. [x] `@polywar/props` (world): `placed()` + `changes()` lists, `apply` (sync), `hit` / `blast` (damage, light ones slide), turned box colliders, `cast`. Camp hamlet furnished (table, chairs, barrel, crates, sack, pumpkins, pot), bullets + blasts break them. Rough: broken = vanishes (no debris yet), blast push is a slide (no physics), bullets still pass house walls.
-5. [x] Houses explode (camp hamlet): kit pieces have hp, blasts break the ones near (grenade: a hole, 1.5 kg: a small house, 250 kg: anything), unsupported pieces above fall, < 60% walls left = collapse, roof over a hole goes, broken doorways free the door; pieces fly as debris (own `Debris`, cap 160), shell + colliders re-made. Rough: not `@polywar/destruction` (no wall cells / splinters), bullets do nothing to walls, debris boxes are axis aligned, old shell GPU buffers not freed.
-6. [x] Health: `@polywar/health` (play: zones head / torso / arms / legs / feet, body share, bleeding + clotting, sever (a rifle round takes a foot off), fall damage, `mobility` speed / hop / down / shake, `state` for network). Camp `health.js`: blasts (distance, cover), falls, plane rounds through you, HUD bar, lost limb = knocked down then up hopping slow (no run), no legs = stays down, death = down + red veil + spawn after 5 s. Rough: no hop bob, no bleeding look, the body model keeps its feet, nothing shoots you but planes yet. Dev server needs a restart (new packages).
-7. [~] World: `@polywar/frontline` (game) view `play`: the generated world (hash = world code), start by the airfield tower (`MilitaryLayout.spawn`), 3 fighters on the apron (`parking`), E fly (camp `plane.js` + `health.js` imported for now), ready in ~18 s. Town houses solid (`World.colliders` / `cast` from the placed kit pieces; doorways open, no door leaves). Animals: frontline `wildlife.js` (farm herds, wild game, shootable), hunter mode. Generation 18.2 -> 15.4 s, same world (erosion brush fast path, road jumps early out, road edge far cells, castle paint boxes). Open: workers (import maps don't reach module workers: needs a bundled worker), road A* is ~4.8 s, military buildings not solid, no weather / sky, no grass push, missing assets 500 (boardwalk, steps, nature lod5).
-8. [~] Bots: `@polywar/bots` (play, headless): guard / patrol / scout / ally roles, sight cone + line of sight, hear shots, fight (turn, react, bursts, close in / hold), search last seen, own `Health` (zones, lost limbs), `pierce` for rounds. Frontline `war.js`: outpost at the nearest non-airfield military site (4 guards, 2 patrols, 3 scouts r 260 m), 3 allies follow you, real rounds both ways, outpost taken when axis 0. Cover (hide low, pop up to fire), jeep chase (`jeeps.js`: road patrol, chase, gunner, bail), front (`war.js`: outpost + airfield taken by who holds them, allied assault squads, axis raids ~every 2.5-4 min, reinforcements; `assault` role with detours). Open: jeeps roll off-road on steep hills, guests don't see the jeep move, bots carry no gun model, dead = laid flat (no ragdoll), bots walk through houses.
-9. [~] Lobby: frontline `views/online` (`pw-lobby` + `pw-room`, host setup world code + mode in the game meta, start opens play for everyone), play menu (Esc): mode war / free flight / walk, 3 guns, quality, mouse; new game reloads with `?mode&guns&quality#code`. Online sync rough: play hosts (`?host=`) after its world stands, guests join from `views/online` (suspend, play resumes with the host's world); players 10/s, host runs bots (states + their rounds out, guests' bot hits in), rounds on players go as hits. Open: no gun / shots shown on remote players, `props.changes()` not sent, hunter mode (port the animal sandbox drawing), remote bodies losing feet, perf pass.
+## How to use this plan (read first)
+- Every task says **Where** (files / packages), **Do** (steps), **Done when** (how to check). Do only that; rough first pass, the owner refines.
+- Before a task: read the files under Where. Trust the code over this text; if they disagree, follow the code and note it in the status.
+- After editing a package's `src/`: `npm run build` in that package. New package or new dependency: `npm install` at the root, then restart the dev server (`node bin/start.mjs -- --port 4100`).
+- Check headless with playwright (see `facts.md` "Working notes"). Commit on `main` after each task (never a branch).
+- New packages only with `npm run create`. No new runtime deps outside papit without asking. Papit bugs: report to the owner, don't patch papit.
+- When a task is done: tick it `[x]` here. When a whole phase is done: move its useful notes to `facts.md`, delete the phase from this file.
 
-## Military: needs check
-1. [x] Camp airstrip grass: no-grass zones over runway, apron, hangar floor, vehicle park (`range.json`).
-2. [x] Models: `tools/blender/packs/military.py` -> `~/Developer/3d/military/military.blend` + `assets/models/military/*.glb` (hill bunker, pillbox, casemate, MG nest, sandbag wall, hedgehog, dragon tooth, AA gun, Nissen hut, hangar, control tower, runway / end / apron tiles, runway light, windsock). Re-export after editing: `blender -b <blend> -P tools/blender/packs/military.py -- --export`.
-3. [x] `@polywar/military` (world): `military(area, ground, { kind })` camp / airfield / hill / coast, `militaryGround` (pads, paint, grass), `pressMilitary`. View `military/views/experiment` (`#airfield&radius=300`).
-4. [x] World: airfield first (flattest spot), camps beside towns + remote (gentle land only), hill lines on peak / pass sites, coast batteries on beach sites; own scatter (no far cards), paint, no grass, no trees. `settings.military` chances / `off`.
-5. [ ] Military bunkers breakable (world has no destruction hookup yet), collision solids for the pieces in the world.
-Rough: hilly maps (island) get few camps; hill lines only 2-3 bunkers; hedgehog stands a bit odd.
+---
 
-## Gun hands + panic
-1. [x] Workshop: `tools/blender/packs/gun-workshop.py` -> `assets/models/weapons/guns/guns.workshop.blend` (one collection per gun: mesh, `<id>.rig`, clips `<id>.<clip>` (fire -> shoot), `<id>.hands` = base rig copy, right hand on the grip). Rebuild only on purpose: it overwrites owner edits in the workshop.
-2. [x] Palette: `gun-palette.py` (one `gun` material, 4x4 `assets/textures/palette/guns.png` + `guns.pbr.png`, faces by hue group, vertex colours `Col`). Rough: some stocks grey / pistol frames brown where the store had them so (owner repaints).
-3. [x] Export: `gun-export.py` (workshop -> every `<id>/model.glb`, + `model.hands.json` when `<id>.hands.<clip>` actions exist: wrists in gun body space + finger rotations).
-4. [x] `@polywar/gun-hands` (animation): hand paths per feed (mag / clip / rounds / break) + bolt / pump / lever cycle, gun tilt, stress plan (tremor, misses, drop, short stroke, slower). Player uses it (`pathHand`), viewmodel `handTilt`, gun `timeline` / `pace` / `reloads`.
-5. [x] `@polywar/stress` (play): meter (blast / snap / hit / close / jolt), latched panic. Player: blasts + shakes push it; camp: plane rounds near the head; menu slider "panic" forces it.
-6. [x] Seeded hand keys: `node tools/weapons/hand-points.mjs --paths /tmp/hand-paths.json` then `gun-hands-seed.py` (keys every 3rd frame on `hand.L` / `hand.R` + props `close` / `holds`, actions `<id>.hands.reload` / `reload-empty` / `cycle`; keeps owner edited actions unless `--force`). Export -> `model.hands.json` (at / thumb / palm / close / holds per hand). Player plays them calm (no misses / drop), the made paths under panic.
-7. [x] Points per gun into weapon.json (`hand-points.mjs --write`, only missing: grip / fore / mag / magBottom / bolt; bones win). Mag / clip / round box in the hand (not for guns with a `mag` bone: their clips move it), a panic dropped mag falls as debris. Rough: store guns are one mesh, their mag stays in the gun while one is in the hand (owner: split + `mag` bone in the workshop).
-Owner loop: edit hands in the workshop -> `gun-export.py [-- <id>]` -> reload camp.
+## Phase 0b: owner checks (the owner plays these; fix what they report)
+- [ ] Mouse look feels like before. Flight: W nose down, S nose up, shift / ctrl throttle, mouse looks (menu option "mouse flies the plane").
+- [ ] Camp: bomber parked nose out on the apron, takes off; tank shots no longer kill the crew.
+- [ ] Town doors (E, solid when shut), bots open doors, houses sit on the ground, doorways walkable.
+- [ ] Bots: hold rifles, crouch behind cover, spread out, squads push to the outpost / airfield.
+- [ ] Military buildings stand on the ground and are solid; props block.
+- [ ] Jeep drives the roads, crew bails near you. Hunter mode (animals flee, predators attack, kill count). Online: host + join, bots / jeep / doors in sync.
+- [ ] Older rounds still marked "needs in-game check" in `facts.md` (camp, motorbike, tank, fighter, bomber, farm, weather, city, settlements, animals).
 
-## Destruction
-Approach: assets as named pieces (`post_` / `plank_` / `wall_`, material tag), pack script pre-cuts (wood: grain splinters, concrete: voronoi); support graph (pieces = nodes, ground = root, hp, load from above: overload sags then fails), cut off clusters -> rigid bodies (sleep, capped). Vehicles: part hp (wheels, doors, hood, engine, fuel, turret, wings), vertex dents + frame squeeze, smoke -> fire -> explode, parts fly off. Craters: height dent + burnt cover + no grass.
-Packages: `@polywar/destruction` (world/fx), `@polywar/fracture` (utils), `@polywar/damage` (play), `@polywar/deform` (client). Climb = a mover mode (ladders), IK in player.
-1. [x] Bunker C walkable (ground under a roof: `ground(x, z, below)`), grass on its roof. Rough: grenades / explosions inside still use the highest ground.
-2. [x] Fighter wings collide: `points` in vehicle.json (wing tips + mid, tail plane, fin) hit ground + solids (spring, like the chassis corners). Rough: wing tip points ~.3 m past the tip chord.
-3. [x] `@polywar/destruction` (world/fx): `Structure` (box pieces, links by contact, anchored by the ground, hp by cross section, `cast` / `hit` / `blast`; wood splits at the hit: halves keep their links, splinters fly; else 2x2x2 blocks; cut off groups -> `Chunk` (one hull body) via `onloose`), `fence()` builder. View `destruction/views/fence` (click shoot, shift click blast, chunks as `@polywar/debris`). Rough: chunk hull is convex (post + rails fall as one fat block), not in camp yet (camp fences are barbed metal).
-4. Watch tower: owner's models cut into pieces (owner: (a), I do the cutting).
-   - [x] `tools/blender/packs/pieces.py` (glb -> weld, loose parts, fitted boxes, material, role post / plank / rung -> `<name>.pieces.json` + `.pieces.glb`), done for watchtower-01..04. Rough: tower 04's tapered posts are hulls (bbox for hits / links).
-   - [x] Buckling: uprights (posts, ladder rails, braces) carry the weight above, shared; hp share < .35 x load / design load -> snaps mid height, others take more (repeat); falling tops tip toward the last lost support; heavy overkill (blast) splinters a piece whole. View `destruction/views/tower`. Rough: one sided damage doesn't tilt the top (no load paths), stays up on the other legs.
-   - [x] Calmer: pushes are impulses (speed = impulse / mass, cap 9 m/s), falls tip over (spin round the foot, debris `roll` per piece).
-   - [x] Metal bends (never shatters): a post at 0 hp lets go of the ground, the section topples whole. Barbed fence cut (`fence-metal-barbed-*.pieces.*`), tiny bits (< 8 cm) never break alone. In the tower view (5 sections in front).
-   - [x] `Wall` (cell grid, .25 m default): `hit` wears a cell (+15% to neighbours), `blast` bites by distance, `quads()` remesh with ragged corners round holes, `boxes()` row runs for solids, rubble chip per 2 cells, parts cut from the ground fall as one chunk. View `destruction/views/wall` (concrete .3 / brick .2 / planks .05). Rough: .3 m concrete ignores rifles (by design: hp = strength x cell x thickness).
-   - [x] Trees: `Trunk` (hp per 25 cm band = wood x cross section; snap -> top falls whole off the stump, away from the hit). View `destruction/views/trees`: rifle 2 / 5 / 18 / 57 rounds for r 5 / 10 / 18 / 32 cm, oak 60 cm only big blasts.
-   - [x] Blasts scale by power^⅓ (`blastDamage` / `blastReach`): tank shell ~3.5x a grenade's reach.
-   - [x] Buildings: `StructureOptions.holds` (a `Wall` under a roof piece holds it, `Wall.holds`), `Structure.recheck()` after wall damage. View `destruction/views/building` (plank barn, concrete blockhouse). Rough: a 2.5 kg shell takes a whole plank wall; roofs are one slab per side.
-   - [x] Camp (`views/camp/destruction.js`): watch towers + barbed fences break. A copy stays instanced until hurt (a round on its solids: `Hit.solid`, or a blast near), then wakes: its range solids out (`TrainingCamp.removeSolids` / `addSolid`), its pieces' boxes in (re-made on change), drawn piece by piece, hidden from the scatter (re-placed). Rounds: energy x .12 (a .30-06 ~440), to the first piece on the path (mesh panels let them through). Every `explosion.explode` blasts them too. Own physics world for the bits (cap 300). Debris cap fix (fading ones don't count).
-   - [x] Camp: trees, buildings (walls -> `Wall`, real holes by charge, simple collapse), tents (solid; poles wood, ropes snap, canvas -> coarse cloth only when down, settles), wrecks fly apart (wheels, turret, barrel), rope / cloth snap whole, metal bends. All debris sleeps (~20 s).
-   - [x] Offline bake: `npm run destructible -- <glb ...> [--only=<node regex>] [--grey=..]` (`@polywar/destructible-bake`) -> `<name>.destructible.json/.bin` (material + role from names); camp loads baked, live split only as fallback. Re-run after editing an asset. Rough: camp ready ~5 s headless; perf pass still open.
-   - [ ] Ladder climb (mover mode, hands / feet on rungs), broken rungs end the climb.
-5. [x] Barn / building collapse, concrete voronoi chunks.
-6. [x] Craters.
-7. [ ] Vehicle damage (parts off done; dents / frame squeeze open): jeep (dents, frame squeeze, parts off), tank (turret off), aircraft (wing off, engine smoke).
-Papit gap (owner): `@papit/rigidbody` has no joints / constraints (hinged doors, half broken planks).
+---
 
-## Animals round 1: needs check (owner)
-`@polywar/animal` (packages/play): presets with ranges + per animal roll, live traits = base + rules (state / age / sex / weather / social -> traits, abilities), needs (digest -> sleepy), senses, herd / pack / school / swarm, scored actions, steering, gunshot / distress / death events, near / mid / far detail. View `animal/views/sandbox` (meshes + labels + state card, shoot, pens, trees). Round 2: no insects, pack hunts / feasts together, `setObstacles` (fences / trees), `world.drink` troughs.
-Round 3: no twitching, observer invisible (you only in play), spawner + live tuning, play mode (`onstrike` -> push / daze / knockdown, rifle damage by mass), goat (Alpaca stand-in), real world (grass, forests, farm fences / buildings as obstacles). Known: missing `Plant_*.lod5.glb` (500s, world assets).
-Round 4: fences passable (player), spawner min / max per trait + click to place, size aware picking, `sim.shot` zones (head kills ~90%, vitals x2 + bleed, legs half), wounds ride on the animal / ragdoll, `QuadrupedRagdoll` (@polywar/ragdoll: bones by name, hoof / IK handles moved, armature `turn`), dinos (raptor pack, triceratops / stegosaurus / apatosaurus / parasaur herds), chicken + goose (static goose glb from the store zip, waddle in code; chickens tinted, fill the farm's run). Rough: ragdoll legs stretch a bit; goose zip has no licence file.
-Round 5: bigger livestock (cattle 2.7-3.3 m, horse 2.6-3.1, sheep / goat / pig / deer up), attacks run to nose contact + face you + strike only when facing (`a.struck` restarts the attack clip), `tether` (number = r round the spawn, or `{x, z, r}`) + `still` (stall: turns / looks, never walks) on `spawn` / `AnimalOptions`, `Obstacles.boxes` (footprint -> wall segments once, `open` sides for doors). Sandbox: tether / still in the spawner.
-Round 6: clip speed per animal (`gait` table in the sandbox, `window.gait` live), calls: `Preset.voice` (range, idle gap, answer chance), `sim.oncall(a, kind, range)` (idle / alarm / angry / hurt / death / young; kin may answer, answers never chain), `@polywar/animal-audio` (packages/audio: `<id>/sounds.json` per species, 3D, follows the animal, max 6 nearest, pitch per animal, young higher; view `calls`). Sounds: `tools/animal-sounds.mjs` (CC0, 20 species, 112 calls, 2.4 MB; no dolphin; rough picks, owner swaps ids).
-Next: owner tunes presets / rules, then models + clips, quadruped ragdoll (weight), animals in camp / farm.
+## Phase 1: package restructure
+Goal: folders say what a package is for; the owner can read one file to know what each package does. Package names (`@polywar/x`) stay unless a rename is listed.
 
-## Needs in-game check (owner)
-- Ambience: `@polywar/ambience-audio` (crickets dusk / night in bursts, frogs louder at night / rain), `@polywar/fireflies` (grass, night, not in rain; drawn by `@polywar/light` Glow), `@polywar/footstep-audio` (6 steps + wet set, landing thump). Camp: `views/camp/ambience.js`. Rough: emitters on a 14 m grid at load, frogs in the ditch (ground < -1 m, no swamps in camp), one step set for all surfaces, no crouch.
-- Camp: range rework (ditch, targets per board, markers, props, movable lane targets, binoculars / fixed scopes, scope on any gun), gun obstruction, lights + glow, doors, grass (falloff, no SSAO on tufts, grass in the scope), optics 1-6.
-- Jeep dust now via `@polywar/smoke` (grenades' `nades.smoke`, one puff per Dust emit).
-- Arms-grip 4 / 4b (brace hand on walls / rails, aim at a wall backs off). Jeep 1-8, jeep crash fix.
-- Gun drop / swap: G `drop` (lay on a top, lean on a wall, else throw), F `pickUp` (swap). Stand guns still instant.
-- FX fixes: camera near .25, smoke after tufts, marks ride on what they hit (`Hit.carrier`), muzzle sound scene rays, `@polywar/fog`, `@polywar/shadows`, parked cars hold, jeep glass last.
-- Explosion (`@polywar/explosion`): look, `BlastForce`, `ExplosionAudio` + `stun`, `Daze`, `Knockdown` (a new blast always counts, from the current pose).
-- Grenades: `Grenade` / `GRENADES` (mk2, f1, M24 stick: flips + twists) in `@polywar/weapons`. Camp `views/camp/grenades.js`: crates at x 16 z 40-44, F takes 4 (one in hand: gun to the off hand, `viewmodel.offhand*`, `player.busyHand`), hold fire = wind up + arc, let go = throw, H next / put back, right click pin back. Cover by the camp's own walls. Console: `nades.lastHit()`, `nades.live()`.
+### 1.1 [ ] PACKAGES.md
+- **Where**: new `PACKAGES.md` in the repo root.
+- **Do**: one line per package: name, folder, what it does (one sentence, plain words), headless or client. Read each package's README / `src/index.ts` to write it. Group by the new folders below (write the new folder even before moving).
+- **Done when**: every `packages/**/package.json` has a line.
 
-## Motorbike: needs in-game check (owner)
-Then: ww2 tank, ww2 truck, ww2 fighter (plan each when we get there).
-- Asset: `tools/blender/packs/motorbike.py` (reads the owner's model.blend, never saves it) -> model.glb (texture kept, star shows) + vehicle.json (`kind: "bike"`, `fork` raked 28°, `grips`, seat / eye / exit eyeballed). Camp: asset empties `vehicles/ww2-motorcycle/model` become vehicles in the exporter (`ASSET_VEHICLES` in training-camp.py).
-- Physics: `Vehicle` bike mode: balance torque leans into turns (`balance`, `balanceDamping`, `maxLean`), kickstand lean when parked (weak: a good shove tips it), no sideways glide when slow, tyre load straight up off the ground. Crash (`fallen` + `oncrash`): roll + spin kick, tyres skid, it tumbles and slides on its side; `raise()` (E at a fallen bike). Drive view: `?v=ww2-motorcycle`.
-- Fork + front wheel turn round the raked axis, wheels spin. Sound: `ENGINES.bike` (V-twin).
-- Camp: E ride / get off (hips swing over the seat, ~.9 s), rider on pegs + grips, rifle slung on the back (back in the hands on getting off). Crash: thrown with the speed, `nades.fling` -> knockdown + daze (hard = down long).
+### 1.2 [ ] Move folders
+New layout (old folder -> new folder):
+| new folder | packages |
+| --- | --- |
+| `packages/games/` | training-camp (rename folder `camp`, keep name `@polywar/training-camp`), frontline (stays until phase 4 splits it), later: menu, session, explore, hunt, warfare |
+| `packages/gameplay/` | everything in `packages/play/` (player, mover, viewmodel, weapons, ballistics, health, stress, bots, animal, vehicle, aircraft, doors) |
+| `packages/world/` | world, sites, ways, bridges, rail, settlement, city, castle, building-builder, backyard, farm, fence, military, props |
+| `packages/world/nature/` | terrain, hydrology, water, ecosystem, grass, weather (headless) |
+| `packages/render/` | everything in `packages/ui/viewport/` (renderer, viewport, viewport-camera, scatter, kit-draw, shadows, ssao, light, painterly, close-dark, 3d-asset-preview, gallery) |
+| `packages/render/materials/` | everything in `packages/library/materials/` (fog, grass-material, shading, terrain-material, textured) |
+| `packages/effects/` | everything in `packages/world/fx/` (explosion, impacts, debris, destruction, cloth, lightning) + smoke, craters, fireflies, precipitation, sky (from world/nature) |
+| `packages/audio/` | unchanged |
+| `packages/animation/` | unchanged (skeleton, ragdoll, gun-hands) |
+| `packages/content/` | `packages/library/` catalog, characters, nature-assets |
+| `packages/network/` | unchanged (net, ping) |
+| `packages/tools/` | everything in `packages/utils/` (destructible-bake, mesh-bake, sfx-gen, noise, sweep, pathfinding, placements) |
+| `packages/ui/` | gun-menu (from ui/game); lobby, room, share stay until 3.x merges them into menu |
+- **Do**: `git mv` one group at a time. After each group:
+  1. Fix relative paths inside the moved packages: `tsconfig.json` `extends`, `package.json` scripts, `views/**/index.html` script / import map paths (`../../../`), any `../../` asset paths. Folder depth changes break these.
+  2. Fix code that points into a package by path: `grep -rn "packages/<old>/" --include=*.{js,ts,mjs,html,json,md,py}` (tools/, bin/, views, CLAUDE.md, facts.md).
+  3. `npm install` at the root (workspaces glob `packages/**/*` already finds the new folders), `npm run build` in each moved package, restart the server.
+  4. Open one view of each moved package (playwright, no page errors) + camp + frontline play.
+- **Done when**: old folders `play/`, `library/`, `utils/`, `ui/viewport/`, `world/fx/` are gone, camp + frontline + 3 package views load without errors. Update the folder table in `CLAUDE.md` and `PACKAGES.md`.
 
-## Motorbike round 2: needs in-game check (owner)
-- Grips fixed (hands were crossed). Bike: upside down counts as fallen, rolls onto a side, stays down. Getting on: right leg swings up over the seat.
-- Dev cam: M third person (whole body + gun, no daze / lids), hold Z to orbit. `player.thirdPerson` = the eye matrix.
-- `@polywar/ragdoll` (packages/animation): heavy verlet (copied from arrow-warfare) + `HumanRagdoll` (points from the HUMANOID bones, torso as one block, limbs `pointAt`). `player.limp(v)` / `player.rise()`; eye rides the head. Blast knockdown and thrown off a vehicle go limp; the get up starts where the hips lie (snap, no blend yet).
-- Crash: `Vehicle.oncrash` for cars too (`crashAt` 7 m/s lost in a step, `crashVelocity`); the jeep throws you over 8 m/s. `nades.fling(v, speed)`: <4 m/s blur + stumble, more = down, >7 m/s out cold (`Knockdown.hit(..., out)`, up to 8 s eyes shut).
-- `@polywar/close-dark` (packages/ui/viewport): 5 short rays round the look, dark from the centre with a dithered grit edge; camera near .04 while limp.
+### 1.3 [ ] Merge lobby + room + share into the menu (do in phase 3.1, listed here so the restructure is complete)
 
-## Tank round 1: needs in-game check (owner)
-- Asset: `tools/blender/packs/tank.py` (reads model.blend, never saves) -> model.glb (texture baked to vertex colours, as before) + vehicle.json (`kind: "tank"`, x3.1 = 6.2 m, 30 t, a contact per side per wheel, `turret`, `gun` + muzzle). Camp: parked at x 16 z 22 (`VEHICLES` in main.js, not in the exported layout yet).
-- Physics: `Vehicle` tank mode: track throttle -+ steer, yaw torque to `pivotTurn` (turns on the spot), sideways grip from the hull's velocity (skid steer), `rolling` drag. `Vehicle.kick(at, impulse, time)`. Camp `TANK` setting (~40 km/h top, 4 gears).
-- `Turret` (`@polywar/vehicle`): slow traverse (18°/s) + elevation (5°/s, -8..20°), barrel run back, `muzzle()` / `direction()`.
-- Camp `views/camp/tank.js`: E climb in / out (< 2 km/h), mouse aims, V gunner sight / chase, click fires (6 s reload). Shell 6.8 kg 790 m/s (`GUN`), recoil kick, muzzle blast (explosion 1.2 kg) + dust ring, hit = 2.5 kg shatter blast, cars hit get shoved. Crew inside gets 15% of any blast (`armour` in grenades.js): daze / muffle, no knock down.
-- Sound: `ENGINES.tank` (V12, track clatter + squeal, `clatter` / `revs` settings). Explosions louder + carry further, less hidden when deafened, `ExplosionAudio.thump` (sub bass) for 1 kg+.
+---
 
-## Tank round 2: needs in-game check (owner)
-- Gun up / down: elevation 9°/s, -10..25° (math checked headless, no bug found: was just slow + narrow).
-- Sound: replaced by `TankSound` + `TANK_SOUND` look (`@polywar/vehicle-audio`, rebuilt from the owner's two reference mp3s by measured spectrum + rhythm): engine harmonics of a ~42-70 Hz firing rate (uneven, muffled, rasp), track clicks 3.7 / m (2.6 kHz broad) + slaps + rumble, hull turn scrub, turret motor whine (800 + 1600 Hz, 50 Hz rough, gear hiss) from `Turret.rate`. `ENGINES.tank` + EngineSound clatter removed. Console: `TANK_SOUND`.
-- Tank blasts `deep` (`ExplosionAudio.play(..., { deep })`): pitched down, bigger sub thump + 3 s rumble. `ExplodeOptions.mark` (muzzle: no mark, impact: mark) + `tag` back on the blast.
-- Recoil x3 (hull slides ~10 cm, rocks ~3°), softer suspension (1 Hz, damping .32, travel .38, roll 1: squats / dives).
+## Phase 2: a world that makes sense
+Owner screenshots (Desktop, 2026-11-29 23.08-23.11): towns on plateaus with 100 m sheer cliffs, roads 15-20 m wide with broken joins and triangle spikes, a church sunk into a gully, roads cut into cliffs.
+Check every task in `world/views/world` (top down + walk) on 3 world codes; screenshots before / after in the status.
 
-## City round 1: needs in-game check (owner)
-- `@polywar/city` rewritten (old hex grid + style registry gone): `city(area, ground, { seed, size, kind, farms, skip })` -> streets / lots / landmarks / pieces / props / edits / farm sites, castle format. `cityGround(ground, edits)` (bucketed, fast).
-- Sizes hamlet / village / town / city; kinds whole / centre / oldtown / village (castle: `area.poly` = a `fill` zone, `entries`, `skip: ["church", "market"]`).
-- Main roads wander out from a wobbly square along the contour, rings (town 1, city 2), lanes / alleys branch + join back. Houses on every street side: joined rows in the centre, gaps outward, villas with gardens; wealth (noise + centre + high ground) -> size, storeys, stone, windows. Shops (awning + stall), inns (tables), washing lines over poor alleys, lamps, banners.
-- Landmarks: church (cathedral x1.35 in a city) + graves, hall, library, university courtyard at the edge, monument (PointyTower), stage (guillotine + benches), parks, market stalls in the square.
-- View `city/views/experiment`: hilly terrain, farms via @polywar/farm, "show wealth" overlay. Not seen by me (sandbox blocks the browser).
-- Rough: no stage model (guillotine stand-in), city size = 214k pieces in one model (perf), castle not wired to it yet.
+### 2.1 [ ] Checker view (do first, it measures the rest)
+- **Where**: new view `packages/world/world/views/check/` (index.html + main.js), uses `World`.
+- **Do**: generate a world, then list + mark problems: building pieces whose base is > .3 m above or below the ground (floating / buried), lots or landmarks on slope > `maxSlope`, terrain steps > 3 m inside 6 m around a settlement (cliffs), road segments steeper than 12% or with width > 9 m, roads crossing walls / houses, rail without a station. Show counts in a panel and red markers in the view; `window.check()` returns the counts (for headless).
+- **Done when**: the counts print headless for one world code.
 
-## City round 2: buildings + LOD: needs in-game check (owner)
-- LOD files: all village kit + castle pieces (`lod.py` .5 / .2 -> `.lod1` / `.lod2`).
-- `@polywar/renderer`: `drawMatrices` (full matrix per instance: mirrored / stretched kit pieces), wall `PAINTS` (10 colours, kit plaster recoloured per instance); instanced props: extra.w < 0 mirrors, >= 1000 paints.
-- `@polywar/kit-draw` (ui/viewport): kit pieces instanced, 48 m chunks, frustum cull, lod by distance, kinds shell 450 m / detail 140 m / far 430-3000 m (stand-ins). View `kit-draw/views/experiment`.
-- Stand-ins: `standin/Block` + `standin/Roof` (unit glbs, `node tools/standins.mjs`), one stretched pair per house box (`Building.standin`).
-- building-builder v2: `sides` roles (front / back / blank / party: nothing built), `ridge: "gable"` (gable to the street), `exact` size (no more width >= depth: the overlap bug), back door, `Building.footprint`. Party walls ~halve the pieces.
-- City: lots first then houses: joined neighbours get party walls (blank if the neighbour is lower), narrow tall gable houses in the dense parts, paint by wealth, passages (tunnels) to yards, monument = big old tree + lanterns + benches (tower gone).
-- `@polywar/backyard` (world): yard mask + edges (walls / ways in) + wealth -> paths in, tree / well / coop in the open middle, clutter on the walls, washing lines, lamps. View `backyard/views/experiment` (2D). City rasterises the free ground behind houses into yards.
-- Rough: dev server needs a restart (new packages), detail kinds by name regex in the view, no shadows on kit pieces, stage still a guillotine.
+### 2.2 [ ] Towns sit on the land (no plateau cliffs)
+- **Where**: `packages/world/world/src/world.ts` `laySettlements` (the press loop sets every grid node inside `R = radius * 1.3 + 10` to `ground.height`, a hard disc edge = cliff), `@polywar/settlement` `settlementGround`.
+- **Do**: (a) pick sites by slope: the loop already measures `lo` / `hi` round the site; skip a site when `hi - lo` > 25 m (town) / 15 m (village). (b) Blend the press out: weight = 1 inside `radius`, falls smoothly to 0 at `R + 40`; new height = mix(original, pressed, weight). (c) In the settlement, terrace lots: each lot keeps its own flat height, steps between lots max 1.5 m (retaining wall piece if more).
+- **Done when**: checker "cliff steps round settlements" is 0 on 3 codes; screenshots show towns on gentle slopes.
 
-## Settlements round: needs in-game check (owner)
-- Roofs never thin out (`kitLodUrl`: no lod for `Roof_*`, stand-ins, baked; castle kit to lod 3, rest lod 2); `kitKind` shared (building-builder).
-- City: `walls` auto (hamlet / village none, town one ring, city two: old inner + outer) just outside the ring roads, gates where mains cross (`wallGate` / `wallStep` = the kit's), walls block lanes + houses; `avoid` circles, `maxSlope` (steep lots stay green), `streets` already there (roads, a castle street: lined, not painted).
-- Castle: `fill` callback (the composer builds the zone), `standins`, `Placement.paint`.
-- `@polywar/settlement` (world): hamlet / village / town / city / castle (old town in the fill zones, village at the gate outside, farms) / hill (fortress on the top, town on the slopes, main road climbs to the gate). Walls from the castle kit (`walls()`), `settlementGround`. View `settlement/views/experiment` (kind, hill, walls).
-- World: castles-everywhere gone; each town site gets a settlement (village sites: hamlet / village; city sites: hill town when a hill is near (35%), castle town (30%), else town / city), roads through become streets, pressed into the grid (moat via `pressCastle`), farms on its farm sites, nature + grass keep off, all pieces in one `KitDraw`. Setting `settlements: { castle, hill, off }` (replaces `castles`).
-- Rough: world view not looked at (headless too slow), roads still run through castle walls, the view's raised hill turns the ground pale (biome by height).
+### 2.3 [ ] Roads: sane widths, clean joins, sloped cuts
+- **Where**: `packages/world/ways/src/` (road classes / widths, `roads/terrain.ts` cut + fill, mesh building), `world.ts` where roads become streets.
+- **Do**: widths by class: track 2.5 m, lane 3.5 m, road 5.5 m, main 7 m (find where `width` is set per road and cap it). Junctions: one joined patch where roads meet (no overlapping strips, no spikes: drop strip triangles whose normal flips). Cut / fill: banks at max 35° slope over 3-12 m beside the road, never vertical; very deep cut (> 12 m) = tunnel (2.5), very high fill (> 10 m) = bridge.
+- **Done when**: checker road width / spike counts are 0; screenshot of a town crossing looks like a street, not a car park.
 
-## Notes
-- Steel targets from 200 m (`STEEL_FROM` in training-camp.ts), metal sparks seen to 900 m.
-- Grass look = `assets/grass/range.json` (120 m, falloff 3).
-- Smoke look: low poly icosahedron puffs + tubes, curl noise; Marching cubes + puff clouds rejected (owner: the sky's noise cloud layer is the look).
+### 2.4 [ ] Landmarks on their own pad
+- **Where**: `@polywar/city` / `@polywar/settlement` landmark placement (church, hall, ...), `maxSlope`.
+- **Do**: each landmark gets a flat pad (its footprint + 4 m), pressed like lots (2.2 blend). If the pad needs > 4 m cut / fill, move the landmark to another lot or skip it.
+- **Done when**: checker buried / floating building count is 0 for landmarks.
 
-## Farm (`@polywar/farm`, on main): needs in-game check (owner)
-All 7 done (first pass) + owner round 1 (gates, doors, chicken run, crops, props, view spot). Views: `farm/views/experiment` (top down, show = edits), `world/views/farm` (one farm on a 640 m real world, buttons top / yard / bench). World: `settings.farms` adds farm areas; farm sites get a farm (up to 220 m, heaviest first, clear of towns). Flatten pads into the height grid, paint into the ways paint grid, no grass / no trees on yard / fields / pastures, hedgerows + bank trees (`FARM_TREES`), crops (`CROPS`, `cropRows`), fences generated (bridges `fence`, follow the slope), buildings + props in `world.farmBuilt` (farm lods via `assets/models/buildings/farm/lod.json`).
-Known rough: yard + fields paint all brown, edits per field cell, few fields on steep maps, no animals, props/village has no lods.
+### 2.5 [ ] Rail + tunnels + stations
+- **Where**: `@polywar/rail`, `@polywar/ways` (`structures` kinds `portal`, bridges), `world.ts` `furnish`.
+- **Do**: rail joins towns (largest first), max grade 3%; through hills a tunnel (portal model at both ends, no track drawn inside the hill), over valleys a bridge; a small station (platform + shed from the kit) where it enters a town. Make sure it is drawn in the frontline play view too.
+- **Done when**: on 3 codes the rail is visible end to end, every tunnel has two portals, every town on the line has a station.
 
-## Terrain cover: needs in-game check (owner)
-Terrain owns the grass ground: `material.cover(map)` (RGBA8: R grass, G dry, B height 0..2, A flowers; `coverMap` / `coverAt` in `@polywar/terrain-material`), look `grass` (color, patches, dry, blend to the terrain colour, darken, edge; edge -1 = grassy everywhere). Tufts plant from the same map and take the ground colour from `bakeAlbedo` (`grass.ground(albedo)`). `drawPart(mesh, matrix)` draws any model's earth as terrain (camp: model earth drawn once, no grass floor copy). `Grass.drawGround/setGround` gone. Debug `cover`. World / farm / terrain / grass / camp views wired.
+### 2.6 [ ] Walking tracks that lead somewhere
+- **Where**: `@polywar/ways` trails, `furnish` (trail furniture).
+- **Do**: trails only between real places: village <-> farm, town <-> viewpoint / peak, road <-> bridge / ford, along rivers. Drop trails that end in nothing. Steps where steep (already `logSteps`), boardwalks over wet ground (already).
+- **Done when**: checker "trail dead ends" = 0.
 
-## Weather: needs in-game check (owner)
-Clouds = the sky shader layer only (puff clouds removed). weather changes over minutes, world view first.
-- `@polywar/weather` (world/nature, headless): humidity = biome moisture + wind-blown noise + slow swing (`bias` knob); `at(x, z)` -> cover, grey, kind (clear / cirrus / fair / towering / storm / overcast), base / top, precipitation, snow (cold), storm. Seed + time only (same on every client). View `weather`: 60 km map, desert left -> wet cold right.
-- `@polywar/sky` (world/nature): gradient dome + sun, toon cloud layer to the horizon (noise always there, cover shows it, banded light, grey undersides), cirrus streaks. `sky.light(clear, out)` dims sun / greys ambient / fog = horizon. Draw right after `renderer.begin`. View `sky`: sliders.
-- Day / night: `sky.setTime(hour, phase)` (sun + moon, moon trails by phase), `sky.day`. Dusk glow round the setting sun, warm low sun; night gradient, twinkling stars + faint milky band (behind cloud, gone by day), moon disc lit from the sun's side; clouds lit by sun / moon. `sky.light` at night: moon is the key light (cold, by phase), ambient sinks. View: hour, day speed, moon phase. Heavy cover shades from the raw noise (lumpy dark bases), darker storm greys.
-- `@polywar/lightning` (world/fx): `strike(x, z, { kind })`: `ground` = stepped leader with dying branches (~.1-.2 s), return stroke + 1-4 re-strokes flicker; `spider` = 5-18 km channel crawling near level along the cloud base (~18-33 km/s), forking. `storm` random strikes round the eye, `onstrike`, `flash` / `flashAt` -> `sky.state.flash` (clouds lit from inside round the bolt, ambient kick). Additive glow ribbons (halo to 0 at the edge), jagged at every scale (each step split in 3 kinks), trunk thick + bright, branches fork sideways / taper / fork again (3 levels); spider: bright crawling tip, path stays lit + flickers. `Strike.hit` = when it lands. View `lightning` (strike buttons, click the ground = strike there, thunder with sound).
-- Strike sound: recorded close strikes (7, freesound CC0, cut to start on the crack; thunder + strikes 44.1 kHz 128 kbps so the crack survives, beds 22 kHz) < 800 m, near claps to 1.5 km, far rolls beyond; thunder louder, rain ducks under near strikes. (Synth crack removed.) Ground strike < 350 m = our explosion at the hit (camp: `nades.explosion.explode(at, { power: 8, tag: 'lightning' })` -> force / knockdown / daze / deep sound; explosion power 8, its sound 80 ms after the strike recording (crack leads); WeatherAudio has its own limiter (-6 dB) since papit has no master limiter / ducking; lightning view: Explosion + ExplosionAudio; world view: sound only).
-- World view: weather panel (on, sound, hour, day speed, wetness, weather speed, storm auto / off / some / heavy): `terrain.climateAt` feeds `Weather`; sky drawn first, lightning + rain after the world, audio surfaces from the biome (forest = leaves, water). Ground wetness not on the terrain material yet.
-- `@polywar/precipitation` (world/nature): `state` intensity 0..1 (mild = few faint drops, dense = 24k streaks), snow (wobbling flakes), wind slant. Drops all GPU (wrapping box round the eye), splashes CPU (ring + crown, `ground` height, rate by intensity²). `wetness` / `snowCover` rise + dry slowly (not on materials yet). Draw after the world. View `rain` (+ sound button).
-- `@polywar/weather-audio` (packages/audio): CC0 recordings (bigsoundbank.com, `tools/weather-sounds.mjs` fetches, cuts steadiest 30 s loops, AAC -> `assets/audio/weather/`, 3.8 MB): beds ground light / heavy, water, leaves, tent (tarp), roof (tin), vehicle light / heavy, wind light / strong / inside. `state.surfaces` (outside, muffled by `inside`), `state.under` (close). Thunder `thunder(distance, pan)`: near cracks < 1.5 km / far rolls, late by 343 m/s, duller with distance; `state.storm` = random strikes + `onstrike` (for the flash). Live synth worklet kept as `state.detail` (default 0). View `weather-audio` (presets + thunder buttons).
+### 2.7 [ ] Placement rules overall
+- **Do**: military camps away from towns (> 300 m), farms round villages, airfield on the flattest open land, nothing on > 30° slopes, nothing in rivers. Put the numbers in one `PLACEMENT` table in `world.ts` (settings) so the owner can tune.
+- **Done when**: checker all zeros on 3 codes; owner looks.
 
-- Camp: `views/camp/weather.js` (`campWeather`): sky first, rain + lightning after the world, sound on the player's mixer, in a car = under vehicle + inside .8. `?hour=22`, `?night`, `?weather=rain|storm|clear|snow`; console `weather.set({ hour, day, wetness, storm, speed })`. Old `?night` sun dimming replaced.
+### 2.8 [ ] Building-builder bugs (from `bugs.md`)
+- Tall / narrow houses: floating jetty posts, bare tower boxes, wing blocks with no roof, tunnel arch stone block, waterwheel supports. See `bugs.md` for the check loop. One bug per commit; delete it from `bugs.md` when fixed.
 
-## Open tasks
-1. Arms-grip 5 (backlog): papit math cleanup, drop box arms, mag / bullet grab, pockets, first shot flyer. Grab animation: owner designs.
+### 2.9 [ ] World leftovers
+- Castle: city places a castle on a hill with a village below, city walls via `walls()`, moat water mesh, cannon asset, wooden palisade style, side paths in the yard. Roads must not run through castle walls (gate or around).
+- Farm: yard + fields not all brown (paint by kind), animals in the farm pens (from `wildlife.js` farm herds), props / village lods.
+- Military: bunkers breakable (hook world military pieces into `@polywar/destruction` like the camp does), hill lines with more than 2-3 bunkers, hedgehog stance.
+- Save / load a generated world: bake to a file (skip generation), later send over the network.
 
-## Milestones (proposed, not planned yet)
-1. Farm: building-builder + papit irregular grid, fields / fences / barn / house / silo / paths from existing assets. LOD for all assets (shared LOD package). Later castles, villages.
-2. Vehicles: generic core from jeep, then motorbike, tank, airplane.
-3. Destruction: damage per vehicle / building, wrecks, parts break off, planes shot down.
-4. Animals.
+---
 
-## Fighter round 1: needs in-game check (owner)
-- Asset: `tools/blender/packs/fighter.py` (reads model.blend, never saves) -> model.glb (vertex colours, no texture), x5.1 = 11.3 m span, vehicle.json (`kind: "plane"`, 4 t, `centre`, `wing` span / area / tips, `propeller`, 6 `guns`, seat / eye eyeballed).
-- Camp layout: owner's placed tank + fighters are real vehicles now (`ASSET_VEHICLES` in training-camp.py: ww2-tank nose -pi/2, ww2-fighter +pi/2); hardcoded camp tank gone. Truck + bomber still props.
-- `@polywar/aircraft` (packages/play): `Aircraft` on the Vehicle (`onstep` hook, `spec.centre`, `freeRoll`, `airDrag` added to Vehicle): thrust (1.1 MW, 20 kN static), lift / drag by angle of attack, thin air up high, stall (wing drop, spin), flaps (down on getting in, F toggles), sideslip, pitch / roll / yaw by dynamic pressure, stability + damping, wind + gusts (`planes.wind`, gust 2.5 m/s). Headless check: lift off ~440 m at ~57 m/s, 4 g pulls show vapour.
-- `Guns`: 6 x M2 .50, 800 rpm each, 400 / 270 rounds (1880), 870 m/s, converge 300 m, tracer every 4th, recoil. Sound: `double-deuce` set (every 3rd round).
-- Camp `views/camp/plane.js`: E in / out (stopped), Shift / Ctrl throttle, mouse or S / W pitch, A / D roll, Z / C rudder, B brakes, I engine, hold click fires, V cockpit / chase (banks). HUD: speed, height, throttle, g, stall, ammo. Crash > 14 m/s: blast + thrown out.
-- Sound: `PlaneSound` (`@polywar/vehicle-audio`): V12 + 3 blade buzz + wind roar.
-- Next: bomber (bomb whistle + big blasts), star textures, enemy plane, damage.
+## Phase 3: menu (`packages/games/menu`, `@polywar/menu`)
+Flow: start screen -> pick mode (Explore / Hunt / Warfare) -> Warfare asks Offline / Online -> setup -> play. Explore and Hunt are offline only. Menus are paper sheets (owner can switch to glass later: keep the look in one CSS file).
 
-## Challenger A30: needs in-game check (owner)
-- `tools/blender/packs/challenger.py` -> `vehicles/tanks/challenger-a30/` (model.glb + vehicle.json, 33 t, 16 wheels, turret + gun). No materials in the blend: olive drab / dark tracks / gun metal given. `Human` figure dropped.
-- Camp: placeable as an asset empty `vehicles/tanks/challenger-a30/model` (`ASSET_VEHICLES`); until placed it parks at x -96 z 28 (main.js). Drives like the ww2 tank (same TANK setting, gun, sound). Headless: ~38 km/h.
-- Later: ww2-tank into `tanks/`.
+### 3.1 [ ] Package + screens skeleton
+- **Where**: `npm run create` -> `packages/games/menu`. Move the useful parts of `ui/game/lobby`, `room`, `share` in (game list, room, share link), then delete those three packages.
+- **Do**: one web component `pw-menu` with screens: start, mode, online / offline, setup, online list, room. Back button on each. Keys: Enter / Esc.
+- **Done when**: you can click through every screen in `menu/views/menu`.
 
-## Fighter round 2: needs in-game check (owner)
-- Controls: mouse aim (`instruct` in `@polywar/aircraft`: banks / pulls / rudders the flight path onto the aim, levels the wings near it, eases off near the stall). Ground: W go, S brake then back up, A / D steer. Air: W / S throttle, A / D roll by hand. Flaps auto (down on the ground / low and slow). I engine. Chase cam on the aim, level horizon (V cockpit); a ring shows where the nose / guns point.
-- Gusts 1 m/s (was 2.5). Headless: 90° turn in ~7 s, no wing rocking, holds height after.
-- Round 3: `assist` (arcade, camp: 1): controls are turn rates (pitch 1.4 / roll 3 / yaw .5 rad/s, reached fast), the flight path follows the nose (`grip` 2.5/s), lift holds it up above ~50 m/s. Tail wheel steer fixed (was mirrored going forward). Chase cam fixed to the plane (no lag). Headless: off the ground ~200 m, 90° turn in ~3 s. Wheels / folding gear: owner fixes the model. Touch controls for phone: later.
+### 3.2 [ ] Background scene
+- **Where**: a tool script `packages/tools/...` or `tools/menu-scene.mjs` that builds a small terrain (`@polywar/terrain`, 512 m, hills + trees + a road) once and saves it to `assets/menu/scene.glb` (+ `scene.json` for tree / prop placements). The menu loads only the files (no generation at runtime).
+- **Do**: place in the scene: a soldier (character model, idle clip), 2-3 tanks / a jeep (stylised: our vehicle models), a few trees, sandbags. 5 camera presets per screen (start: wide, far away; warfare: the soldier close; hunt: a deer / hunter; explore: landscape). Pick a preset at random on load, slow drift.
+- **Done when**: the menu view shows the scene behind the menu, a new angle on reload, < 3 s load.
 
-## Bomber round: needs in-game check (owner)
-- Perf: `Bullets(cast, stride)` (cast per n steps over the chord); plane guns stride 8 (~1/8 the casts).
-- Guns: wing muzzle flashes (fly with the plane), tracers seen from outside too, hits x2 (`impacts.hit(.., scale)`), .50 rounds (46 g) go through the camp hit (breakables, vehicle damage).
-- Wings: solids gathered round the hard points (`Vehicle.reach`), swept point test = crash at speed.
-- Vapour also from the tip cut (tip speed across the wing), eased.
-- `handling` (rates / stick / spool) + `air` (Aircraft overrides) + `chase` [back, up] in vehicle.json; throttle spools (W no jump). Chase 24 m, sinks to centre with speed.
-- Bomber: `packs/bomber.py` (31.6 m, 25 t, 4 rotors: right two mirrored), placed bomber props fly (main.js, + ASSET_VEHICLES). G drops a stick (6 x 900 kg, 250 kg TNT). `BombWhistle` (@polywar/explosion-audio): heard on the ground under it, falls in pitch.
-- Prop blur disc (blended, by rpm), all propellers spin.
-- Store planes: `packs/planes.py -- <id>` -> `vehicles/planes/{a6m2-zero,a6m3-zero,ki-43}` (parked by the fighters until placed). Rough: guns / seat / wheels eyeballed, gear static. Spitfire is a .rar (unpack), biplane / Fighters.dae not done.
+### 3.3 [ ] Time + light from the clock
+- **Do**: `sky.setTime(local hour)` from `new Date()`; sun / moon / night light as in the world view.
+- **Done when**: at 22:00 local the menu scene is night.
+
+### 3.4 [ ] Lobby music
+- **Where**: `assets/audio/songs/menu/` ("March of Resolve.mp3", "March of the Brave.mp3").
+- **Do**: play shuffled, loop the list, fade out when the game starts; volume slider + mute in the start screen (saved). Start on the first click (browsers block autoplay).
+- **Done when**: music plays after the first click, mute is remembered.
+
+### 3.5 [ ] Setup screen (world + mode tweaks)
+- **Do**: world: size (small 1.5 km / medium 3 km / large 6 km), preset (grassland, mountains, desert, beach / islands, forest: add these to `terrain/src/presets.ts` as option sets if missing), roads on / off, towns (none / few / many), rail on / off, animals on / off, seed (random button). Mode tweaks (only what fits the mode): Warfare: bots count, bot skill, vehicles on / off, planes on / off; Hunt: animal amount, predators on / off; Explore: vehicles on / off, time of day. Output = URL params + world code for the game page.
+- **Done when**: "play" opens the mode page with those settings and they take effect.
+
+### 3.6 [ ] Online list + create
+- **Do**: list of open games on the network (game-network, like `pw-lobby` did), join; create = setup screen (3.5) + host. Warfare only.
+- **Done when**: two browsers: one creates, the other sees it in the list and joins into the same world.
+
+### 3.7 [ ] Wire it as the start page
+- **Do**: the site root (GitHub Pages) opens the menu; camp stays reachable as "training camp" in the start screen.
+
+---
+
+## Phase 4: game modes as packages
+Split `packages/game/frontline` (main.js does everything now) into a shared session + one package per mode. All via `npm run create`.
+
+### 4.1 [ ] `@polywar/session` (games/session)
+- **Do**: move from frontline `views/play/main.js`: world load (from settings), player, health, planes / vehicles, doors, HUD base, pause menu, online sync (`sync.js`), wildlife setup. API: `const s = await session(settings)`; `s.tick(fn)`, `s.hud`, `s.world`, `s.player`.
+- **Done when**: frontline play still works on top of it.
+
+### 4.2 [ ] `@polywar/explore`
+- Free walk / drive / fly, no enemies, animals if on. Map key (M) with the world from above.
+
+### 4.3 [ ] `@polywar/hunt`
+- Wildlife on, rifle + binoculars, kill tally + trophy list, animals flee / predators attack (from `wildlife.js`). Goal text: "hunt 3 deer" etc. (simple goals list).
+
+### 4.4 [ ] `@polywar/warfare`
+- From `war.js` / `jeeps.js` / `soldier.js`. Clear goal: capture areas (outpost, airfield, towns as more areas), a score per side (tickets), win when the other side has no tickets or no areas. HUD: goal line + area owners + score. Bots get orders from the areas (no wandering: scouts patrol near their area, max 120 m). Online warfare = this with `session` sync.
+- **Done when**: a full round can be won or lost offline; online two players in one round.
+
+### 4.5 [ ] Delete `packages/game/frontline`
+- After 4.1-4.4 work; links in the menu point at the new mode pages.
+
+---
+
+## Phase 5: bots look alive
+### 5.1 [ ] No gliding
+- **Where**: `war.js` (clip time), `soldier.js` (clip pick).
+- **Do**: advance the walk / run clip by distance moved, not by time: `clipTime += speed * dt / strideLength` (stride per clip: measure the foot travel of one loop). Blend idle <-> walk <-> run by speed. Turn: body yaw eases toward the move direction (max ~4 rad/s), turning in place plays a small step.
+- **Done when**: feet don't slide in a slowed down screen recording (headless screenshots every 50 ms).
+
+### 5.2 [ ] New clips on the base rig (Blender)
+- **Where**: `assets/models/characters/base/model.blend`, export with `--bake` (see `characters/src/rigs.ts` comments), Blender is `/Applications/Blender.app/Contents/MacOS/Blender -b`.
+- **Do**: script `tools/blender/packs/soldier-clips.py` that keys (on a copy, never saving the owner's blend unless asked): rifle walk, rifle run, crouch idle, crouch walk, aim stand / crouch, turn left / right, hit react, death fall (2). Then export to every soldier character glb. Replace the code crouch pose in `soldier.js` with the clip.
+- **Done when**: the clips play on bots in frontline / warfare; owner reviews and refines in Blender.
+
+### 5.3 [ ] Death + hits
+- Dead bots: ragdoll (`@polywar/ragdoll` HumanRagdoll) instead of laying flat; hits flinch (hit react clip).
+
+---
+
+## Phase 6: vehicles + destruction
+- [ ] 6.1 Crash / fling / blast shock -> health damage (thresholds in `nades.fling`, `Vehicle.crashAt`).
+- [ ] 6.2 Bug: after a bike crash the rider once shot up high (fling / ragdoll launch). Reproduce in camp, fix.
+- [ ] 6.3 Vehicle damage: jeep dents + frame squeeze, tank turret off, aircraft wing off + engine smoke (parts off already done).
+- [ ] 6.4 Tank: tracks scroll, gunner sight zoom + reticle, shell types AP / HE, armour + penetration, cannon sound files, tank in the exported camp layout.
+- [ ] 6.5 Tank crew stations (driver / loader / gunner / commander, loading by hand, commander gives coordinates): plan with the owner first.
+- [ ] 6.6 Planes: star textures, an enemy plane (bot pilot), plane damage; store planes' guns / seats / wheels checked; Spitfire (.rar) + biplane imports; touch flight controls (with phase 11).
+- [ ] 6.7 Ladder climb (mover mode, hands / feet on rungs, broken rungs end it).
+- [ ] 6.8 Put-down gun: real rigidbody drop, hand IK to the grip on take back.
+- [ ] 6.9 Jeep: star decal (texture), roads in the camp drivable.
+
+## Phase 7: player, guns, hands
+- [ ] 7.1 Hand poses as clips (owner poses in model.blend: grip pistol / wrist / fore, mag, flat, open, trigger), blended per hand with a bone mask; replaces finger IK curl in `grip()`.
+- [ ] 7.2 weapon.json `hands` per gun picks pose + placement (hand editor, key H: side silhouette, drag hand circles, elbow / shoulder per pose, export with `npm run aim`).
+- [ ] 7.3 Mag switch / bolt / slide hands follow the reload cues; per gun hand clips (5b) where the owner animates them.
+- [ ] 7.4 Arms-grip 5: drop box arms, mag / bullet grab, pockets, first shot flyer (grab animation: owner designs).
+- [ ] 7.5 Gun animation map: rename gun files to `<id>.model.blend` / `<id>.model.glb` / `<id>.weapon.json`, `animation` block in the WeaponFile type, player reads clips / cues / points from it, write it for kar98k, arisaka-type-99, beretta-m1951, mp40.
+- [ ] 7.6 Scope / zero: replan (default scope hides iron sights, tilting shoots high, zero steps by key per gun, in-game turret clicks).
+- [ ] 7.7 Elbow lag, recoil control from fatigue / wounds, two hand grip steadier, muzzle flash shape (star / cone).
+- [ ] 7.8 Third person camera (body + gun in hand), loadout screen (character, attachments, guns) — goes into the menu (phase 3) when done.
+- [ ] 7.9 Stamina / breath (sway, hold breath, out of breath), stances (sit / prone, capsule height).
+- [ ] 7.10 Gun tuning: scopes floating on P14 (`mount` per gun), aperture sights notch, pistol-grip guns hold by KIND numbers, per gun hip / aim pose, pistol two hand hold, per gun hand frames.
+- [ ] 7.11 Assets: shot shell + 20 mm cases, Ithaca ejects down, `store.mjs` new store layout, downloads to import (~/Downloads Nov 14 list in `facts.md`).
+- [ ] 7.12 Grenades: in-game selector + slots; eye shield reflex (`@polywar/reflex`).
+- [ ] 7.13 Weapon editor: see fingers on the gun, grip per hand.
+- [ ] 7.14 Gun sounds: real recordings can replace sfx-gen files; OGG / fewer variants for Pages size.
+
+## Phase 8: effects, sky, weather
+- [ ] 8.1 Wet / snowy ground on terrain + grass materials (`Precipitation.wetness` / `snowCover`).
+- [ ] 8.2 Roofs / tents give `under` in WeatherAudio; rain stops under roofs.
+- [ ] 8.3 World tones per time / weather; storm towers (cumulonimbus + anvil); light fog (distance + height).
+- [ ] 8.4 Explosion: own package composing smoke + debris + shock waves; ground blast side heavy, volcano debris, shock rings; knockdown poses by situation; shake through optics; ragdoll fall on big pushes. Ref GIF (dribbble 21023971), screenshot 2026-11-20 22.50.17.
+- [ ] 8.5 Steel plates ring + metal cans as targets.
+
+## Phase 9: training camp
+- [ ] 9.1 Gun per case picked on purpose; armory room with every gun on racks.
+- [ ] 9.2 Textured draw for distance numbers, target faces, flag (needs renderer textures, see 10.3).
+- [ ] 9.3 Booth collision as boxes; tents / trees collision; mover with more than one floor per spot.
+- [ ] 9.4 Surroundings from our packages (terrain patch, mountains, trees by weight paint); proper tree models (owner).
+- [ ] 9.5 Leftovers: vehicle empties preview in camp.blend, fence shadow cut-out, berm rename (owner), impacts before tufts while driving, leftover meshes to camp-props.blend (owner), light decor vehicle versions, motorbike stray wheel.
+
+## Phase 10: tech + cleanup
+- [ ] 10.1 Load time: road A* (~4.8 s) on a coarser grid or in a worker (needs a bundled worker: import maps don't reach module workers); generation in workers.
+- [ ] 10.2 Vec3 -> papit vector cleanup (271 uses), JSON tuples renamed `Point3`.
+- [ ] 10.3 Renderer textures + palette materials (3 shaders: opaque / cutout / transparent, one palette texture + property texture; Blender step to snap UVs). Needs papit `game-mesh` texture support (report).
+- [ ] 10.4 Scene format: `scene.json` placements, instanced; Blender export writes placements instead of copies.
+- [ ] 10.5 Ground map (one painted RGB map: grass density / height / fog) replacing grass rectangles — check what the world generator makes first.
+- [ ] 10.6 Foot planting on uneven ground (leg IK, near the camera).
+- [ ] 10.7 Character imports: allied strap spikes (store_soldiers.py), knight helmet offsets.
+
+## Phase 11: animals (owner-led)
+- [ ] 11.1 Owner tunes presets / rules; then models + clips, quadruped ragdoll weight, animals in camp / farm.
+
+## Papit reports (tell the owner, don't patch)
+- `@papit/audio`: no master limiter / ducking, buses have no effect slot.
+- `@papit/rigidbody`: no joints / constraints, no heightfield / triangle mesh shape; its sweep-and-prune could be a general spatial index.
+- `@papit/quaternion`: no from-matrix / from-axes. `Vector` has no `toJSON`.
+- `@papit/game-mesh`: no texture sampling, no glTF writer (`building-builder/src/glb.ts` meanwhile); mirrored pieces lighting rule (preview has it).
+
+## Long term
+- Browser editor: place assets (scene.json), pose / animate on the rig, gun hand clips, materials. Grows from viewport, gallery, gizmo, weapon / hand editor.
