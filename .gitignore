@@ -23,3 +23,4 @@ Thumbs.db
 *.blend1
 __pycache__/
 assets/.orig/
+*.before-parts.blend

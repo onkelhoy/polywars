@@ -5,7 +5,7 @@ Everything is on `main` (farm, smoke, explosion, knockdown, grenades, camp upgra
 
 ## Roadmap (confirmed, in order)
 1. [x] Wing lines: faint tip streak at any speed > ~40 m/s, thicker on pulls.
-2. [ ] Bolt / mag parts: script cuts bolt (+ mag) verts out of one mesh guns into bones, rough cycle clip.
+2. [x] Bolt / mag parts (`gun-parts.py`, 30 guns; rough: vz-52 / mas-36 / smle bolts grab ~30% of the mesh, revolvers get a cycle too): script cuts bolt (+ mag) verts out of one mesh guns into bones, rough cycle clip.
 3. [ ] Houses: collision, doors (open / locked), walk in, rooms.
 4. [ ] `@polywar/props`: list (id, kind, pos, rot) + change list (moved / destroyed), network ready; food / crates shot / blown away.
 5. [ ] Houses explode: `@polywar/destruction` hooked into world buildings.
