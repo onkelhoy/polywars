@@ -84,8 +84,10 @@ export async function wildlife({ gl, renderer, world, player, hurt, others = () 
     const anim = new Map();
     let lastShots = player.shots ?? 0, kills = 0;
     window.sim = sim;
-    return {
+    const out = {
         sim,
+        /** fn(animal) when your round kills one */
+        onkill: undefined,
         get kills() { return kills; },
         /** your rounds: the animal it passes */
         cast(from, to) {
@@ -103,7 +105,7 @@ export async function wildlife({ gl, renderer, world, player, hurt, others = () 
             const sp = Math.hypot(...bullet.velocity), j = .5 * (bullet.data?.mass ?? .0115) * sp * sp;
             const was = a.alive;
             sim.hurt(a, Math.min(1, j / 3000 / Math.max(.3, Math.cbrt(a.body.mass / 60))), 'you');
-            if (was && !a.alive) kills++;
+            if (was && !a.alive) { kills++; out.onkill?.(a); }
             return true;
         },
         update(dt) {
@@ -138,4 +140,5 @@ export async function wildlife({ gl, renderer, world, player, hurt, others = () 
             }
         },
     };
+    return out;
 }

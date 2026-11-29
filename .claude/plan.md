@@ -73,7 +73,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 ### 4.2 [x] `@polywar/explore`
 - Free walk / drive / fly, no enemies, animals if on. Map key (M) with the world from above.
 
-### 4.3 [ ] `@polywar/hunt`
+### 4.3 [x] `@polywar/hunt`
 - Wildlife on, rifle + binoculars, kill tally + trophy list, animals flee / predators attack (from `wildlife.js`). Goal text: "hunt 3 deer" etc. (simple goals list).
 
 ### 4.4 [ ] `@polywar/warfare`

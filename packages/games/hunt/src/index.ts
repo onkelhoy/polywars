@@ -1,3 +1,3 @@
 // exports
-export * from "./component";
-export * from "./types";
+// @ts-ignore js module
+export * from "./hunt.js";
