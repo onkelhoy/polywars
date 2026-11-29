@@ -24,6 +24,8 @@ export type Bot = Required<Pick<BotSpec, "team" | "role">> & {
     /** seconds aimed at the target (fires past `reaction`), shots left in the burst, cooldown */
     aimed: number; left: number; cool: number;
     leg: number; wander?: [number, number]; think: number;
+    /** in a fight: the spot it hides behind (out of the target's sight), until when; ducked = low (shorter body) */
+    cover?: [number, number]; hide: number; ducked: boolean; nextCover: number;
     /** speed now (m/s) for the walk / run clip */
     readonly speed: number;
 };
@@ -61,7 +63,7 @@ export class Bots {
         const bot = {
             id: `bot${this.list.length}`, team: spec.team, role: spec.role, spec, mover, health: new Health(),
             yaw: Math.random() * Math.PI * 2, state: (spec.role === "patrol" ? "patrol" : spec.role === "ally" ? "follow" : "idle") as BotState,
-            lost: 0, aimed: 0, left: 0, cool: 0, leg: 0, think: Math.random(),
+            lost: 0, aimed: 0, left: 0, cool: 0, leg: 0, think: Math.random(), hide: 0, ducked: false, nextCover: 0,
             get speed() { return mover.speed; },
         } as Bot;
         bot.health.ondeath = () => { bot.state = "dead"; this.ondeath?.(bot); };
@@ -81,6 +83,8 @@ export class Bots {
         if (bot.state === "dead") return;
         bot.health.hit(zone, damage);
         if ((bot.state as BotState) !== "dead" && bot.state !== "fight") { bot.state = "alert"; bot.lost = 0; bot.yaw += Math.PI * (Math.random() - .5); }
+        // shot at: look for cover now
+        bot.nextCover = 0;
     }
 
     /** the bot whose body (capsule .3 m) the segment passes, and the zone */
@@ -92,7 +96,7 @@ export class Bots {
             const f = b.mover.feet, dx = to[0] - from[0], dz = to[2] - from[2], L = dx * dx + dz * dz;
             const t = L > 1e-9 ? Math.max(0, Math.min(1, ((f[0] - from[0]) * dx + (f[2] - from[2]) * dz) / L)) : 0;
             const px = from[0] + dx * t, py = from[1] + (to[1] - from[1]) * t, pz = from[2] + dz * t;
-            if (Math.hypot(px - f[0], pz - f[2]) > .3 || py < f[1] || py > f[1] + 1.8) continue;
+            if (Math.hypot(px - f[0], pz - f[2]) > .3 || py < f[1] || py > f[1] + (b.ducked ? 1.1 : 1.8)) continue;
             const side = ((px - f[0]) * Math.cos(b.yaw) - (pz - f[2]) * Math.sin(b.yaw)) / .3;
             if (!best || t < best.t) best = { bot: b, zone: Health.zoneAt(py - f[1], side), t };
         }
@@ -112,7 +116,7 @@ export class Bots {
                 b.think = .25;
                 const enemy = this.spot(b, everyone);
                 if (enemy) { b.target = enemy; b.seen = [...enemy.at]; b.lost = 0; if (b.state !== "fight") { b.state = "fight"; b.aimed = 0; } }
-                else if (b.state === "fight") { b.state = "search"; b.lost = 0; }
+                else if (b.state === "fight" && !b.ducked) { b.state = "search"; b.lost = 0; b.cover = undefined; b.hide = 0; }
             }
             let want: [number, number] | undefined, speed = WALK;
             switch (b.state)
@@ -158,12 +162,34 @@ export class Bots {
                 case "fight": {
                     const t = b.target!, d = Math.hypot(t.at[0] - f[0], t.at[2] - f[2]);
                     b.yaw = turn(b.yaw, Math.atan2(-(t.at[0] - f[0]), -(t.at[2] - f[2])), dt * 5);
+                    // cover: now and then (and when shot at) find a spot near that hides it from the target,
+                    // run there, duck, then come up to shoot a burst, duck again
+                    b.nextCover -= dt;
+                    if (!b.cover && b.nextCover <= 0 && d > 10) { b.nextCover = 6 + Math.random() * 6; b.cover = this.findCover(b, t); }
+                    if (b.cover) {
+                        const away = Math.hypot(b.cover[0] - f[0], b.cover[1] - f[2]);
+                        if (away > .8) {
+                            want = b.cover; speed = RUN; b.ducked = false;
+                            // stuck on the way: give up on it
+                            b.hide += b.speed < .8 ? dt : 0;
+                            if (b.hide > 2) { b.cover = undefined; b.hide = 0; want = undefined; }
+                        }
+                        else {
+                            // a cycle: ~2.5 s down, ~2 s up (shooting)
+                            if (!b.ducked && b.hide < 2.5) b.hide = 0;
+                            b.hide += dt;
+                            const up = b.hide % 4.5 > 2.5;
+                            b.ducked = !up;
+                            if (!up) { b.aimed = Math.min(b.aimed, (b.spec.reaction ?? .7) * .5); }
+                            if (b.hide > 18 || d < 6) { b.cover = undefined; b.hide = 0; b.ducked = false; }
+                        }
+                    }
                     // close in from far, hold at mid range (guards hold their ground), stand to shoot
-                    if (d > 60 && b.role !== "guard") { want = [t.at[0], t.at[2]]; speed = RUN; }
+                    else if (d > 60 && b.role !== "guard") { want = [t.at[0], t.at[2]]; speed = RUN; }
                     else if (d > 25 && b.role !== "guard" && b.aimed > 2.5 && b.aimed % 6 < 2) { want = [t.at[0], t.at[2]]; speed = RUN; }
                     b.aimed += dt;
                     b.cool -= dt;
-                    if (b.aimed > (b.spec.reaction ?? .7) && b.cool <= 0 && !want)
+                    if (b.aimed > (b.spec.reaction ?? .7) && b.cool <= 0 && !want && !b.ducked)
                     {
                         if (b.left <= 0) b.left = b.spec.burst ?? 3;
                         b.left--;
@@ -191,6 +217,25 @@ export class Bots {
             }
             b.mover.update(dt, { x: vx, z: vz });
         }
+    }
+
+    /** a spot 3..14 m off where a low body (1 m) can't be seen from the target but standing (1.6 m) sees it; nearest wins */
+    private findCover(b: Bot, t: Body): [number, number] | undefined {
+        const f = b.mover.feet, aim: V3 = [t.at[0], t.at[1] + (t.eye ?? 1.6), t.at[2]];
+        let best: [number, number] | undefined, bd = Infinity;
+        for (let i = 0; i < 14; i++) {
+            const a = i / 14 * Math.PI * 2 + Math.random() * .4, r = 3 + Math.random() * 11;
+            const x = f[0] + Math.cos(a) * r, z = f[2] + Math.sin(a) * r, y = this.setting.ground(x, z);
+            // walkable on the way (no steep slope: halfway and the end)
+            const mid = this.setting.ground((f[0] + x) / 2, (f[2] + z) / 2);
+            if (Math.abs(mid - f[1]) / (r / 2) > .5 || Math.abs(y - mid) / (r / 2) > .5) continue;
+            // not toward the target
+            if (Math.hypot(t.at[0] - x, t.at[2] - z) < Math.hypot(t.at[0] - f[0], t.at[2] - f[2]) - 4) continue;
+            if (this.setting.clear([x, y + 1, z], aim)) continue;
+            if (!this.setting.clear([x, y + 1.7, z], aim) && Math.random() < .7) continue;
+            if (r < bd) { bd = r; best = [x, z]; }
+        }
+        return best;
     }
 
     /** the nearest enemy in sight: in the cone (or close), in range, a clear line */

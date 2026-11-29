@@ -66,9 +66,9 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
             else bots.hit(p.bot, p.zone, damage);
         },
         /** host: bot states for the guests */
-        snapshot: () => bots.list.map(b => [Math.round(b.mover.feet[0] * 100) / 100, Math.round(b.mover.feet[2] * 100) / 100, Math.round(b.yaw * 100) / 100, b.state, Math.round(b.speed * 10) / 10, Math.round(b.health.hp)]),
+        snapshot: () => bots.list.map(b => [Math.round(b.mover.feet[0] * 100) / 100, Math.round(b.mover.feet[2] * 100) / 100, Math.round(b.yaw * 100) / 100, b.state, Math.round(b.speed * 10) / 10, Math.round(b.health.hp), b.ducked ? 1 : 0]),
         /** guest: take the host's bot states */
-        apply(list) { list.forEach(([x, z, yaw, state, speed], i) => { const b = bots.list[i]; if (!b) return; b.mover.place(x, z); b.yaw = yaw; b.state = state; b.netSpeed = speed; }); },
+        apply(list) { list.forEach(([x, z, yaw, state, speed, , ducked], i) => { const b = bots.list[i]; if (!b) return; b.mover.place(x, z); b.yaw = yaw; b.state = state; b.netSpeed = speed; b.ducked = !!ducked; }); },
         /** guest: a round the host's bot fired (flies here too, hurts me) */
         shot({ from, dir, tracer, bot }) { bullets.fire({ from, direction: dir, speed: ROUND.speed, drag: ROUND.drag, life: ROUND.life, tracer, data: { mass: ROUND.mass, bot: bots.list.find(b => b.id === bot) } }); },
         /** host: a guest's round on a bot */
@@ -96,7 +96,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
                 m.skin?.update?.();
                 const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
                 // dead: on its back (turned round its own x)
-                const mat = b.state === 'dead' ? [c, 0, -s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, f[0], f[1], f[2], 1];
+                const mat = b.state === 'dead' ? [c, 0, -s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [c, 0, -s, 0, 0, b.ducked ? .62 : 1, 0, 0, s, 0, c, 0, f[0], f[1], f[2], 1]; // ducked: squashed (no crouch clip yet)
                 m.draw(renderer, Matrix4.create(mat));
             });
         },
