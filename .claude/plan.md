@@ -193,6 +193,14 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 ## Long term
 - Browser editor: place assets (scene.json), pose / animate on the rig, gun hand clips, materials. Grows from viewport, gallery, gizmo, weapon / hand editor.
 
+## Notes from phase 7
+- 7.7 muzzle flash shape (star / cone) lives in `@polywar/impacts` `flash()` (effects, phase 8): add a `shape: "star" | "cone"` arg there; the player would pass `gun.spec.flashShape`. Not done here.
+- 7.8 `ThirdPerson` (`@polywar/player`): camera controller over the player's (M toggles, Z orbits), in the range view. Camp (phase 9) can swap its own dev third person for it. Loadout screen left for phase 3.
+- 8.4: `Explosion.ondebris(at, v, size)` (real clods) is wired only in the explosion view. Camp: hook it to `hamlet.debris` / a clod model in `grenades.js` (phase 9). `Knockdown.hit(..., out, pose)` takes `"stand" | "crouch" | "prone" | "cover"`: player has no crouch / prone yet; pass it once it does (phase 7). Shake through optics: `Optic` offset should add `player` shake (player.ts / viewmodel, phase 7). Ragdoll on big pushes already exists (`player.limp` on knockdown).
+- 7.10 P14 scope height: no code bug found (mount = receiver top); tune it in the weapon editor (T, scope sliders) and export (`mount@<scope>`). Aperture guns: set `points.aperture` (ring middle) in weapon.json.
+- 7.11 done: shot shell + 20 mm cases (`tools/blender/packs/case-gen.py`, rough cylinders), Ithaca ejects down. Not done (no info in code / facts): `store.mjs` "new store layout" and the ~/Downloads Nov 14 list (not in `facts.md`): owner, say what the layout / list is.
+- 7.12 `GrenadePouch` (`@polywar/weapons`): slots per kind, `cycle` / `take` / `label`. Camp (phase 9) `grenades.js` should take from it (crates `add`, H `cycle`, hud `label`). Eye reflex left for 5.6.
+
 ## Notes from phase 8
 - Commit aeda989 (8.1) also swept in another session's staged deletions of packages/ui/lobby, room, share (shared git index). Their removal is now committed; phase 3 doesn't need to commit it again.
 - 7.14 `node tools/weapons/sound-pack.mjs [--keep 1] [--encode] [--dry] [set ...]`: recordings in `<set>/recorded/<sound>-n.*` win, fewer variants, wav -> m4a (afconvert, ~7x smaller) or ogg if ffmpeg is installed (not on this Mac). Not run on the assets yet: owner's call (dry: 22.6 -> 11.2 MB with `--keep 1`, before encoding).
