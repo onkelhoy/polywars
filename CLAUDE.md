@@ -11,8 +11,8 @@ Full scale low poly war game on papit. Second goal: every system is a small, dec
 ## How we work
 - We work in iterations: rough working version first, then the owner refines it to taste. Don't over-polish a first pass.
 - Always a summarised plan before work; owner confirms. "next task" runs until no tasks left (or the given count), one line status per task.
-- Feature branches by default, local merge to `main` allowed. Owner may say "do it on main": no branch, no PR.
-- "prepare PR": cleanup, remove done tasks from plan, tick backlog, open GitHub PR. Praise like "great job" = ask before cleaning up `plan.md`.
+- **NEVER create branches. All work goes straight on `main`.** No feature branches, no PRs unless the owner explicitly asks.
+- "prepare PR" (only if asked): cleanup, remove done tasks from plan, tick backlog, open GitHub PR. Praise like "great job" = ask before cleaning up `plan.md`.
 - No subagents. No tests unless asked.
 - New packages only via `npm run create` (`@papit/create`). Each package has `views/` to be seen alone in the dev server.
 - Decouple: one concern per package, config/callbacks over hardcoded game logic. Game specifics live in the game package only.
