@@ -119,6 +119,7 @@ export function buildWays(input: WaysInput, styles: Record<string, ClassStyle> =
     // lod 1 (far): coarse strips, plain bridges, ballast only, no tunnel tubes / steps / sleepers
     const far = lod > 0, coarse = far ? 3 : 1;
     const meshes: Mesh[] = [], inside: Mesh[] = [], sleepers: { data: Float32Array; count: number }[] = [], structures: Structure[] = [], ground = input.ground;
+    const add = (kind: string, id: number, m: Mesh) => { meshes.push(m); input.parts?.push({ kind, id, mesh: m }); };
     // other ways (not trails): no steps next to them (their banks make the ground look steep)
     const B = 16, near = new Set<number>(), key = (x: number, z: number) => (Math.floor(x / B) + 4096) * 8192 + Math.floor(z / B) + 4096;
     for (const r of input.roads) if (r.class !== "path") for (const p of r.points) near.add(key(p[0], p[2]));
@@ -137,7 +138,7 @@ export function buildWays(input: WaysInput, styles: Record<string, ClassStyle> =
             let l = 0; for (let k = a + 1; k <= e; k++) l += len(k);
             i = e + 1;
             if (l < STEEP_RUN) continue;
-            meshes.push(logSteps(run, ground, Math.max(1.2, width)));
+            add("steps", road.id, logSteps(run, ground, Math.max(1.2, width)));
             // railings over drops come from the trail furniture (`@polywar/ways` fences), one side only
             structures.push({ kind: "steps", road: road.id, x: run[0][0], y: run[0][1], z: run[0][2], to: run[run.length - 1] });
         }
@@ -272,8 +273,8 @@ export function buildWays(input: WaysInput, styles: Record<string, ClassStyle> =
     };
     const lay = (pts: Vec3[]) => {
         const fine = resample(pts, 1).points, top = fine.map(p => roadTop(p[0], p[1], p[2]));
-        if (far) { meshes.push(track(pts).lods[2]); return; }
-        if (top.every(t => Number.isNaN(t))) { const t = track(pts); meshes.push(t.lods[0]); sleepers.push(t.sleepers); return; }
+        if (far) { add("track", road.id, track(pts).lods[2]); return; }
+        if (top.every(t => Number.isNaN(t))) { const t = track(pts); add("track", road.id, t.lods[0]); sleepers.push(t.sleepers); return; }
         for (let a = 0; a < fine.length - 1;)
         {
             const level = !Number.isNaN(top[a]);
@@ -284,12 +285,12 @@ export function buildWays(input: WaysInput, styles: Record<string, ClassStyle> =
                 // one point past each end (meets the track's rails), at the crossing's surface height
                 const i0 = Math.max(0, a - 1), i1 = Math.min(fine.length - 1, b + 1);
                 const part = fine.slice(i0, i1 + 1).map((p, i) => [p[0], top[Math.min(b, Math.max(a, i0 + i))] + .02, p[2]] as Vec3);
-                if (part.length >= 2) meshes.push(inlaid(part));
+                if (part.length >= 2) add("track", road.id, inlaid(part));
             }
             else
             {
                 const part = fine.slice(a, b + 1);
-                if (part.length >= 2) { const t = track(part); meshes.push(t.lods[0]); sleepers.push(t.sleepers); }
+                if (part.length >= 2) { const t = track(part); add("track", road.id, t.lods[0]); sleepers.push(t.sleepers); }
             }
             a = b + 1;
         }
@@ -318,7 +319,7 @@ export function buildWays(input: WaysInput, styles: Record<string, ClassStyle> =
                     deck = end ? kept.reverse() : kept;
                 }
                 const b = bridgeFor(road.class, deck, { width: road.width, ground, use: rail ? "rail" : road.class === "path" ? "path" : "road", gaps: joins(deck, road.chain, road.width), lod, free: freeFor(road.chain ?? -1 - road.id) });
-                meshes.push(b.mesh);
+                add("bridge", road.id, b.mesh);
                 structures.push({ kind: `bridge-${b.type}`, road: road.id, x: raw[0][0], y: raw[0][1], z: raw[0][2], to: raw[raw.length - 1] });
                 if (rail) lay(raw);
                 continue;
@@ -332,7 +333,7 @@ export function buildWays(input: WaysInput, styles: Record<string, ClassStyle> =
                     const w = Math.max(size.width, road.width + 2);
                     // an end meeting another tunnel underground (through a junction): no portal
                     if (!mouths.some(m => Math.hypot(m[0] - a[0], m[1] - a[2]) < .5)) continue;
-                    meshes.push(portal(a, [b[0] - a[0], b[2] - a[2]], { ...size, width: w, depth: 0, apron: 4, hood: 8, top: size.height + 1.8 }));
+                    add("portal", road.id, portal(a, [b[0] - a[0], b[2] - a[2]], { ...size, width: w, depth: 0, apron: 4, hood: 8, top: size.height + 1.8 }));
                     structures.push({ kind: "portal", road: road.id, x: a[0], y: a[1], z: a[2], to: b });
                 }
                 // the tube all the way through, the road (or track) on its floor
@@ -351,7 +352,7 @@ export function buildWays(input: WaysInput, styles: Record<string, ClassStyle> =
                 const pts = part.map(([x, y, z]) => [x, (mouths.some(m => Math.hypot(m[0] - x, m[1] - z) < 16) ? y : Math.max(y, ground(x, z))) + style.lift, z] as Vec3);
                 if (rail) lay(pts);
                 else if (!style.profile && road.class === "path") { if (!far) stairs(part, road.width); }
-                else if (style.profile) meshes.push(sweep(pts, { width: road.width, profile: style.profile, bank: { max: .015, gain: 4 }, step: style.step * coarse, bands: far ? undefined : style.bands, caps: true }));
+                else if (style.profile) add("surface", road.id, sweep(pts, { width: road.width, profile: style.profile, bank: { max: .015, gain: 4 }, step: style.step * coarse, bands: far ? undefined : style.bands, caps: true }));
             };
             if (!trail || !input.wet) { surface(raw); continue; }
             // trails over wet ground: boardwalk runs
@@ -364,7 +365,7 @@ export function buildWays(input: WaysInput, styles: Record<string, ClassStyle> =
                 if (wet[a] && part.length >= 3)
                 {
                     const deck = part.map(([x, y, z]) => [x, Math.max(y, input.wet!(x, z) ? (input.surface?.(x, z) ?? ground(x, z)) + .5 : ground(x, z) + .3), z] as Vec3);
-                    meshes.push(bridge("foot-wood", deck, { width: Math.max(1.6, road.width), ground, use: "path", lod }));
+                    add("boardwalk", road.id, bridge("foot-wood", deck, { width: Math.max(1.6, road.width), ground, use: "path", lod }));
                     structures.push({ kind: "boardwalk", road: road.id, x: deck[0][0], y: deck[0][1], z: deck[0][2], to: deck[deck.length - 1] });
                 }
                 else surface(part);
@@ -373,6 +374,8 @@ export function buildWays(input: WaysInput, styles: Record<string, ClassStyle> =
         }
     }
     if (input.junctions) { const pads = junctionPads(input.junctions, input.roads, ground, styles); if (pads) meshes.push(pads); }
+    // debug: the pads one junction each
+    if (input.parts && input.junctions) for (const j of input.junctions) { const m = junctionPads([j], input.roads, ground, styles); if (m) input.parts.push({ kind: "pad", id: j.id, mesh: m }); }
     const count = sleepers.reduce((n, s) => n + s.count, 0), data = new Float32Array(count * 8);
     let at = 0;
     for (const s of sleepers) { data.set(s.data.subarray(0, s.count * 8), at); at += s.count * 8; }

@@ -123,7 +123,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
         const sq = circle(cx, cz, sqR, 9, .12, o.seed);
         addSolid(sq);
         edits.push({ kind: "paint", poly: sq, paint: "cobble" }, { kind: "flatten", poly: sq, y: hc, blend: 6 });
-        landmarks.push({ kind: "square", x: cx, z: cz });
+        landmarks.push({ kind: "square", x: cx, z: cz, poly: sq, y: hc });
         addStreet([...sq, sq[0]], "ring");
     }
 
@@ -262,7 +262,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     };
     const landmarkPolys: Line[] = [];
     let yardCount = 0;
-    const mark = (kind: Landmark, x: number, z: number, poly: Line) => { addSolid(poly); landmarkPolys.push(poly); landmarks.push({ kind, x, z }); };
+    const mark = (kind: Landmark, x: number, z: number, poly: Line, y: number) => { addSolid(poly); landmarkPolys.push(poly); landmarks.push({ kind, x, z, poly, y }); };
 
     // ---- landmarks ----
     const lr = rng.fork("landmarks");
@@ -276,7 +276,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
             const p = fit(w, d, (x, z) => distC(x, z) * 3 + lr.float(0, .3), 1.5);
             if (!p) continue;
             const y = flat(p.poly, 4), [x, z] = local(p.x, p.z, p.yaw, 0, -1.4 * s);
-            piece(C + "Church", x, z, p.yaw, s, y - .1); mark(m, p.x, p.z, p.poly);
+            piece(C + "Church", x, z, p.yaw, s, y - .1); mark(m, p.x, p.z, p.poly, y);
             // graveyard behind
             for (let i = 0; i < 5; i++) { const [gx, gz] = local(p.x, p.z, p.yaw, lr.float(-w / 2, w / 2) * 1.4, -d / 2 - lr.float(1, 5)); if (free(rect(gx, gz, 0, 1, 1))) put(C + (lr.chance(.5) ? "Gravestone" : "GraveCross"), gx, gz, p.yaw + lr.float(-8, 8)); }
         }
@@ -284,7 +284,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
         {
             const p = fit(15, 11, (x, z) => distC(x, z) * 4 + lr.float(0, .2), 1);
             if (!p) continue;
-            const y = flat(p.poly, 3); piece(C + "Hall", p.x, p.z, p.yaw, 1, y - .1); mark(m, p.x, p.z, p.poly);
+            const y = flat(p.poly, 3); piece(C + "Hall", p.x, p.z, p.yaw, 1, y - .1); mark(m, p.x, p.z, p.poly, y);
             for (const side of [-1, 1]) { const [bx, bz] = local(p.x, p.z, p.yaw, side * 5, 6.5); put(V + "banner", bx, bz, p.yaw); }
         }
         else if (m === "library")
@@ -292,7 +292,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
             // stone, rounded windows, three storeys, rich quarter near the centre
             const p = fit(12, 9, (x, z) => distC(x, z) * 2 - wealth(x, z) * 3 + lr.float(0, .3), 1);
             if (!p) continue;
-            const y = flat(p.poly); house(p.x, p.z, y, p.yaw, 12, 9, 3, 1, lr, { stone: "on", timber: "off", windows: "Rounded", jetty: "off", chimney: "off" }); mark(m, p.x, p.z, p.poly);
+            const y = flat(p.poly); house(p.x, p.z, y, p.yaw, 12, 9, 3, 1, lr, { stone: "on", timber: "off", windows: "Rounded", jetty: "off", chimney: "off" }); mark(m, p.x, p.z, p.poly, y);
             for (const side of [-1, 1]) { const [bx, bz] = local(p.x, p.z, p.yaw, side * 3, 5.6); put(V + "bench", bx, bz, p.yaw); }
         }
         else if (m === "university")
@@ -307,7 +307,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
             for (let i = 0; i < 4; i++) { const [x, z] = local(p.x, p.z, p.yaw, (i - 1.5) * 4.5, 6); put(TREES[lr.int(0, TREES.length)], x, z, lr.float(0, 360), lr.float(1.2, 1.5), y); }
             { const [x, z] = local(p.x, p.z, p.yaw, 0, 3); put(V + "well", x, z, 0, 1, y); }
             edits.push({ kind: "paint", poly: rect(...local(p.x, p.z, p.yaw, 0, 6), p.yaw, 3, D / 2 - 1), paint: "gravel" });
-            mark(m, p.x, p.z, p.poly);
+            mark(m, p.x, p.z, p.poly, y);
         }
         else if (m === "monument" || m === "park" || m === "stage")
         {
@@ -316,7 +316,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
             const p = fit(r * 2, r * 2, (x, z) => (m === "park" ? Math.abs(distC(x, z) - .55) : distC(x, z)) * 4 - (m === "park" ? wealth(x, z) : 0) + lr.float(0, 1.2), .5);
             if (!p) continue;
             const y = flat(p.poly, 3), sq = circle(p.x, p.z, r, 9, .1, lr.float(0, 9));
-            edits.push({ kind: "paint", poly: sq, paint: m === "park" ? "gravel" : "cobble" }); mark(m, p.x, p.z, p.poly);
+            edits.push({ kind: "paint", poly: sq, paint: m === "park" ? "gravel" : "cobble" }); mark(m, p.x, p.z, p.poly, y);
             // memorial: one big old tree, stone lanterns round it, benches facing it
             if (m === "monument") { put(TREES[lr.int(0, TREES.length)], p.x, p.z, lr.float(0, 360), 2.6, y); for (let i = 0; i < 4; i++) { const [x, z] = local(p.x, p.z, i * 90 + 45, 0, 4.2); put(V + (i % 2 ? "bench" : "stone-lantern"), x, z, i * 90 + 45 + 180, 1, y); } }
             else if (m === "stage") { piece(C + "Guillotine", ...local(p.x, p.z, p.yaw, 0, -2), p.yaw, 1, y); for (let i = 0; i < 6; i++) { const [x, z] = local(p.x, p.z, p.yaw, (i % 3 - 1) * 2, 2.5 + Math.floor(i / 3) * 1.6); put(V + "bench", x, z, p.yaw + 180, 1, y); } }

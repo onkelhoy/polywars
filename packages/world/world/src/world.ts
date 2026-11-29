@@ -116,6 +116,9 @@ export class World {
     /** military sites: camps beside towns, bunker lines on hills, coast batteries, an airfield (laid out before the farms) */
     military: { layout: MilitaryLayout; ground: ReturnType<typeof militaryGround> }[] = [];
     private militaryOptions: { off: boolean; camp: number; hill: number; coast: number; airfield: number };
+    /** `check` view only: the height grid before the roads were carved / before towns, camps and farms were pressed in */
+    natural?: Float32Array;
+    unpressed?: Float32Array;
     /** made on first use of `view.wire` */
     private wire?: Wire;
     /** after the nature is grown (terrain or ecosystem change) */
@@ -139,7 +142,9 @@ export class World {
         this.ecosystem.onchange = () => this.planted();
         this.roads = roadHooks(raw => generateSites(raw, raw.cities, s.sites ?? {}), s.roads ?? {}, JSON.stringify(s.sites ?? {}));
         this.hydrology = hydrologyHooks(s.hydrology ?? {});
-        this.terrain = new Terrain(layer, s.terrain ?? {}, combine(this.hydrology, this.roads, { key: "farms", fix: d => this.layFarms(d) }, { key: "seal", fix: d => this.hydrology.seal(d as any) }));
+        // `check` view: the ground before the roads are carved and before the towns / farms / camps are pressed in (the checker compares)
+        const keep = (k: "natural" | "unpressed") => ({ key: "", fix: (d: { height: Float32Array }) => { if (this.v.check) this[k] = d.height.slice(); } });
+        this.terrain = new Terrain(layer, s.terrain ?? {}, combine(this.hydrology, keep("natural"), this.roads, keep("unpressed"), { key: "farms", fix: d => this.layFarms(d) }, { key: "seal", fix: d => this.hydrology.seal(d as any) }));
         this.terrain.onchange = data => this.grow(data);
     }
 

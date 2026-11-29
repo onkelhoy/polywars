@@ -37,4 +37,6 @@ export type WorldView = {
     wire: WireMode;
     /** settlement doors left to the game (drawn swinging, `World.doorPieces`) */
     swingDoors?: boolean;
+    /** keep the ground before roads / towns were pressed in (`World.natural`, `World.unpressed`): for the checker view */
+    check?: boolean;
 };

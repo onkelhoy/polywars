@@ -18,7 +18,7 @@ Work the phases in order, the tasks in each phase top down. One line status afte
 Owner screenshots (Desktop, 2026-11-29 23.08-23.11): towns on plateaus with 100 m sheer cliffs, roads 15-20 m wide with broken joins and triangle spikes, a church sunk into a gully, roads cut into cliffs.
 Check every task in `world/views/world` (top down + walk) on 3 world codes; screenshots before / after in the status.
 
-### 2.1 [ ] Checker view (do first, it measures the rest)
+### 2.1 [x] Checker view (do first, it measures the rest)
 - **Where**: new view `packages/world/world/views/check/` (index.html + main.js), uses `World`.
 - **Do**: generate a world, then list + mark problems: building pieces whose base is > .3 m above or below the ground (floating / buried), lots or landmarks on slope > `maxSlope`, terrain steps > 3 m inside 6 m around a settlement (cliffs), road segments steeper than 12% or with width > 9 m, roads crossing walls / houses, rail without a station. Show counts in a panel and red markers in the view; `window.check()` returns the counts (for headless).
 - **Done when**: the counts print headless for one world code.

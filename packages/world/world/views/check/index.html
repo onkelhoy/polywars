@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>world | check</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+
+<body>
+    <pw-viewport near=".3" far="40000" speed="40" max-distance="20000">
+    <button id="menu" type="button" aria-label="menu">☰</button>
+    <aside>
+        <h1>world check</h1>
+        <output id="info">generating…</output>
+        <fieldset>
+            <legend>world code</legend>
+            <div class="row"><input id="code" spellcheck="false" /><button id="apply" type="button">apply</button></div>
+            <div class="row">seed <input id="seed" type="number" min="0" step="1" /><button id="go-seed" type="button">go</button></div>
+        </fieldset>
+        <fieldset>
+            <legend>problems (click a row: next one)</legend>
+            <div id="list"></div>
+            <label><input id="markers" type="checkbox" checked /> markers</label>
+            <label><input id="props" type="checkbox" checked /> props</label>
+            <div class="row"><button id="overview" type="button">overview</button><button id="top" type="button">top down</button><button id="side" type="button">side</button></div>
+            <output id="item"></output>
+        </fieldset>
+    </aside>
+    </pw-viewport>
+</body>
+
+</html>

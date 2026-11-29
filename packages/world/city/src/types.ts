@@ -60,7 +60,8 @@ export type CityLayout = {
     walls: { line: Line; gates: number[]; radius: number }[];
     streets: Street[];
     lots: Lot[];
-    landmarks: { kind: Landmark; x: number; z: number }[];
+    /** `poly` its footprint, `y` its floor (flattened pad) height */
+    landmarks: { kind: Landmark; x: number; z: number; poly: Line; y: number }[];
     /** buildings (kit pieces): drawn as they are */
     pieces: Placement[];
     /** far stand-ins (one stretched block + roof per house), drawn where the pieces end */

@@ -1,0 +1,21 @@
+@import "@papit/theme";
+
+:root { color-scheme: dark; }
+html, body { margin: 0; height: 100%; overflow: hidden; font: 13px system-ui, sans-serif; background: var(--background); color: var(--text); }
+pw-viewport { position: fixed; inset: 0; }
+pw-viewport::part(axes) { left: auto; right: 10px; }
+aside { position: absolute; top: 56px; left: 8px; bottom: 8px; width: 330px; box-sizing: border-box; overflow: auto; padding: 8px; background: color-mix(in oklch, var(--background) 92%, transparent); border-radius: 6px; }
+h1 { margin: 0 0 4px; font-size: 16px; }
+output { display: block; white-space: pre-wrap; opacity: .85; font-size: 12px; }
+fieldset { border: 1px solid color-mix(in oklch, var(--text) 20%, transparent); border-radius: 4px; margin: 6px 0; padding: 4px 6px; }
+label { display: flex; gap: 6px; align-items: center; margin: 3px 0; }
+.row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
+.row input { flex: 1; min-width: 0; }
+#list button { display: flex; width: 100%; gap: 6px; align-items: center; margin: 1px 0; padding: 2px 4px; text-align: left; background: none; border: none; color: inherit; font: inherit; cursor: pointer; border-radius: 3px; }
+#list button:hover { background: color-mix(in oklch, var(--text) 10%, transparent); }
+#list i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+#list span { flex: 1; }
+#list b { font-variant-numeric: tabular-nums; }
+#list .zero { opacity: .45; }
+#menu { position: absolute; top: 8px; left: 8px; width: 40px; height: 40px; z-index: 1; border-radius: 6px; border: none; font-size: 18px; background: color-mix(in oklch, var(--background) 85%, transparent); color: var(--text); }
+body.folded aside { display: none; }

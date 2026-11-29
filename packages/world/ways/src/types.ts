@@ -15,6 +15,8 @@ export type WaysInput = {
     wet?: (x: number, z: number) => boolean;
     /** water surface height at a wet spot */
     surface?: (x: number, z: number) => number;
+    /** debug (the world checker): every piece built is also pushed here: `kind` surface / pad / bridge / portal / track / steps / boardwalk, `id` its road (pad: junction) */
+    parts?: { kind: string; id: number; mesh: Mesh }[];
 };
 
 /** a bridge, boardwalk or tunnel mouth that was built (`kind`: `bridge-<type>`, `boardwalk`, `portal`) */
