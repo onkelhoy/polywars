@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>frontline | play</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer type="module" src="main.js"></script>
+</head>
+
+<body>
+    <pw-viewport near=".2" far="40000" no-bar no-axes no-origin>
+    <div id="hud">
+        <div id="cross"><i></i><i></i><i></i><i></i></div>
+        <output id="prompt"></output>
+        <output id="ammo"></output>
+        <div id="nose"></div>
+    </div>
+    <aside id="menu">
+        <h1>frontline</h1>
+        <output id="info">generating the world…</output>
+        <p><b>click play</b> · WASD walk · shift run · mouse aim / fire · R reload · <b>E</b> plane / doors · in the plane: W / S throttle, mouse or arrows pitch, A / D roll, Q / E rudder, I engine, V cockpit, hold C look round · Esc menu</p>
+        <label>world code <input id="code" spellcheck="false" /></label>
+        <button id="play" type="button" disabled>play</button>
+    </aside>
+    </pw-viewport>
+</body>
+
+</html>

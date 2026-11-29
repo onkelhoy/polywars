@@ -1,0 +1,160 @@
+// The generated world, playable (rough first pass): spawn at the airfield by the tower, walk, E into a fighter on the
+// apron, fly (camp plane.js: controls, guns, sound, vapour). Health as in the camp (camp/health.js). The world code in
+// the hash (as the world editor's) picks the map; empty = the default world.
+import '@polywar/viewport';
+import { Camera } from '@papit/game-engine';
+import { Renderer, Model } from '@polywar/renderer';
+import { Matrix4 } from '@papit/matrix';
+import { loadNature } from '@polywar/nature-assets';
+import { World } from '@polywar/world';
+import { linear } from '@polywar/terrain-material';
+import { Player } from '@polywar/player';
+import { CHARACTERS } from '@polywar/characters';
+import { Vehicles } from '@polywar/vehicle';
+import { castGround, nearest } from '@polywar/ballistics';
+// shared with the camp until they move into packages of their own
+import { planes as planeSetup } from '../../../training-camp/views/camp/plane.js';
+import { campHealth } from '../../../training-camp/views/camp/health.js';
+
+const $ = s => document.querySelector(s);
+const demo = $('pw-viewport');
+await demo.ready;
+const layer = demo.layer, gl = layer.gl;
+const renderer = new Renderer(layer);
+renderer.light.fogDensity = .0004;
+renderer.light.fogColor = linear('#a9bfd3');
+renderer.light.sunDirection = [.45, .64, .62];
+const SKY = [...renderer.light.fogColor.map(c => Math.pow(c, 1 / 2.2)), 1];
+
+// ---- the world: generated, then wait until it stands ----
+const t0 = performance.now();
+const nature = await loadNature();
+const hash = decodeURIComponent(location.hash.slice(1));
+const world = new World(layer, renderer, nature, hash || {}, { quality: 'medium' });
+window.world = world;
+const { terrain } = world;
+terrain.onprogress = p => { $('#info').value = `generating · ${p.stage} ${(p.done * 100).toFixed(0)}%`; };
+await new Promise(done => { const was = world.onchange; world.onchange = () => { was?.(); done(); }; });
+$('#code').value = world.code;
+const ground = (x, z) => terrain.groundAt(x, z);
+
+// ---- where to start: the airfield (else the middle) ----
+const field = world.military.find(m => m.layout.kind === 'airfield')?.layout;
+const spawn = field?.spawn ? [field.spawn.x, ground(field.spawn.x, field.spawn.z), field.spawn.z] : [0, ground(0, 0), 0];
+$('#info').value = `world ready in ${((performance.now() - t0) / 1000).toFixed(1)} s · ${field ? 'airfield' : 'no airfield (start in the middle)'} · ${world.settlements.length} towns · ${world.farms.length} farms · ${world.military.length} military sites`;
+
+// ---- vehicles: fighters parked on the apron ----
+const fleet = new Vehicles({ ground: (x, z) => ground(x, z), solids: [] });
+const PLANE = { travel: .3, frequency: 1.4, damping: .45, grip: 1, brake: 3.5, steer: 30, steerFade: 8, freeRoll: .005, roll: .6, antiRoll: 0 };
+const FIGHTER = '/assets/models/vehicles/ww2-fighter/';
+const fighterSpec = await (await fetch(FIGHTER + 'vehicle.json')).json();
+const fighterModel = await Model.load(gl, FIGHTER + fighterSpec.model);
+const cars = (field?.parking ?? []).map(p => {
+    const car = fleet.add({ spec: fighterSpec, ...PLANE }, [p.x, ground(p.x, p.z) + .6, p.z], Math.atan2(-p.dx, -p.dz));
+    return { car, spec: fighterSpec, model: fighterModel, awake: 0 };
+});
+window.cars = cars;
+
+// ---- the player ----
+const shots = nearest((from, to) => castGround(ground, from, to, 2), fleet.cast);
+const carMatrix = Matrix4.create();
+const drawCars = () => { for (const c of cars) c.model.draw(renderer, c.car.matrix(carMatrix)); };
+const player = new Player(layer, renderer, {
+    ground, cast: shots,
+    scene: view => { world.draw(view, renderer.light, demo.time); drawCars(); },
+    character: CHARACTERS['ww2-soldier-us'].url,
+    guns: ['kar98k', 'm1911', 'mp40'],
+}, { exit: () => document.body.classList.remove('playing') }, spawn);
+window.player = player;
+await player.ready;
+const planes = planeSetup({ cars, player, shots, nades: undefined, range: { ground }, hit: () => {} });
+window.planes = planes;
+const hurt = campHealth({ player, range: { cast: shots }, spawn, dev: false });
+window.health = hurt.health;
+planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
+
+// ---- getting in / out ----
+let driving, seatCam = false;
+const chase = [0, 0, 0];
+const nearPlane = () => { const f = player.mover.feet; return cars.find(c => { const p = c.car.body.position; return Math.hypot(p.x - f[0], p.z - f[2]) < 7; }); };
+function enter(c) {
+    driving = c;
+    if (player.held && !player.down) player.stow(c.car.matrix(Matrix4.create()).multiply(Matrix4.create([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...c.spec.seat, 1])));
+    const p = planes.of(c); p.air.engine(true); p.air.controls.throttle = 0; p.air.controls.flaps = 1; planes.reset();
+}
+function leave() {
+    const out = driving.car.toWorld(driving.spec.exit);
+    if (player.down?.fixed) player.takeBack();
+    const p = planes.of(driving); p.air.engine(false); p.guns.trigger = false;
+    driving = undefined;
+    player.mover.place(out[0], out[2]);
+}
+addEventListener('keydown', e => {
+    if (!document.body.classList.contains('playing')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'v' && driving) seatCam = !seatCam;
+    if (k === 'i' && driving) { const a = planes.of(driving).air; a.engine(!a.running); }
+    if (k !== 'e') return;
+    if (driving) { if (Math.abs(driving.car.speed) < 2) leave(); return; }
+    const c = nearPlane();
+    if (c) enter(c);
+});
+
+// ---- the camera: the player's on foot, a chase / cockpit cam in the plane ----
+const walkCam = player.controller;
+function flyCamera(camera, dt) {
+    const { car, spec } = driving, { dx, dy } = player.input?.consume() ?? { dx: 0, dy: 0 };
+    planes.mouse(dx, dy, !!player.input?.key('c')); planes.look(dt);
+    const f0 = car.toWorld([0, 0, -1], undefined, 0), p = car.body.position;
+    const yaw = Math.atan2(-f0[0], -f0[2]) + planes.aim.yaw;
+    const pitch = Math.max(-1.45, Math.min(1.45, Math.asin(Math.max(-1, Math.min(1, f0[1]))) * .8 + planes.aim.pitch));
+    const cp = Math.cos(pitch), d = [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
+    let eye;
+    if (seatCam) eye = car.toWorld(spec.eye);
+    else
+    {
+        const [back, up] = spec.chase ?? [24, 5.5], fast = Math.min(1, Math.max(0, (planes.of(driving).air.airspeed - 40) / 80));
+        chase[0] = p.x - d[0] * back; chase[1] = Math.max(p.y - d[1] * back + up * (1 - .65 * fast), ground(p.x - d[0] * back, p.z - d[2] * back) + 1); chase[2] = p.z - d[2] * back;
+        eye = chase;
+    }
+    camera.position.set(eye); camera.rotation.set([pitch, yaw, 0]);
+    player.feel.mixer.setListener({ x: eye[0], y: eye[1], z: eye[2] }, { x: d[0], y: d[1], z: d[2] });
+}
+const seat = {
+    start: c => walkCam.start?.(c),
+    update: (c, dt) => {
+        dt = Math.min(dt, .1);
+        const inputs = new Map();
+        if (driving) { const p = driving.car.body.position; player.mover.place(p.x, p.z); }
+        planes.control(dt, driving, player.input, inputs);
+        fleet.update(dt, inputs);
+        planes.update(dt, driving);
+        hurt.update(dt);
+        if (driving) { player.impacts.update(dt); flyCamera(c, dt); }
+        else walkCam.update(c, dt);
+    },
+    destroy: () => walkCam.destroy?.(),
+};
+$('#play').disabled = false;
+$('#play').onclick = () => {
+    document.body.classList.add('playing');
+    layer.camera = new Camera({ near: .2, far: 40000, controllers: [seat] });
+};
+demo.look([spawn[0] - 30, spawn[1] + 14, spawn[2] + 30], spawn);
+
+// ---- loop ----
+demo.tick = () => {
+    if (!document.body.classList.contains('playing')) return;
+    const g = player.gun;
+    if (driving) { $('#prompt').value = 'E get out (stopped) · V cockpit / chase · W / S throttle · mouse / arrows pitch · A / D roll · hold click fire'; $('#ammo').value = planes.hud(driving); return; }
+    $('#prompt').value = nearPlane() ? 'E  fly the fighter' : '';
+    $('#ammo').value = `${g.spec.name}\n${g.reloading > 0 ? 'reloading…' : `${g.rounds} / ${g.spec.magazine}`}`;
+};
+demo.draw = camera => {
+    renderer.begin(camera, SKY);
+    world.draw(camera, renderer.light, demo.time);
+    drawCars();
+    if (!document.body.classList.contains('playing')) { renderer.reset(); return; }
+    if (driving) { player.impacts.draw(camera); renderer.reset(); }
+    else player.draw(camera);
+};
