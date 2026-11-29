@@ -11,7 +11,7 @@ import { Matrix4 } from '@papit/matrix';
 const ROUND = { speed: 760, drag: .0011, life: 2.5, mass: .0128 };
 const CLIPS = { idle: ['Idle', 'idle'], walk: ['Walking', 'walk'], run: ['Run', 'run'] };
 
-export async function war({ gl, renderer, ground, world, player, hurt, shots, spawn, characters, link }) {
+export async function war({ gl, renderer, ground, world, player, hurt, shots, spawn, characters, link, colliders }) {
     // the outpost: a military site that isn't the airfield, nearest the start
     const sites = world.military.map(m => m.layout).filter(l => l.kind !== 'airfield');
     sites.sort((a, b) => Math.hypot(a.area.x - spawn[0], a.area.z - spawn[2]) - Math.hypot(b.area.x - spawn[0], b.area.z - spawn[2]));
@@ -23,7 +23,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     let bots;
     const bullets = new Bullets((from, to) => shots(from, to), 2);
     bots = new Bots({
-        ground, clear: (from, to) => !shots(from, to),
+        ground, colliders, clear: (from, to) => !shots(from, to),
         others: () => [me, ...mates()], leader: () => me,
         fire: (bot, from, dir) => {
             const b = bullets.fire({ from, direction: dir, speed: ROUND.speed, drag: ROUND.drag, life: ROUND.life, tracer: Math.random() < .3, data: { mass: ROUND.mass, bot } });

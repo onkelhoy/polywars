@@ -63,13 +63,15 @@ window.cars = cars;
 
 // ---- the player ----
 // rounds: ground + planes (bots see / shoot through this), and the bots' bodies for your rounds
-const groundShots = nearest((from, to) => castGround(ground, from, to, 2), fleet.cast);
+const groundShots = nearest((from, to) => castGround(ground, from, to, 2), fleet.cast, (from, to) => world.cast(from, to));
+// houses / walls / castles of the towns are solid
+const colliders = (x, z) => world.colliders(x, z);
 let fight, link;
 const shots = nearest(groundShots, (from, to) => fight?.cast(from, to) ?? null, (from, to) => link?.cast(from, to) ?? null);
 const carMatrix = Matrix4.create();
 const drawCars = () => { for (const c of cars) c.model.draw(renderer, c.car.matrix(carMatrix)); };
 const player = new Player(layer, renderer, {
-    ground, cast: shots,
+    ground, colliders, cast: shots,
     scene: view => { world.draw(view, renderer.light, demo.time); drawCars(); fight?.draw(); link?.draw(); },
     character: CHARACTERS['ww2-soldier-us'].url,
     guns: GUNS,
@@ -86,7 +88,7 @@ planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
 link = q.get('game') || q.get('host') ? await online({ gl, renderer, player, hurt, character: CHARACTERS['ww2-soldier-us'].url, host: q.get('host'), meta: { world: world.code, mode: MODE } }).catch(e => { console.warn('online', e); return undefined; }) : undefined;
 window.link = link;
 if (link) $('#info').value += ` · online ${link.game.code}${link.host ? ' (host)' : ''}`;
-fight = MODE !== 'war' ? undefined : await warSetup({ gl, renderer, ground, world, player, hurt, shots: groundShots, spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url], link });
+fight = MODE !== 'war' ? undefined : await warSetup({ gl, renderer, ground, world, player, hurt, shots: groundShots, colliders, spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url], link });
 window.fight = fight;
 
 // ---- getting in / out ----

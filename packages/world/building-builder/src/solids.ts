@@ -78,3 +78,24 @@ export function leaves(doors: DoorLeaf[], m: number[]) {
         return { piece: d.piece, matrix: w, hinge: apply(w, hx, hy, hz), end: apply(w, hx, hy, hz + d.width), height: d.height * k, thick: d.thick * k };
     });
 }
+
+/**
+ * Solid boxes of kit pieces already placed in the world (a settlement's `pieces`, any yaw, uniform scale): each box
+ * keeps its extent round its world centre, turned by the piece's yaw (`@polywar/mover` turned boxes). Doorways stay open.
+ */
+export function worldSolids(placements: { piece: string; matrix: number[] }[]): PlacedBox[] {
+    const out: PlacedBox[] = [];
+    for (const p of placements)
+    {
+        const s = shape(p.piece.slice(p.piece.lastIndexOf("/") + 1));
+        if (!s) continue;
+        const m = p.matrix, k = Math.hypot(m[0], m[1], m[2]), yaw = yawOf(m);
+        for (const [lo, hi] of s.boxes)
+        {
+            const c = apply(m, (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2);
+            const hx = (hi[0] - lo[0]) / 2 * k, hy = (hi[1] - lo[1]) / 2 * k, hz = (hi[2] - lo[2]) / 2 * k;
+            out.push({ kind: s.kind, yaw, min: [c[0] - hx, c[1] - hy, c[2] - hz], max: [c[0] + hx, c[1] + hy, c[2] + hz] });
+        }
+    }
+    return out;
+}

@@ -13,7 +13,7 @@ import { roadEdge, roadHooks, type RoadHooks } from "@polywar/ways";
 import { generateSites } from "@polywar/sites";
 import { pressCastle } from "@polywar/castle";
 import { military, militaryGround, pressMilitary, type MilitaryKind, type MilitaryLayout } from "@polywar/military";
-import { kitKind, kitLodUrl } from "@polywar/building-builder";
+import { kitKind, kitLodUrl, worldSolids, type PlacedBox } from "@polywar/building-builder";
 import { KitDraw } from "@polywar/kit-draw";
 import { settlement, settlementGround, type SettlementKind, type SettlementLayout } from "@polywar/settlement";
 import { Random } from "@papit/random";
@@ -448,6 +448,7 @@ export class World {
      */
     private laySettlements(d: { n: number; cell: number; size: number; height: Float32Array; water: Uint8Array; surface: Float32Array; rivers?: { points: [number, number, number, number][] }[] }) {
         this.settlements = [];
+        this.solidGrid = undefined;
         const o = this.settlementOptions;
         if (o.off) return;
         const base = d.height.slice(), h0 = d.size / 2;
@@ -596,6 +597,66 @@ export class World {
             const l = Math.hypot(bx, bz) || 1;
             add("coast", s.x + bx / l * 70, s.z + bz / l * 70, 90, seed++);
         }
+    }
+
+    private solidGrid?: Map<string, PlacedBox[]>;
+    /**
+     * Solid boxes of the settlements' houses / walls / castles near x / z (`@polywar/mover` turned boxes: `yaw`), for
+     * walking and rounds. Built on the first call (an 8 m grid). Rough: doorways open, no doors, roofs not solid.
+     */
+    colliders(x: number, z: number): PlacedBox[] {
+        const C = 8;
+        if (!this.solidGrid) {
+            this.solidGrid = new Map();
+            for (const b of worldSolids(this.settlements.flatMap(c => c.layout.pieces))) {
+                const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, r = Math.hypot(b.max[0] - b.min[0], b.max[2] - b.min[2]) / 2 + 1;
+                for (let i = Math.floor((cx - r) / C); i <= Math.floor((cx + r) / C); i++)
+                    for (let j = Math.floor((cz - r) / C); j <= Math.floor((cz + r) / C); j++) {
+                        const k = i + "," + j;
+                        (this.solidGrid.get(k) ?? this.solidGrid.set(k, []).get(k)!).push(b);
+                    }
+            }
+        }
+        return this.solidGrid.get(Math.floor(x / C) + "," + Math.floor(z / C)) ?? [];
+    }
+
+    /**
+     * A segment (a round, a sight line) against the settlements' solid boxes: the first hit (`t` 0..1 along it, the
+     * point, the face normal, `surface` plaster / stone / wood), or null.
+     */
+    cast(from: Vec3, to: Vec3): { t: number; point: Vec3; normal: Vec3; surface: string } | null {
+        const C = 8, L = Math.hypot(to[0] - from[0], to[2] - from[2]), steps = Math.max(1, Math.ceil(L / (C / 2)));
+        if (steps > 400) return null;
+        this.colliders(from[0], from[2]);
+        let best: { t: number; point: Vec3; normal: Vec3; surface: string } | null = null;
+        const seen = new Set<PlacedBox>();
+        for (let k = 0; k <= steps; k++) {
+            const x = from[0] + (to[0] - from[0]) * k / steps, z = from[2] + (to[2] - from[2]) * k / steps;
+            for (const b of this.colliders(x, z)) {
+                if (seen.has(b)) continue;
+                seen.add(b);
+                // into the box's own frame (turned round its centre by -yaw)
+                const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, c = Math.cos(b.yaw), sn = Math.sin(b.yaw);
+                const un = (p: Vec3): Vec3 => { const dx = p[0] - cx, dz = p[2] - cz; return [cx + dx * c - dz * sn, p[1], cz + dx * sn + dz * c]; };
+                const a = un(from), e = un(to), d = [e[0] - a[0], e[1] - a[1], e[2] - a[2]];
+                let t0 = 0, t1 = 1, axis = -1, sign = 1;
+                let miss = false;
+                for (let i = 0; i < 3 && !miss; i++) {
+                    if (Math.abs(d[i]) < 1e-12) { if (a[i] < b.min[i] || a[i] > b.max[i]) miss = true; continue; }
+                    let u = (b.min[i] - a[i]) / d[i], v = (b.max[i] - a[i]) / d[i], sg = -1;
+                    if (u > v) { [u, v] = [v, u]; sg = 1; }
+                    if (u > t0) { t0 = u; axis = i; sign = sg; }
+                    t1 = Math.min(t1, v);
+                    if (t0 > t1) miss = true;
+                }
+                if (miss || axis < 0 || (best && t0 >= best.t)) continue;
+                const n: Vec3 = [0, 0, 0]; n[axis] = sign;
+                // the normal back into the world
+                const normal: Vec3 = [n[0] * c + n[2] * sn, n[1], -n[0] * sn + n[2] * c];
+                best = { t: t0, point: [from[0] + (to[0] - from[0]) * t0, from[1] + (to[1] - from[1]) * t0, from[2] + (to[2] - from[2]) * t0], normal, surface: b.kind === "wall" ? "plaster" : "wood" };
+            }
+        }
+        return best;
     }
 
     /** every settlement's pieces (houses, walls, castles) + far stand-ins into the kit drawer */
