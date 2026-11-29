@@ -128,7 +128,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 6.3 Vehicle damage: jeep dents + frame squeeze, tank turret off, aircraft wing off + engine smoke (parts off already done).
 - [x] 6.4 Tank: tracks scroll, gunner sight zoom + reticle, shell types AP / HE, armour + penetration, cannon sound files, tank in the exported camp layout.
 - [x] 6.5 Tank crew stations (driver / loader / gunner / commander, loading by hand, commander gives coordinates): plan with the owner first.
-- [ ] 6.6 Planes: star textures, an enemy plane (bot pilot), plane damage; store planes' guns / seats / wheels checked; Spitfire (.rar) + biplane imports; touch flight controls (with phase 11).
+- [x] 6.6 Planes: star textures, an enemy plane (bot pilot), plane damage; store planes' guns / seats / wheels checked; Spitfire (.rar) + biplane imports; touch flight controls (with phase 11).
 - [ ] 6.7 Ladder climb (mover mode, hands / feet on rungs, broken rungs end it).
 - [ ] 6.8 Put-down gun: real rigidbody drop, hand IK to the grip on take back.
 - [ ] 6.9 Jeep: star decal (texture), roads in the camp drivable.
@@ -222,6 +222,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
   5. Damage per station: penetration (6.4) hits a random station -> that crew member hurt / dead, station empty.
   6. Online (phase net): each station a player slot.
   Decided: alone you swap seats (F1-F4), empty stations get bot crew (auto load / drive / spot). Loading = a timed hold (hold click at the rack, 3 s), no mini game.
+- 6.6 done: stars (`camp/insignia.js`, geometry decal, vehicle.json `insignia` overrides the guessed spots), enemy fighter (`?enemy`, `planes.enemy(c, [x, z])`, `Pilot` in @polywar/aircraft: dives, pulls out ~150 m, fires in a 3 degree cone), plane damage = 6.3. Store planes (a6m2, a6m3, ki-43): guns / seat / eye / exit / wheels all there; their wheels have no nodes (wheels are part of Body, so they don't spin). Not done: Spitfire (.rar) + biplane imports, the files aren't in ~/Downloads or ~/Desktop. Touch controls skipped (phase 11).
 - 6.4 left: tracks scroll needs a texture or link mesh on `Tracks` (vertex colours only now, road wheels already turn). Cannon sound files: none in `assets/audio`, owner records / picks (explosion-audio `deep` meanwhile). Tank in the exported camp layout: `tools/blender/packs/camp-layout.py` `vehicles()` only places jeeps; needs the owner's Blender run.
 
 ## Notes from phase 9

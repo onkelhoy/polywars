@@ -31,6 +31,7 @@ import { grenades } from './grenades.js';
 import { vehicleDamage } from './wrecks.js';
 import { campDestruction } from './destruction.js';
 import { tankGun, GUN } from './tank.js';
+import { insignia } from './insignia.js';
 import { planes as planeSetup } from './plane.js';
 import { bombs as bombSetup } from './bombs.js';
 import { houses as houseSetup } from './houses.js';
@@ -476,6 +477,7 @@ let planes;
 /** bombers' bombs (bombs.js) */
 let bombing;
 const carMatrix = Matrix4.create();
+const stars = insignia({ gl, renderer });
 const forward = c => { const f = c.toWorld([0, 0, -1], undefined, 0); return Math.atan2(-f[0], -f[2]); };
 // the player stands in the driven car: two cylinders per car for the mover (front / back half)
 const baseColliders = colliders;
@@ -505,7 +507,9 @@ function drawCars() {
         if (sw) m.move(spec.steeringWheel.node, sw);
         const fork = car.fork(Matrix4.create());
         if (fork) m.move(spec.fork.node, fork);
-        m.draw(renderer, harm ? harm.bent(c, car.matrix(carMatrix)) : car.matrix(carMatrix), { tint: harm?.tint(c) }, { skip: c.lost ? GLASS.concat(c.lost) : GLASS });
+        const cm = harm ? harm.bent(c, car.matrix(carMatrix)) : car.matrix(carMatrix);
+        m.draw(renderer, cm, { tint: harm?.tint(c) }, { skip: c.lost ? GLASS.concat(c.lost) : GLASS });
+        stars.draw(c, cm);
     }
 }
 let PROP_DISC;
@@ -892,7 +896,7 @@ planes.target = () => {
     const b = driving?.spec.kind === 'plane' ? driving.car.body : undefined, f = player.mover.feet;
     return b ? { at: [b.position.x, b.position.y, b.position.z], velocity: [b.velocity.x, b.velocity.y, b.velocity.z] } : { at: [f[0], f[1] + 1, f[2]], velocity: [0, 0, 0] };
 };
-if (new URLSearchParams(location.search).has('enemy')) { const c = cars.find(c => c.spec.kind === 'plane' && !c.spec.bombs); if (c) planes.enemy(c, [range.spawn[0] + 600, range.spawn[2] + 600]); }
+if (new URLSearchParams(location.search).has('enemy')) { const c = cars.find(c => c.spec.kind === 'plane' && !c.spec.bombs); if (c) c.enemy = true; if (c) planes.enemy(c, [range.spawn[0] + 600, range.spawn[2] + 600]); }
 planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
 addEventListener('mousedown', e => { if (e.button === 0 && driving?.spec.kind === 'plane') { planes.fire(driving, true); player.feel.mixer.context.resume?.(); } });
 addEventListener('mouseup', e => { if (e.button === 0) for (const c of cars) planes.fire(c, false); });
