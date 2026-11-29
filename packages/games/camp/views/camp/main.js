@@ -646,7 +646,10 @@ function thrown(c, speed, impact) {
     driving = undefined;
     mounting = 0; mount = 1;
     player.mover.place(at[0], at[2]);
-    nades.fling([v[0] * .85, Math.max(1.5, v[1] + 1.5 + speed * .08), v[2] * .85], speed);
+    // 6.2: the velocity just before can hold a bounce / solver spike (a rider once shot up high): flat speed capped
+    // at the crash speed, up only a small hop (1.5-3.5 m/s), never down into the ground
+    const flat = Math.hypot(v[0], v[2]), cap = Math.min(1, Math.min(speed, 30) / Math.max(1e-3, flat)) * .85;
+    nades.fling([v[0] * cap, Math.min(3.5, Math.max(1.5, Math.min(v[1], 1) + 1.5 + speed * .04)), v[2] * cap], speed);
     hurt?.fling(speed);
 }
 addEventListener('keyup', e => { if (e.key.toLowerCase() === 'g') for (const c of cars) bombing?.drop(c, false); });
