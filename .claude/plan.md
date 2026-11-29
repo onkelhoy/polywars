@@ -156,7 +156,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 8.5 Steel plates ring + metal cans as targets.
 
 ## Phase 9: training camp
-- [ ] 9.1 Gun per case picked on purpose; armory room with every gun on racks.
+- [x] 9.1 Gun per case picked on purpose; armory room with every gun on racks.
 - [ ] 9.2 Textured draw for distance numbers, target faces, flag (needs renderer textures, see 10.3).
 - [ ] 9.3 Booth collision as boxes; tents / trees collision; mover with more than one floor per spot.
 - [ ] 9.4 Surroundings from our packages (terrain patch, mountains, trees by weight paint); proper tree models (owner).
