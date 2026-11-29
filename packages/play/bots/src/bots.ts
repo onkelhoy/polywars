@@ -26,6 +26,8 @@ export type Bot = Required<Pick<BotSpec, "team" | "role">> & {
     leg: number; wander?: [number, number]; think: number;
     /** in a fight: the spot it hides behind (out of the target's sight), until when; ducked = low (shorter body) */
     cover?: [number, number]; hide: number; ducked: boolean; nextCover: number;
+    /** riding (a jeep seat): where it sits each step (feet); it thinks / fires from there but doesn't walk */
+    ride?: () => V3;
     /** speed now (m/s) for the walk / run clip */
     readonly speed: number;
 };
@@ -165,7 +167,7 @@ export class Bots {
                     // cover: now and then (and when shot at) find a spot near that hides it from the target,
                     // run there, duck, then come up to shoot a burst, duck again
                     b.nextCover -= dt;
-                    if (!b.cover && b.nextCover <= 0 && d > 10) { b.nextCover = 6 + Math.random() * 6; b.cover = this.findCover(b, t); }
+                    if (!b.ride && !b.cover && b.nextCover <= 0 && d > 10) { b.nextCover = 6 + Math.random() * 6; b.cover = this.findCover(b, t); }
                     if (b.cover) {
                         const away = Math.hypot(b.cover[0] - f[0], b.cover[1] - f[2]);
                         if (away > .8) {
@@ -189,7 +191,7 @@ export class Bots {
                     else if (d > 25 && b.role !== "guard" && b.aimed > 2.5 && b.aimed % 6 < 2) { want = [t.at[0], t.at[2]]; speed = RUN; }
                     b.aimed += dt;
                     b.cool -= dt;
-                    if (b.aimed > (b.spec.reaction ?? .7) && b.cool <= 0 && !want && !b.ducked)
+                    if (b.aimed > (b.spec.reaction ?? .7) && b.cool <= 0 && (!want || b.ride) && !b.ducked)
                     {
                         if (b.left <= 0) b.left = b.spec.burst ?? 3;
                         b.left--;
@@ -215,7 +217,8 @@ export class Bots {
                     if (b.state !== "fight") b.yaw = turn(b.yaw, Math.atan2(-dx, -dz), dt * 4);
                 }
             }
-            b.mover.update(dt, { x: vx, z: vz });
+            if (b.ride) { const p = b.ride(); b.mover.place(p[0], p[2], p[1]); }
+            else b.mover.update(dt, { x: vx, z: vz });
         }
     }
 

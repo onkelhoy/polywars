@@ -51,7 +51,7 @@ const spawn = field?.spawn ? [field.spawn.x, ground(field.spawn.x, field.spawn.z
 $('#info').value = `world ready in ${((performance.now() - t0) / 1000).toFixed(1)} s · ${field ? 'airfield' : 'no airfield (start in the middle)'} · ${world.settlements.length} towns · ${world.farms.length} farms · ${world.military.length} military sites`;
 
 // ---- vehicles: fighters parked on the apron ----
-const fleet = new Vehicles({ ground: (x, z) => ground(x, z), solids: [] });
+const fleet = window.fleet = new Vehicles({ ground: (x, z) => ground(x, z), solids: [] });
 const PLANE = { travel: .3, frequency: 1.4, damping: .45, grip: 1, brake: 3.5, steer: 30, steerFade: 8, freeRoll: .005, roll: .6, antiRoll: 0 };
 const FIGHTER = '/assets/models/vehicles/ww2-fighter/';
 const fighterSpec = await (await fetch(FIGHTER + 'vehicle.json')).json();
@@ -89,7 +89,7 @@ planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
 link = q.get('game') || q.get('host') ? await online({ gl, renderer, player, hurt, character: CHARACTERS['ww2-soldier-us'].url, host: q.get('host'), meta: { world: world.code, mode: MODE } }).catch(e => { console.warn('online', e); return undefined; }) : undefined;
 window.link = link;
 if (link) $('#info').value += ` · online ${link.game.code}${link.host ? ' (host)' : ''}`;
-fight = MODE !== 'war' ? undefined : await warSetup({ gl, renderer, ground, world, player, hurt, shots: groundShots, colliders, spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url], link });
+fight = MODE !== 'war' ? undefined : await warSetup({ gl, renderer, ground, world, player, hurt, shots: groundShots, colliders, fleet, spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url], link });
 window.fight = fight;
 // animals: farm herds + wild game everywhere; hunter mode: lots of game, no war
 fauna = MODE === 'flight' ? undefined : await wildlife({ gl, renderer, world, player, hurt,
@@ -151,6 +151,7 @@ const seat = {
         const inputs = new Map();
         if (driving) { const p = driving.car.body.position; player.mover.place(p.x, p.z); }
         planes.control(dt, driving, player.input, inputs);
+        fight?.control(dt, inputs);
         fleet.update(dt, inputs);
         planes.update(dt, driving);
         hurt.update(dt);

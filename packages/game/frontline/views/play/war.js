@@ -6,12 +6,13 @@ import { Bullets } from '@polywar/ballistics';
 import { Character } from '@polywar/characters';
 import { Model } from '@polywar/renderer';
 import { Matrix4 } from '@papit/matrix';
+import { jeeps as jeepSetup } from './jeeps.js';
 
 /** a bot's round: 7.92 mm ball, ~3500 J at the muzzle */
 const ROUND = { speed: 760, drag: .0011, life: 2.5, mass: .0128 };
 const CLIPS = { idle: ['Idle', 'idle'], walk: ['Walking', 'walk'], run: ['Run', 'run'] };
 
-export async function war({ gl, renderer, ground, world, player, hurt, shots, spawn, characters, link, colliders }) {
+export async function war({ gl, renderer, ground, world, player, hurt, shots, spawn, characters, link, colliders, fleet }) {
     // the outpost: a military site that isn't the airfield, nearest the start
     const sites = world.military.map(m => m.layout).filter(l => l.kind !== 'airfield');
     sites.sort((a, b) => Math.hypot(a.area.x - spawn[0], a.area.z - spawn[2]) - Math.hypot(b.area.x - spawn[0], b.area.z - spawn[2]));
@@ -38,6 +39,9 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     for (let i = 0; i < 3; i++) bots.add({ team: 'axis', role: 'scout', at: at(post.x + 30 * i, post.z - 30), home: [post.x, post.z], radius: 260, sight: 180 });
     for (let i = 0; i < 3; i++) bots.add({ team: 'allies', role: 'ally', at: at(spawn[0] + 4 + i * 4, spawn[2] + 4 + (i % 2) * 3) });
 
+    // a jeep with a crew (driver + gunner) on a loop round the outpost: chases you when it spots you
+    const motor = fleet ? await jeepSetup({ gl, renderer, fleet, bots, ground, post, target: () => player.mover.feet, roads: world.roads?.roads?.network?.roads ?? [] }).catch(e => { console.warn('jeep', e); return undefined; }) : undefined;
+
     // rounds: through you, through bots, then the ground
     bullets.onhit = () => {};
     let lastShots = player.shots ?? 0;
@@ -48,7 +52,9 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     const time = bots.list.map(() => Math.random() * 3);
     window.bots = bots;
     const api = {
-        bots, post,
+        bots, post, motor,
+        /** the jeeps' drive inputs (before the fleet step) */
+        control(dt, inputs) { if (!guest) motor?.control(dt, inputs); },
         /** the player's rounds: the bot hit (zone), for `shots` */
         cast(from, to) {
             const p = bots.pierce(from, to);
@@ -90,6 +96,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
             if (bullets.list.length) player.impacts.tracers([...(player.bullets?.list ?? []), ...bullets.list].filter(b => b.tracer));
         },
         draw() {
+            motor?.draw();
             bots.list.forEach((b, i) => {
                 const m = models[i], f = b.mover.feet, sp = guest ? b.netSpeed ?? 0 : b.speed, k = sp < .3 ? 'idle' : sp < 3 ? 'walk' : 'run';
                 if (b.state !== "dead") m.pose(clip(m, k), time[i], true);
