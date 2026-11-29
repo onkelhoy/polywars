@@ -131,7 +131,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 6.6 Planes: star textures, an enemy plane (bot pilot), plane damage; store planes' guns / seats / wheels checked; Spitfire (.rar) + biplane imports; touch flight controls (with phase 11).
 - [x] 6.7 Ladder climb (mover mode, hands / feet on rungs, broken rungs end it).
 - [x] 6.8 Put-down gun: real rigidbody drop, hand IK to the grip on take back.
-- [ ] 6.9 Jeep: star decal (texture), roads in the camp drivable.
+- [x] 6.9 Jeep: star decal (texture), roads in the camp drivable.
 
 ## Phase 7: player, guns, hands
 - [x] 7.1 Hand poses as clips (owner poses in model.blend: grip pistol / wrist / fore, mag, flat, open, trigger), blended per hand with a bone mask; replaces finger IK curl in `grip()`.
@@ -225,6 +225,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - 6.6 done: stars (`camp/insignia.js`, geometry decal, vehicle.json `insignia` overrides the guessed spots), enemy fighter (`?enemy`, `planes.enemy(c, [x, z])`, `Pilot` in @polywar/aircraft: dives, pulls out ~150 m, fires in a 3 degree cone), plane damage = 6.3. Store planes (a6m2, a6m3, ki-43): guns / seat / eye / exit / wheels all there; their wheels have no nodes (wheels are part of Body, so they don't spin). Not done: Spitfire (.rar) + biplane imports, the files aren't in ~/Downloads or ~/Desktop. Touch controls skipped (phase 11).
 - 6.7 ladder: `Mover.grab(ladder)` / `release` / `climb` / `rungs()` (hand + foot rung heights for IK), camp `ladder.js` (lookout 8 m right of spawn, rung 7 broken). Hands / feet onto `rungs()` needs the player body IK (`@polywar/player`, phase 7): not done here.
 - 6.8 already in code (`@polywar/player`): `putDown` / `knockGun` / thrown G drop a rigidbody gun (`letGo`, settles), `pickUp` bends the eye down and the hand IK reaches `downGrip` (`reachDown`). No change made. Only laid / leant (G on a table / wall) and car seat stow stay fixed, on purpose.
+- 6.9 jeep star: `insignia.js` (hood, 6.6). Camp road: `Ground road` (camp-layout.py) is already ground (ROLES "Ground"), so jeeps drive on it. Only rough spot: its edges drop 12 cm over .25 m (a small kerb). World roads (phase 2) are a separate thing.
 - 6.4 left: tracks scroll needs a texture or link mesh on `Tracks` (vertex colours only now, road wheels already turn). Cannon sound files: none in `assets/audio`, owner records / picks (explosion-audio `deep` meanwhile). Tank in the exported camp layout: `tools/blender/packs/camp-layout.py` `vehicles()` only places jeeps; needs the owner's Blender run.
 
 ## Notes from phase 9
