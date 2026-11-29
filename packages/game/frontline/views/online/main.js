@@ -19,6 +19,7 @@ net.on('game', game => {
 });
 room.addEventListener('start', e => {
     const game = e.detail.game, meta = game.info?.meta ?? setup();
+    game.suspend();
     location.href = `../play/?${new URLSearchParams({ mode: meta.mode ?? 'war', game: game.code })}#${meta.world ?? ''}`;
 });
 room.addEventListener('end', e => { $('#out').value = `game ended: ${e.detail}`; });

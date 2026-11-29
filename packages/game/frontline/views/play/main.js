@@ -17,6 +17,7 @@ import { castGround, nearest } from '@polywar/ballistics';
 import { planes as planeSetup } from '../../../training-camp/views/camp/plane.js';
 import { campHealth } from '../../../training-camp/views/camp/health.js';
 import { war as warSetup } from './war.js';
+import { online } from './sync.js';
 
 const $ = s => document.querySelector(s);
 // the game's setup: ?mode=war|flight|walk&guns=a,b,c&quality=..&sense=.. (the menu writes it, a new game reloads)
@@ -63,17 +64,17 @@ window.cars = cars;
 // ---- the player ----
 // rounds: ground + planes (bots see / shoot through this), and the bots' bodies for your rounds
 const groundShots = nearest((from, to) => castGround(ground, from, to, 2), fleet.cast);
-let fight;
-const shots = nearest(groundShots, (from, to) => fight?.cast(from, to) ?? null);
+let fight, link;
+const shots = nearest(groundShots, (from, to) => fight?.cast(from, to) ?? null, (from, to) => link?.cast(from, to) ?? null);
 const carMatrix = Matrix4.create();
 const drawCars = () => { for (const c of cars) c.model.draw(renderer, c.car.matrix(carMatrix)); };
 const player = new Player(layer, renderer, {
     ground, cast: shots,
-    scene: view => { world.draw(view, renderer.light, demo.time); drawCars(); fight?.draw(); },
+    scene: view => { world.draw(view, renderer.light, demo.time); drawCars(); fight?.draw(); link?.draw(); },
     character: CHARACTERS['ww2-soldier-us'].url,
     guns: GUNS,
-    sensitivity: +(localStorage.getItem('polywar.sense') ?? 1),
-}, { exit: () => document.body.classList.remove('playing'), hit: (bullet, hit) => fight?.hit(bullet, hit) }, spawn);
+    sensitivity: .0022 * +(localStorage.getItem('polywar.sense') ?? 1),
+}, { exit: () => document.body.classList.remove('playing'), hit: (bullet, hit) => link?.hit(bullet, hit) || fight?.hit(bullet, hit) }, spawn);
 window.player = player;
 await player.ready;
 const planes = planeSetup({ cars, player, shots, nades: undefined, range: { ground }, hit: () => {} });
@@ -81,7 +82,10 @@ window.planes = planes;
 const hurt = campHealth({ player, range: { cast: shots }, spawn, dev: false });
 window.health = hurt.health;
 planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
-fight = MODE !== 'war' ? undefined : await warSetup({ gl, renderer, ground, world, player, hurt, shots: groundShots, spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url] });
+// online: ?game=<code> (from the online page) resumes the game here
+link = q.get('game') ? await online({ gl, renderer, player, hurt, character: CHARACTERS['ww2-soldier-us'].url }).catch(e => { console.warn('online', e); return undefined; }) : undefined;
+window.link = link;
+fight = MODE !== 'war' ? undefined : await warSetup({ gl, renderer, ground, world, player, hurt, shots: groundShots, spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url], link });
 window.fight = fight;
 
 // ---- getting in / out ----
@@ -151,7 +155,7 @@ const seat = {
 const gunNames = Object.entries(GUN_SPECS).map(([id, g]) => `<option value="${id}">${g.name}</option>`).join('');
 ['gun1', 'gun2', 'gun3'].forEach((id, i) => { $('#' + id).innerHTML = gunNames; $('#' + id).value = GUNS[i] ?? GUNS[0]; });
 $('#mode').value = MODE; $('#quality').value = QUALITY; $('#sense').value = localStorage.getItem('polywar.sense') ?? 1;
-$('#sense').oninput = e => { localStorage.setItem('polywar.sense', e.target.value); if (player.setting) player.setting.sensitivity = +e.target.value; };
+$('#sense').oninput = e => { localStorage.setItem('polywar.sense', e.target.value); if (player.setting) player.setting.sensitivity = .0022 * +e.target.value; };
 $('#apply').onclick = () => {
     const p = new URLSearchParams({ mode: $('#mode').value, guns: ['gun1', 'gun2', 'gun3'].map(id => $('#' + id).value).join(','), quality: $('#quality').value });
     location.href = `?${p}#${$('#code').value}`; location.reload();
@@ -166,7 +170,9 @@ demo.look([spawn[0] - 30, spawn[1] + 14, spawn[2] + 30], spawn);
 if (MODE === 'flight' && cars[0]) { $('#play').onclick(); enter(cars[0]); }
 
 // ---- loop ----
+let lastTick = performance.now();
 demo.tick = () => {
+    const now = performance.now(); link?.update(Math.min(.1, (now - lastTick) / 1000)); lastTick = now;
     if (!document.body.classList.contains('playing')) return;
     const g = player.gun;
     if (driving) { $('#prompt').value = 'E get out (stopped) · V cockpit / chase · W / S throttle · mouse / arrows pitch · A / D roll · hold click fire'; $('#ammo').value = planes.hud(driving); return; }
@@ -179,6 +185,7 @@ demo.draw = camera => {
     world.draw(camera, renderer.light, demo.time);
     drawCars();
     fight?.draw();
+    link?.draw();
     if (!document.body.classList.contains('playing')) { renderer.reset(); return; }
     if (driving) { player.impacts.draw(camera); renderer.reset(); }
     else player.draw(camera);
