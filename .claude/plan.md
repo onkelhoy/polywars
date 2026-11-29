@@ -146,7 +146,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 7.11 Assets: shot shell + 20 mm cases, Ithaca ejects down, `store.mjs` new store layout, downloads to import (~/Downloads Nov 14 list in `facts.md`).
 - [ ] 7.12 Grenades: in-game selector + slots. Eye shield reflex (`@polywar/reflex`): forearm over the eyes on a bright thing (near blast = quick, staring at a lamp / sun ~1.5 s = slow), needs line of sight; do it with 5.6.
 - [x] 7.13 Weapon editor: see fingers on the gun, grip per hand.
-- [ ] 7.14 Gun sounds: real recordings can replace sfx-gen files; OGG / fewer variants for Pages size.
+- [x] 7.14 Gun sounds: real recordings can replace sfx-gen files; OGG / fewer variants for Pages size.
 
 ## Phase 8: effects, sky, weather
 - [x] 8.1 Wet / snowy ground on terrain + grass materials (`Precipitation.wetness` / `snowCover`).
@@ -195,3 +195,4 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 
 ## Notes from phase 8
 - Commit aeda989 (8.1) also swept in another session's staged deletions of packages/ui/lobby, room, share (shared git index). Their removal is now committed; phase 3 doesn't need to commit it again.
+- 7.14 `node tools/weapons/sound-pack.mjs [--keep 1] [--encode] [--dry] [set ...]`: recordings in `<set>/recorded/<sound>-n.*` win, fewer variants, wav -> m4a (afconvert, ~7x smaller) or ogg if ffmpeg is installed (not on this Mac). Not run on the assets yet: owner's call (dry: 22.6 -> 11.2 MB with `--keep 1`, before encoding).
