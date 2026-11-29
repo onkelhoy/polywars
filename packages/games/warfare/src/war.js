@@ -1,16 +1,21 @@
-// A small war (rough first pass): an enemy outpost (guards, a patrol, scouts round it) at the nearest military camp
-// that isn't the airfield, three allies following you. Bots (@polywar/bots) fire real rounds (@polywar/ballistics):
-// through you (health), through each other. Your rounds hit them by zone (a rifle round to a foot takes it off).
+// Warfare (moved from frontline war.js, rough first pass): areas to capture (the outpost, the airfield, towns), tickets
+// per side. A side loses a ticket per death and bleeds tickets while the other holds more areas; it loses when its
+// tickets or areas are gone. Bots (@polywar/bots) fire real rounds (@polywar/ballistics): through you (health), through
+// each other. Bots get orders from the areas: guards + scouts (max 120 m) hold theirs, squads assault the nearest
+// area the other side holds.
 import { Bots } from '@polywar/bots';
 import { Bullets } from '@polywar/ballistics';
-import { Matrix4 } from '@papit/matrix';
 import { jeeps as jeepSetup } from './jeeps.js';
 import { soldier } from '@polywar/session';
 
 /** a bot's round: 7.92 mm ball, ~3500 J at the muzzle */
 const ROUND = { speed: 760, drag: .0011, life: 2.5, mass: .0128 };
+/** tickets per side at the start; one area up bleeds the other side 1 ticket every BLEED s */
+const TICKETS = 150, BLEED = 6, TAKE = 8, SCOUT = 120;
 
-export async function war({ gl, renderer, ground, world, player, hurt, shots, spawn, characters, link, colliders, fleet }) {
+/** setup: the menu's (readSetup): bots (per side, roughly), vehicles */
+export async function war({ gl, renderer, ground, world, player, hurt, shots, spawn, characters, link, colliders, fleet, setup = {} }) {
+    const BOTS = Math.max(4, setup.bots ?? 16);
     // the outpost: a military site that isn't the airfield, nearest the start
     const sites = world.military.map(m => m.layout).filter(l => l.kind !== 'airfield');
     sites.sort((a, b) => Math.hypot(a.area.x - spawn[0], a.area.z - spawn[2]) - Math.hypot(b.area.x - spawn[0], b.area.z - spawn[2]));
@@ -19,9 +24,8 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     // online: the other players are allies the bots see too (host side)
     const mates = () => [...(link?.others ?? new Map())].map(([id, o]) => ({ id, team: 'allies', at: o.at, alive: !o.dead, eye: 1.65 }));
     const guest = link && !link.host;
-    let bots;
     const bullets = new Bullets((from, to) => shots(from, to), 2);
-    bots = new Bots({
+    const bots = new Bots({
         ground, colliders, clear: (from, to) => !shots(from, to),
         others: () => [me, ...mates()], leader: () => me,
         fire: (bot, from, dir) => {
@@ -30,77 +34,98 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         },
     });
     const at = (x, z) => [x, ground(x, z), z];
-    const r = Math.max(15, Math.min(40, post.radius * .5));
-    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; bots.add({ team: 'axis', role: 'guard', at: at(post.x + Math.cos(a) * r * .6, post.z + Math.sin(a) * r * .6) }); }
-    const route = [0, 1, 2, 3].map(i => { const a = i / 4 * Math.PI * 2 + .4; return [post.x + Math.cos(a) * r, post.z + Math.sin(a) * r]; });
-    for (let i = 0; i < 2; i++) bots.add({ team: 'axis', role: 'patrol', at: at(...route[i * 2]), route: i ? [...route].reverse() : route });
-    for (let i = 0; i < 3; i++) bots.add({ team: 'axis', role: 'scout', at: at(post.x + 30 * i, post.z - 30), home: [post.x, post.z], radius: 260, sight: 180 });
-    for (let i = 0; i < 3; i++) bots.add({ team: 'allies', role: 'ally', at: at(spawn[0] + 4 + i * 4, spawn[2] + 4 + (i % 2) * 3) });
 
-    // a jeep with a crew (driver + gunner) on a loop round the outpost: chases you when it spots you
-    const motor = fleet ? await jeepSetup({ gl, renderer, fleet, bots, ground, post, target: () => player.mover.feet, roads: world.roads?.roads?.network?.roads ?? [] }).catch(e => { console.warn('jeep', e); return undefined; }) : undefined;
-
-    // rounds: through you, through bots, then the ground
-    bullets.onhit = () => {};
-    let lastShots = player.shots ?? 0;
-    // bodies: one look per side (soldier.js: posed per body, rifle in both hands)
-    const sides = await Promise.all([soldier(gl, characters[0], 'kar98k'), soldier(gl, characters[Math.min(1, characters.length - 1)], 'm1-garand')]);
-    window.bots = bots;
-
-    // ---- the front: areas to take, squads, raids ----
-    // areas: the outpost (axis) and the airfield (allies). Taken when a side has bodies inside and the other none.
-    const field = world.military.find(m => m.layout.kind === 'airfield')?.layout.area ?? { x: spawn[0], z: spawn[2], radius: 60 };
+    // ---- the areas: outpost (axis), airfield (allies), towns: the 2 nearer the airfield allied, the rest axis ----
+    const fieldArea = world.military.find(m => m.layout.kind === 'airfield')?.layout.area ?? { x: spawn[0], z: spawn[2], radius: 60 };
     const areas = [
         { name: 'outpost', x: post.x, z: post.z, r: Math.max(35, post.radius * .8), owner: 'axis' },
-        { name: 'airfield', x: field.x, z: field.z, r: Math.max(60, field.radius * .6), owner: 'allies' },
+        { name: 'airfield', x: fieldArea.x, z: fieldArea.z, r: Math.max(60, fieldArea.radius * .6), owner: 'allies' },
     ];
-    let news = '', newsTime = 0;
+    const towns = [...world.settlements].sort((a, b) => Math.hypot(a.x - spawn[0], a.z - spawn[2]) - Math.hypot(b.x - spawn[0], b.z - spawn[2])).slice(0, 4);
+    towns.forEach((t, i) => areas.push({ name: `town ${String.fromCharCode(65 + i)}`, x: t.x, z: t.z, r: Math.max(40, Math.min(90, t.radius * .5)), owner: i < 1 ? 'allies' : 'axis' }));
+    const tickets = { axis: TICKETS, allies: TICKETS };
+    let result, news = '', newsTime = 0, bleed = 0;
     const say = text => { news = text; newsTime = 6; };
+    const other = t => t === 'axis' ? 'allies' : 'axis';
     const inside = (a, f) => Math.hypot(f[0] - a.x, f[2] - a.z) < a.r;
-    function hold(dt) {
-        for (const a of areas) {
-            const here = t => bots.list.some(b => b.team === t && b.state !== 'dead' && inside(a, b.mover.feet)) || (t === 'allies' && !hurt.health.dead && inside(a, player.mover.feet));
-            const ax = here('axis'), al = here('allies');
-            const taker = ax && !al ? 'axis' : al && !ax ? 'allies' : undefined;
-            a.clock = taker && taker !== a.owner ? (a.clock ?? 0) + dt : 0;
-            if (a.clock > 8) { a.owner = taker; a.clock = 0; say(`${a.name} taken by the ${taker}`); }
-        }
-    }
+    const held = t => areas.filter(a => a.owner === t);
+    const nearestOf = (list, x, z) => list.reduce((b, a) => !b || Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b, undefined);
     // a squad of `n` walks from `from` to the area (spread round its middle)
     const squad = (team, n, from, area) => {
         for (let i = 0; i < n; i++) {
             const a = i / n * Math.PI * 2, gx = area.x + Math.cos(a) * area.r * .4, gz = area.z + Math.sin(a) * area.r * .4;
             const sx = from[0] + (Math.random() - .5) * 8, sz = from[1] + (Math.random() - .5) * 8;
-            // halfway point offset so they don't walk in a line
             const mx = (sx + gx) / 2 + (Math.random() - .5) * 40, mz = (sz + gz) / 2 + (Math.random() - .5) * 40;
             bots.add({ team, role: 'assault', at: at(sx, sz), route: [[mx, mz], [gx, gz]], sight: 160 });
         }
     };
-    // a spot `d` m from the area, on the far side from `away` (where raids come in from)
-    const edge = (area, away, d) => { const a = Math.atan2(area.z - away.z, area.x - away.x) + (Math.random() - .5) * 1.2; return [area.x + Math.cos(a) * d, area.z + Math.sin(a) * d]; };
-    // allies: a squad off to take the outpost now; raids: an axis squad on the airfield every few minutes,
-    // allied reinforcements when the outpost is theirs to hold
-    if (!guest) { squad('allies', 4, [spawn[0] + 10, spawn[2] + 10], areas[0]); say('an allied squad moves on the outpost'); }
-    let raid = 150, wave = 0;
+    // holders: guards in the area, scouts round it (no further than SCOUT m)
+    const garrison = (area, guards, scouts) => {
+        for (let i = 0; i < guards; i++) { const a = i / guards * Math.PI * 2, d = area.r * .5; bots.add({ team: area.owner, role: 'guard', at: at(area.x + Math.cos(a) * d, area.z + Math.sin(a) * d) }); }
+        for (let i = 0; i < scouts; i++) bots.add({ team: area.owner, role: 'scout', at: at(area.x + 10 * i, area.z - 10), home: [area.x, area.z], radius: Math.min(SCOUT, area.r + 60), sight: 180 });
+    };
+    if (!guest) {
+        const per = Math.max(2, Math.round(BOTS / areas.length));
+        for (const a of areas) if (a.name !== 'airfield') garrison(a, Math.ceil(per / 2), Math.floor(per / 2));
+        // the outpost: a patrol loop as before
+        const r = Math.max(15, Math.min(40, post.radius * .5));
+        const route = [0, 1, 2, 3].map(i => { const a = i / 4 * Math.PI * 2 + .4; return [post.x + Math.cos(a) * r, post.z + Math.sin(a) * r]; });
+        for (let i = 0; i < 2; i++) bots.add({ team: 'axis', role: 'patrol', at: at(...route[i * 2]), route: i ? [...route].reverse() : route });
+        for (let i = 0; i < 3; i++) bots.add({ team: 'allies', role: 'ally', at: at(spawn[0] + 4 + i * 4, spawn[2] + 4 + (i % 2) * 3) });
+    }
+    // deaths cost tickets (bots here, the player's own death below; guests: the host's count arrives in the snapshot)
+    bots.ondeath = b => { if (!guest) tickets[b.team] = Math.max(0, tickets[b.team] - 1); };
+    let wasDead = false;
+
+    // a jeep with a crew (driver + gunner) on a loop round the outpost: chases you when it spots you
+    const motor = fleet && setup.vehicles !== false ? await jeepSetup({ gl, renderer, fleet, bots, ground, post, target: () => player.mover.feet, roads: world.roads?.roads?.network?.roads ?? [] }).catch(e => { console.warn('jeep', e); return undefined; }) : undefined;
+    bullets.onhit = () => {};
+    let lastShots = player.shots ?? 0;
+    const sides = await Promise.all([soldier(gl, characters[0], 'kar98k'), soldier(gl, characters[Math.min(1, characters.length - 1)], 'm1-garand')]);
+    window.bots = bots;
+
+    function hold(dt) {
+        for (const a of areas) {
+            const here = t => bots.list.some(b => b.team === t && b.state !== 'dead' && inside(a, b.mover.feet)) || (t === 'allies' && (!hurt.health.dead && inside(a, player.mover.feet) || mates().some(m => m.alive && inside(a, m.at))));
+            const ax = here('axis'), al = here('allies');
+            const taker = ax && !al ? 'axis' : al && !ax ? 'allies' : undefined;
+            a.clock = taker && taker !== a.owner ? (a.clock ?? 0) + dt : 0;
+            if (a.clock > TAKE) { a.owner = taker; a.clock = 0; say(`${a.name} taken by the ${taker}`); }
+        }
+    }
+    // orders: every wave each side sends a squad on the nearest area the other holds (from its nearest own area)
+    let wave = 20;
     const alive = t => bots.list.filter(b => b.team === t && b.state !== 'dead').length;
+    function orders() {
+        for (const team of ['axis', 'allies']) {
+            const mine = held(team), theirs = held(other(team));
+            if (!mine.length || !theirs.length || alive(team) > BOTS * 1.2 || tickets[team] <= 0) continue;
+            const from = mine[Math.floor(Math.random() * mine.length)], target = nearestOf(theirs, from.x, from.z);
+            squad(team, 4, [from.x, from.z], target);
+            if (team === 'axis') say(`enemy attack on the ${target.name}!`); else say(`allied squad moves on the ${target.name}`);
+        }
+    }
     function front(dt) {
-        hold(dt);
         newsTime -= dt;
-        if (guest) return;
-        raid -= dt;
-        if (raid > 0) return;
-        raid = 150 + Math.random() * 90;
-        if (alive('axis') > 24) return;
-        wave++;
-        // raid whatever the allies hold, from beyond the outpost
-        const target = areas.find(a => a.owner === 'allies' && a.name === 'outpost') ?? (areas[1].owner === 'allies' ? areas[1] : undefined);
-        if (target) { squad('axis', 4 + Math.min(4, wave), edge(target, target === areas[1] ? areas[0] : areas[1], 220), target); say(`enemy raid on the ${target.name}!`); }
-        // allied reinforcements: hold what's theirs, else take back the airfield, else the outpost
-        const lost = areas.find(a => a.owner === 'axis' && a.name === 'airfield') ?? areas[0];
-        if (alive('allies') < 10) { squad('allies', 3, [spawn[0] + 10, spawn[2] + 10], lost.owner === 'axis' ? lost : areas[1]); if (!target) say(`allied squad on the ${lost.name}`); }
+        if (result) return;
+        // the player's death costs a ticket
+        if (hurt.health.dead && !wasDead && !guest) tickets.allies = Math.max(0, tickets.allies - 1);
+        wasDead = hurt.health.dead;
+        if (guest) { if (tickets.axis <= 0 || tickets.allies <= 0) result = tickets.axis <= 0 ? 'allies' : 'axis'; return; }
+        hold(dt);
+        // bleed: the side holding fewer areas loses tickets
+        if ((bleed -= dt) <= 0) { bleed = BLEED; const d = held('axis').length - held('allies').length; if (d) tickets[d > 0 ? 'allies' : 'axis'] = Math.max(0, tickets[d > 0 ? 'allies' : 'axis'] - 1); }
+        for (const t of ['axis', 'allies']) if (tickets[t] <= 0 || !held(t).length) { result = other(t); say(`the ${result} win!`); newsTime = 1e9; return; }
+        if ((wave -= dt) <= 0) { wave = 90 + Math.random() * 60; orders(); }
     }
     const api = {
-        bots, post, motor, areas,
+        bots, post, motor, areas, tickets,
+        /** the winning side once the round is over */
+        get result() { return result; },
+        /** host: areas + tickets for the guests */
+        frontSnap: () => ({ owners: areas.map(a => a.owner), tickets, news: newsTime > 0 ? news : '' }),
+        /** guest: the host's areas + tickets */
+        applyFront(d) { d.owners.forEach((o, i) => { if (areas[i]) areas[i].owner = o; }); Object.assign(tickets, d.tickets); if (d.news && d.news !== news) say(d.news); },
         /** the latest front news (an area taken, a raid), for the HUD */
         get news() { return newsTime > 0 ? news : ''; },
         /** the jeeps' drive inputs (before the fleet step) */

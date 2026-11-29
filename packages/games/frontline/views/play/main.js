@@ -2,7 +2,7 @@
 // ?mode=war|flight|walk|hunter&guns=a,b,c&quality=.. (the menu writes it). The world code in the hash picks the map.
 import { session } from '@polywar/session';
 import { CHARACTERS } from '@polywar/characters';
-import { war as warSetup } from './war.js';
+import { war as warSetup } from '@polywar/warfare';
 
 const q = new URLSearchParams(location.search);
 const MODE = q.get('mode') ?? 'war';

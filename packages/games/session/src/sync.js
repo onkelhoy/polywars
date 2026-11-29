@@ -27,6 +27,7 @@ export async function online({ gl, renderer, player, hurt, character, host, meta
     game.onMessage('bots', data => fight?.apply(data));
     game.onMessage('botshot', data => fight?.shot(data));
     game.onMessage('jeeps', data => fight?.applyJeeps(data));
+    game.onMessage('front', data => fight?.applyFront?.(data));
     game.onMessage('bothit', data => fight?.remoteHit(data));
     game.on('left', p => others.delete(p?.id ?? p));
     const me = () => ({ at: [...player.mover.feet], yaw: player.yaw, dead: hurt.health.dead });
@@ -64,7 +65,7 @@ export async function online({ gl, renderer, player, hurt, character, host, meta
             if ((send -= dt) > 0) return;
             send = RATE;
             game.broadcast('me', me());
-            if (game.isHost && fight) { game.broadcast('bots', fight.snapshot()); if (fight.motor) game.broadcast('jeeps', fight.jeepSnap()); }
+            if (game.isHost && fight) { game.broadcast('bots', fight.snapshot()); if (fight.motor) game.broadcast('jeeps', fight.jeepSnap()); if (fight.frontSnap) game.broadcast('front', fight.frontSnap()); }
         },
         draw() {
             for (const o of others.values()) if (o.at[1] > -900) look.draw(renderer, o.at, o.yaw, { speed: o.speed, time: o.time, dead: o.dead });

@@ -77,7 +77,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 ### 4.3 [x] `@polywar/hunt`
 - Wildlife on, rifle + binoculars, kill tally + trophy list, animals flee / predators attack (from `wildlife.js`). Goal text: "hunt 3 deer" etc. (simple goals list).
 
-### 4.4 [ ] `@polywar/warfare`
+### 4.4 [x] `@polywar/warfare`
 - From `war.js` / `jeeps.js` / `soldier.js`. Clear goal: capture areas (outpost, airfield, towns as more areas), a score per side (tickets), win when the other side has no tickets or no areas. HUD: goal line + area owners + score. Bots get orders from the areas (no wandering: scouts patrol near their area, max 120 m). Online warfare = this with `session` sync.
 - **Done when**: a full round can be won or lost offline; online two players in one round.
 

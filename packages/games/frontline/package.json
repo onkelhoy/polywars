@@ -76,7 +76,8 @@
     "@polywar/doors": "*",
     "@papit/quaternion": "*",
     "@polywar/building-builder": "*",
-    "@polywar/session": "*"
+    "@polywar/session": "*",
+    "@polywar/warfare": "*"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

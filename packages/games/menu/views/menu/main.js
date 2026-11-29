@@ -13,11 +13,11 @@ const t0 = performance.now();
 const background = window.background = await menuScene($('pw-viewport'));
 window.loaded = performance.now() - t0;
 menu.addEventListener('screen', e => background.pick(e.detail === 'start' ? 'start' : e.detail === 'mode' ? 'explore' : menu.mode));
-// game pages per mode (phase 4 gives each mode its own page; till then frontline play with its own mode names)
-const PAGES = { warfare: '/packages/games/frontline/views/play/?mode=war', hunt: '/packages/games/hunt/views/hunt/', explore: '/packages/games/explore/views/explore/' };
+// game pages per mode (phase 4: one package per mode)
+const PAGES = { warfare: '/packages/games/warfare/views/warfare/', hunt: '/packages/games/hunt/views/hunt/', explore: '/packages/games/explore/views/explore/' };
 menu.addEventListener('play', async e => {
     window.music.stop();
-    const page = PAGES[e.detail.mode] + (e.detail.online ? `&host=${encodeURIComponent(window.net.profile?.name ?? 'host')}` : '');
+    const page = PAGES[e.detail.mode] + (e.detail.online ? `?host=${encodeURIComponent(window.net.profile?.name ?? 'host')}` : '');
     // online: the play page hosts once its world stands (players join while it runs)
     location.href = await playUrl(e.detail.settings, e.detail.mode, page);
 });
@@ -29,7 +29,7 @@ menu.addEventListener('game', e => {
     const meta = game.info?.meta ?? {};
     if (game.isHost) { game.leave(); menu.go('setup'); return; }   // hosted from the lobby's own form: use the setup screen
     game.suspend();
-    location.href = `${PAGES.warfare}&game=${game.code}#${meta.world ?? ''}`;
+    location.href = `${PAGES.warfare}?game=${game.code}#${meta.world ?? ''}`;
 });
 // dev server: package views; published site (bin/site.mjs): camp/ beside the menu
 const DEV = location.pathname.includes('/packages/');
