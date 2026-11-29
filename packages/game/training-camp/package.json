@@ -50,6 +50,7 @@
   "dependencies": {
     "@polywar/building-builder": "*",
     "@polywar/doors": "*",
+    "@polywar/props": "*",
     "@polywar/ballistics": "*",
     "@polywar/gun-menu": "*",
     "@papit/vector": "*",

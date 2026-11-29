@@ -7,7 +7,7 @@ Everything is on `main` (farm, smoke, explosion, knockdown, grenades, camp upgra
 1. [x] Wing lines: faint tip streak at any speed > ~40 m/s, thicker on pulls.
 2. [x] Bolt / mag parts (`gun-parts.py`, 30 guns; rough: vz-52 / mas-36 / smle bolts grab ~30% of the mesh, revolvers get a cycle too): script cuts bolt (+ mag) verts out of one mesh guns into bones, rough cycle clip.
 3. [x] Houses: `building-builder` `solids` / `place` / `leaves` (wall slabs, doorway gaps, floors, steps, props), `@polywar/doors` (E opens away from you, locked stay shut, turned box per leaf), mover takes turned boxes (`yaw`). Camp hamlet (`camp/houses.js`, x 14..25 z -36..-23, third house locked). Rough: bullets pass walls, windows are full walls, no stairs / rooms inside yet, door leaf model is the small kit door in a 1.5 m gap.
-4. [ ] `@polywar/props`: list (id, kind, pos, rot) + change list (moved / destroyed), network ready; food / crates shot / blown away.
+4. [x] `@polywar/props` (world): `placed()` + `changes()` lists, `apply` (sync), `hit` / `blast` (damage, light ones slide), turned box colliders, `cast`. Camp hamlet furnished (table, chairs, barrel, crates, sack, pumpkins, pot), bullets + blasts break them. Rough: broken = vanishes (no debris yet), blast push is a slide (no physics), bullets still pass house walls.
 5. [ ] Houses explode: `@polywar/destruction` hooked into world buildings.
 6. [ ] Health: hit zones, death, respawn; foot off -> hop, fall (ragdoll).
 7. [ ] World: spawn at airbase, take a plane; all parts show (roads, tunnels, rail, bridges, farms, cities, castles, villages, animals); generation in workers.

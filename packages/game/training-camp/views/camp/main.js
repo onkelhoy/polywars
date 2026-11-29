@@ -183,7 +183,7 @@ window.grass = grass;
 // cars share one world (they hit each other); bullets hit them too
 const fleet = new Vehicles({ ground: range.ground, solids: range.colliders });
 // tents' canvas too (wreck: set up later)
-const shots = nearest(range.cast, fleet.cast, (from, to) => wreck?.cast(from, to) ?? null);
+const shots = nearest(range.cast, fleet.cast, (from, to) => wreck?.cast(from, to) ?? null, hamlet.cast);
 const closeDark = new CloseDark(layer);
 window.closeDark = closeDark;
 window.fleet = fleet;
@@ -197,6 +197,7 @@ const player = new Player(layer, renderer, {
     guns: new URLSearchParams(location.search).get('guns')?.split(',') ?? Object.keys(GUNS),
 }, {
     hit: (bullet, hit) => {
+        if (hamlet.hit(bullet, hit)) return;
         wreck?.hit(bullet, hit);
         harm?.hit(bullet, hit);
         if (!hit.target) return;
@@ -853,6 +854,7 @@ nades.explosion.maxMarks = 0;
 // every blast (grenades, tank shells, planes, lightning) on the breakable props too (power: kg TNT)
 // every blast digs a crater (on the ground under it, not on a roof's turf higher up)
 { const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); const p = b.position; if (!roofed(p[0], p[2]) && craters.blast([p[0], p[1], p[2]], b.power, range.groundBase(p[0], p[2], p[1] + .5))) retile(craters.dirty()); }; }
+{ const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); hamlet.blast([...b.position], b.power); }; }
 if (wreck) { const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); wreck.blast([...b.position], b.power); }; }
 // ---- tank gun (left click while in the tank): tank.js ----
 gun = tankGun({ gl, renderer, nades, shots, dev: FAST, dust: (at, v) => { at[1] = range.ground(at[0], at[2]) + .3; puffOut(at, v, { life: 3.5, size: 2.2, grow: 1.2, drag: 1.4, colour: DUST_GROUND.dirt.colour, opacity: .6 }); } });
