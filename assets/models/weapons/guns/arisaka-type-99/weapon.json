@@ -3,6 +3,7 @@
     "action": "bolt",
     "sounds": "arisaka-type-99",
     "scopes": ["scope-1", "scope-2", "scope-3"],
+    "animation": { "fps": 24, "shoot": { "clip": "shoot" }, "cycle": { "clip": "cycle", "eject": 16 }, "toggles": { "sight": { "key": "v", "on": "iron-scope-up", "off": "iron-scope-down" } } },
     "points": {
         "muzzle": [0, 0.0665, -0.559],
         "front": [0, 0.0872, -0.5231],

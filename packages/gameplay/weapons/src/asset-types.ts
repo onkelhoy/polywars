@@ -70,9 +70,12 @@ export type GunAnimation = {
     /** the reload as clip pieces, each a `share` of its time (`reloadEmpty` when the gun ran dry) */
     reload?: ClipStep[];
     reloadEmpty?: ClipStep[];
+    /** pose layered while the gun has 0 rounds (default `empty-mag`) */
+    empty?: string;
     /** break action clips, `{b}` = the barrel's name (L, R): `open` (closed at 0, open at the end), per barrel `shoot`
      * (frame 0 cocked, hammer down at the end), `spent` / `cocked` poses, `cock` (the hammer pulled back), `swap` (case out; reversed = round in),
      * `safety`, the `trigger` bone (a dry pull moves only it) and the frame it's `pulled` at */
     break?: { open: string; barrels: string[]; shoot: string; spent: string; cocked: string; cock?: string; swap: string; safety?: string; trigger?: string; pulled?: number };
+    toggles?: Record<string, { key: string; clip?: string; on?: string; off?: string }>;
     [part: string]: unknown;
 };

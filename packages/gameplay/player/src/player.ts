@@ -792,7 +792,8 @@ export class Player {
             this.part(pose, "sight", pressed.has(sight?.key ?? "v"), dt, [sight?.on ?? "iron-scope-up", sight?.off ?? "iron-scope-down"], sight?.clip ?? "ironscope");
             this.part(pose, "stock", pressed.has(stock?.key ?? "b"), dt, [stock?.on ?? "stock-fold", stock?.off ?? "stock-unfold"], stock?.clip ?? "foldstock");
             // the rounds shown in the magazine drop away when it's empty (until the new one is in)
-            if (pose.animation("empty-mag") && gun.rounds === 0 && !(gun.reloading > 0 && gun.progress > .55)) pose.layer("empty-mag", 0);
+            const empty = (carried.weapon?.animation?.empty as string | undefined) ?? "empty-mag";
+            if (pose.animation(empty) && gun.rounds === 0 && !(gun.reloading > 0 && gun.progress > .55)) pose.layer(empty, 0);
             this.spread = gun.spread(m.speed / 4.2);
         }
         const strafe = m.velocity[0] * rx + m.velocity[2] * rz;

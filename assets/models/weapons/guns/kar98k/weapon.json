@@ -3,6 +3,7 @@
     "action": "bolt",
     "sounds": "kar98k",
     "scopes": ["scope-1", "scope-2", "scope-3"],
+    "animation": { "fps": 24, "shoot": { "clip": "shoot" }, "cycle": { "clip": "cycle", "eject": 14 } },
     "points": {
         "muzzle": [0, 0.0702, -0.555],
         "front": [0, 0.0905, -0.5378],

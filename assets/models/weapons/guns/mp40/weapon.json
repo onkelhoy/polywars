@@ -3,6 +3,7 @@
     "action": "auto",
     "sounds": "mp40",
     "scopes": [],
+    "animation": { "fps": 24, "shoot": { "clip": "shoot", "eject": 4 }, "rest": "base", "reload": [ { "clip": "eject-mag", "share": 0.35, "cues": { "mag-out": 8 } }, { "hold": "eject-mag", "share": 0.15 }, { "clip": "insert-mag", "share": 0.5, "cues": { "mag-in": 20 } } ], "toggles": { "sight": { "key": "v", "clip": "ironscope" }, "stock": { "key": "b", "clip": "foldstock" } }, "empty": "empty-mag" },
     "points": {
         "muzzle": [0, 0.1081, -0.4165],
         "front": [0, 0.1401, -0.3965],
