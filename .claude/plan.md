@@ -149,7 +149,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - [ ] 9.4 Surroundings from our packages (terrain patch, mountains, trees by weight paint); proper tree models (owner). Rough terrain ring + mountains done (`views/camp/surroundings.js`); left: trees by weight paint (owner paints in camp.blend), tree models (owner).
 - [ ] 9.5 Leftovers: vehicle empties preview in camp.blend, fence shadow cut-out, berm rename (owner), impacts before tufts while driving, leftover meshes to camp-props.blend (owner), light decor vehicle versions, motorbike stray wheel.
 
-### 9.6 [ ] Owner items done by you (the owner doesn't take part)
+### 9.6 [x] Owner items done by you (the owner doesn't take part)
 - **Where**: `assets/.../camp.blend`, `camp-props.blend`, `tools/blender/packs/shooting-range.py` / `training-camp.py`, camp `views/camp/`.
 - **Do**: (a) trees round the camp: placed by rules in code (no weight paint): off roads / range lanes / buildings, denser at the edges toward the hills from 9.4, models from `assets/models/nature` trees. (b) Berm rename by script (`Berm*` -> `Berm earth *`), then drop the `Berm` rule (main.js EARTH, shooting-range.py ROLES), re-export. (c) Vehicle empties in camp.blend show the real model (link the asset glb / collection as the empty's instance, script). (d) Leftover Alt+D meshes only in camp.blend (cubes, cylinders, sandbag wall, tent canvas) moved to camp-props.blend by script, re-export so the package keeps only model.glb + range.json. Back up each .blend first (`.bak.blend`).
 - **Done when**: camp loads with trees round it, berms still earth, no cubes for vehicles in the blend, export clean.
