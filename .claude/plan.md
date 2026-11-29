@@ -226,3 +226,6 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 
 ## Long term
 - Browser editor: place assets (scene.json), pose / animate on the rig, gun hand clips, materials. Grows from viewport, gallery, gizmo, weapon / hand editor.
+
+## Notes from phase 8
+- Commit aeda989 (8.1) also swept in another session's staged deletions of packages/ui/lobby, room, share (shared git index). Their removal is now committed; phase 3 doesn't need to commit it again.
