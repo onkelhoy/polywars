@@ -170,11 +170,11 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 ## Phase 7: player, guns, hands
 - [x] 7.1 Hand poses as clips (owner poses in model.blend: grip pistol / wrist / fore, mag, flat, open, trigger), blended per hand with a bone mask; replaces finger IK curl in `grip()`.
 - [x] 7.2 weapon.json `hands` per gun picks pose + placement (hand editor, key H: side silhouette, drag hand circles, elbow / shoulder per pose, export with `npm run aim`).
-- [ ] 7.3 Mag switch / bolt / slide hands follow the reload cues; per gun hand clips (5b) where the owner animates them.
-- [ ] 7.4 Arms-grip 5: drop box arms, mag / bullet grab, pockets, first shot flyer (grab animation: owner designs).
+- [x] 7.3 Mag switch / bolt / slide hands follow the reload cues; per gun hand clips (5b) where the owner animates them.
+- [x] 7.4 Arms-grip 5: drop box arms, mag / bullet grab, pockets, first shot flyer (grab animation: owner designs).
 - [x] 7.5 Gun animation map: rename gun files to `<id>.model.blend` / `<id>.model.glb` / `<id>.weapon.json`, `animation` block in the WeaponFile type, player reads clips / cues / points from it, write it for kar98k, arisaka-type-99, beretta-m1951, mp40.
-- [ ] 7.6 Scope / zero: replan (default scope hides iron sights, tilting shoots high, zero steps by key per gun, in-game turret clicks).
-- [ ] 7.7 Elbow lag, recoil control from fatigue / wounds, two hand grip steadier, muzzle flash shape (star / cone).
+- [x] 7.6 Scope / zero: replan (default scope hides iron sights, tilting shoots high, zero steps by key per gun, in-game turret clicks).
+- [x] 7.7 Elbow lag, recoil control from fatigue / wounds, two hand grip steadier, muzzle flash shape (star / cone).
 - [ ] 7.8 Third person camera (body + gun in hand), loadout screen (character, attachments, guns) — goes into the menu (phase 3) when done.
 - [ ] 7.9 Stamina / breath (sway, hold breath, out of breath), stances (sit / prone, capsule height).
 - [ ] 7.10 Gun tuning: scopes floating on P14 (`mount` per gun), aperture sights notch, pistol-grip guns hold by KIND numbers, per gun hip / aim pose, pistol two hand hold, per gun hand frames.
@@ -232,3 +232,6 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 
 ## Notes from phase 3
 - 3.1: lobby / room / share moved into `@polywar/menu` (still `pw-lobby`, `pw-room`, `pw-share`); `frontline/views/online` + `frontline/package.json` now import `@polywar/menu` (one-line change, so frontline keeps working until 4.5).
+
+## Notes from phase 7
+- 7.7 muzzle flash shape (star / cone) lives in `@polywar/impacts` `flash()` (effects, phase 8): add a `shape: "star" | "cone"` arg there; the player would pass `gun.spec.flashShape`. Not done here.

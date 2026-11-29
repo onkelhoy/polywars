@@ -946,7 +946,8 @@ export class Player {
             this.bullets.fire({ from, direction: ball, speed: c.speed * (balls > 1 ? .95 + Math.random() * .1 : 1), drag: c.drag, life: c.life, tracer: tracer && i === 0, data: { gun: gun.spec.model } });
         }
         this.impacts.flash(from, direction(cam, bore), gun.spec.flash ?? (gun.spec.kind === "pistol" ? .08 : c.pellets || gun.spec.caliber === "20x138b" ? .3 : .14));
-        const recoil = gun.recoil();
+        const raw = gun.recoil(), k = this.recoilControl();
+        const recoil = { ...raw, kick: raw.kick * k, climb: raw.climb * k, side: raw.side * k };
         this.vm.fire(recoil);
         this.climb += recoil.climb;
         this.pitch = Math.min(LIMIT, this.pitch + recoil.climb * .5);
@@ -1092,6 +1093,18 @@ export class Player {
         else if (busy && busy.weight > .5) hand(1, hands.grip, PISTOL_GRIP);
         else release(skin, this.rigArms![1]);
         skin.update();
+    }
+
+    /** 0..1 how hurt the arms are (set by health): shots climb more */
+    armWound = 0;
+    /** 0..1 how tired (stamina, 7.9): shots climb more */
+    fatigue = 0;
+
+    /** recoil scale: fatigue, wounds and stress make it harder to hold; two hands on the gun hold it steadier */
+    private recoilControl() {
+        const c = this.held, twoHands = !!(c?.hands ?? c?.hold)?.fore && (this.busyHand?.weight ?? 0) < .5;
+        const s = this.stressOverride ?? this.stress.value;
+        return (twoHands ? .85 : 1.2) * (1 + .5 * this.fatigue + .8 * this.armWound + .3 * s);
     }
 
     /** the body as a pose source (its `hand.<pose>` clips) */
