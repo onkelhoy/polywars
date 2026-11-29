@@ -64,7 +64,23 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 
 ---
 
+## Phase 4b: mode leftovers (run after phase 2: the world settings part touches world code)
+### 4.6 [ ] Finish the modes
+- **Where**: `packages/games/session`, `explore`, `hunt`, `warfare`, `menu`, `world/world/src` (settings only), `tools/mode-check.mjs`.
+- **Do**:
+  - Menu world options reach the world: roads on / off, rail on / off, towns none / few / many (World settings: `settlements.off`, road / rail switches; add switches in `World` if missing).
+  - Explore: the hour setting sets the time of day (`sky.setTime`).
+  - Hunt: draw a binoculars model in the hands when B is held (simple low poly model made by script / MeshBuilder if no asset).
+  - `npm run site` includes the mode pages (explore, hunt, warfare) next to menu + camp.
+  - Remove the leftover frontline entry from package-lock.json (`npm install` after the package is gone does it).
+  - Online check: two headless pages, one hosts warfare, the other joins by code; both see each other, bots, area owners and tickets. Fix what fails.
+- **Done when**: each item checked headless (`tools/mode-check.mjs`), two-player round confirmed.
+- Warfare bot skill setting: done in phase 5 (bots get a `skill` 0..1: reaction, aim spread, how often they take cover).
+
 ## Phase 5: bots look alive
+### 5.0 [ ] Bot skill
+- **Do**: `skill` 0..1 per bot in `@polywar/bots` (reaction time, aim spread, cover use), warfare reads the menu's skill setting.
+
 ### 5.1 [ ] No gliding
 - **Where**: `war.js` (clip time), `soldier.js` (clip pick).
 - **Do**: advance the walk / run clip by distance moved, not by time: `clipTime += speed * dt / strideLength` (stride per clip: measure the foot travel of one loop). Blend idle <-> walk <-> run by speed. Turn: body yaw eases toward the move direction (max ~4 rad/s), turning in place plays a small step.
