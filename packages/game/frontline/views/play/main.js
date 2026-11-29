@@ -18,6 +18,7 @@ import { planes as planeSetup } from '../../../training-camp/views/camp/plane.js
 import { campHealth } from '../../../training-camp/views/camp/health.js';
 import { war as warSetup } from './war.js';
 import { online } from './sync.js';
+import { wildlife } from './wildlife.js';
 
 const $ = s => document.querySelector(s);
 // the game's setup: ?mode=war|flight|walk&guns=a,b,c&quality=..&sense=.. (the menu writes it, a new game reloads)
@@ -66,17 +67,17 @@ window.cars = cars;
 const groundShots = nearest((from, to) => castGround(ground, from, to, 2), fleet.cast, (from, to) => world.cast(from, to));
 // houses / walls / castles of the towns are solid
 const colliders = (x, z) => world.colliders(x, z);
-let fight, link;
-const shots = nearest(groundShots, (from, to) => fight?.cast(from, to) ?? null, (from, to) => link?.cast(from, to) ?? null);
+let fight, link, fauna;
+const shots = nearest(groundShots, (from, to) => fight?.cast(from, to) ?? null, (from, to) => link?.cast(from, to) ?? null, (from, to) => fauna?.cast(from, to) ?? null);
 const carMatrix = Matrix4.create();
 const drawCars = () => { for (const c of cars) c.model.draw(renderer, c.car.matrix(carMatrix)); };
 const player = new Player(layer, renderer, {
     ground, colliders, cast: shots,
-    scene: view => { world.draw(view, renderer.light, demo.time); drawCars(); fight?.draw(); link?.draw(); },
+    scene: view => { world.draw(view, renderer.light, demo.time); drawCars(); fight?.draw(); link?.draw(); fauna?.draw(view); },
     character: CHARACTERS['ww2-soldier-us'].url,
     guns: GUNS,
     sensitivity: .0022 * +(localStorage.getItem('polywar.sense') ?? 1),
-}, { exit: () => document.body.classList.remove('playing'), hit: (bullet, hit) => link?.hit(bullet, hit) || fight?.hit(bullet, hit) }, spawn);
+}, { exit: () => document.body.classList.remove('playing'), hit: (bullet, hit) => link?.hit(bullet, hit) || fauna?.hit(bullet, hit) || fight?.hit(bullet, hit) }, spawn);
 window.player = player;
 await player.ready;
 const planes = planeSetup({ cars, player, shots, nades: undefined, range: { ground }, hit: () => {} });
@@ -90,6 +91,11 @@ window.link = link;
 if (link) $('#info').value += ` · online ${link.game.code}${link.host ? ' (host)' : ''}`;
 fight = MODE !== 'war' ? undefined : await warSetup({ gl, renderer, ground, world, player, hurt, shots: groundShots, colliders, spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url], link });
 window.fight = fight;
+// animals: farm herds + wild game everywhere; hunter mode: lots of game, no war
+fauna = MODE === 'flight' ? undefined : await wildlife({ gl, renderer, world, player, hurt,
+    others: () => fight ? fight.bots.list.filter(b => b.state !== 'dead').map(b => ({ id: b.id, kind: 'human', x: b.mover.feet[0], y: b.mover.feet[1], z: b.mover.feet[2], danger: .7 })) : [],
+    ...(MODE === 'hunter' ? { wild: { deer: 30, wolf: 8, fox: 12, goose: 10, goat: 8 } } : {}) }).catch(e => { console.warn('animals', e); return undefined; });
+window.fauna = fauna;
 
 // ---- getting in / out ----
 let driving, seatCam = false;
@@ -149,6 +155,7 @@ const seat = {
         planes.update(dt, driving);
         hurt.update(dt);
         fight?.update(dt);
+        fauna?.update(dt);
         if (driving) { player.impacts.update(dt); flyCamera(c, dt); }
         else walkCam.update(c, dt);
     },
@@ -180,7 +187,7 @@ demo.tick = () => {
     const g = player.gun;
     if (driving) { $('#prompt').value = 'E get out (stopped) · V cockpit / chase · W / S throttle · mouse / arrows pitch · A / D roll · hold click fire'; $('#ammo').value = planes.hud(driving); return; }
     const n = fight?.count, d = fight && Math.round(Math.hypot(fight.post.x - player.mover.feet[0], fight.post.z - player.mover.feet[2]));
-    $('#prompt').value = (nearPlane() ? 'E  fly the fighter\n' : '') + (fight ? `enemy outpost ${d} m · axis ${n.axis} · allies ${n.allies}${n.axis ? '' : ' · OUTPOST TAKEN'}` : '');
+    $('#prompt').value = (nearPlane() ? 'E  fly the fighter\n' : '') + (fight ? `enemy outpost ${d} m · axis ${n.axis} · allies ${n.allies}${n.axis ? '' : ' · OUTPOST TAKEN'}` : MODE === 'hunter' && fauna ? `hunt · ${fauna.kills} down · ${fauna.sim.animals.filter(a => a.alive).length} animals` : '');
     $('#ammo').value = `${g.spec.name}\n${g.reloading > 0 ? 'reloading…' : `${g.rounds} / ${g.spec.magazine}`}`;
 };
 demo.draw = camera => {
@@ -189,6 +196,7 @@ demo.draw = camera => {
     drawCars();
     fight?.draw();
     link?.draw();
+    fauna?.draw(camera);
     if (!document.body.classList.contains('playing')) { renderer.reset(); return; }
     if (driving) { player.impacts.draw(camera); renderer.reset(); }
     else player.draw(camera);
