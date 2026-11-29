@@ -16,13 +16,14 @@ function shape(name: string): { boxes: [V3, V3][]; kind: SolidBox["kind"] } | un
     const [x0, y0, z0, x1, y1, z1] = b;
     // walls stand on the -X edge, facing +X: a slab .25 thick
     const slab = (a: number, c: number): [V3, V3] => [[x0, y0, a], [Math.min(x1, x0 + .25), y1, c]];
-    if (/Doorway/.test(name))
+    // doorways and arches (an opening framed in stone): two jambs, the opening between
+    if (/Doorway|Arch/.test(name))
     {
         // two jambs, the opening between them (full storey height: the floor above is another piece)
-        const j = name.includes("Wide") ? .25 : .15;
+        const j = name.includes("Wide") || name.includes("Arch") ? .25 : .15;
         return { kind: "wall", boxes: [slab(z0, z0 + j), slab(z1 - j, z1)] };
     }
-    if (/^Stucco_Block|^Stucco_Window|^Kit_Window|^Stone_Wall|^Stone_Arch|^Stucco_Arch/.test(name)) return { kind: "wall", boxes: [name.startsWith("Stucco_Block") ? [[x0, y0, z0], [x1, y1, z1]] : slab(z0, z1)] };
+    if (/^Stucco_Block|^Stucco_Window|^Kit_Window|^Stone_Wall/.test(name)) return { kind: "wall", boxes: [name.startsWith("Stucco_Block") ? [[x0, y0, z0], [x1, y1, z1]] : slab(z0, z1)] };
     if (/Floor/.test(name) && !/^Cobblestone|^Dirt/.test(name)) return { kind: "floor", boxes: [[[x0, y0, z0], [x1, y1, z1]]] };
     if (/Steps|Stone_Pillar|Post_Large/.test(name)) return { kind: "step", boxes: [[[x0, y0, z0], [x1, y1, z1]]] };
     if (/^Prop_(Barrel|Crate|Cart|Well_1|Hay|Boat)/.test(name)) return { kind: "prop", boxes: [[[x0, y0, z0], [x1, y1, z1]]] };
@@ -96,6 +97,25 @@ export function worldSolids(placements: { piece: string; matrix: number[] }[]): 
             const hx = (hi[0] - lo[0]) / 2 * k, hy = (hi[1] - lo[1]) / 2 * k, hz = (hi[2] - lo[2]) / 2 * k;
             out.push({ kind: s.kind, yaw, min: [c[0] - hx, c[1] - hy, c[2] - hz], max: [c[0] + hx, c[1] + hy, c[2] + hz] });
         }
+    }
+    return out;
+}
+
+/**
+ * Door leaves of kit pieces already placed in the world (a settlement's `pieces`): piece name (without its folder),
+ * closed world matrix, hinge + free edge at the foot, height, thickness (`@polywar/doors` specs; draw the leaf with
+ * `swing(door)` times `matrix`).
+ */
+export function worldDoors(placements: { piece: string; matrix: number[] }[]) {
+    const out: { piece: PieceName; matrix: number[]; hinge: V3; end: V3; height: number; thick: number }[] = [];
+    for (const p of placements)
+    {
+        const name = p.piece.slice(p.piece.lastIndexOf("/") + 1);
+        if (!name.startsWith("Wall_Prop_Door")) continue;
+        const b = PIECES[name as PieceName] as readonly number[] | undefined;
+        if (!b) continue;
+        const [x0, , , x1] = b, m = p.matrix, k = Math.hypot(m[0], m[1], m[2]), hx = (x0 + x1) / 2;
+        out.push({ piece: name as PieceName, matrix: m, hinge: apply(m, hx, 0, -.75), end: apply(m, hx, 0, .75), height: 2 * k, thick: Math.max(.06, x1 - x0) * k });
     }
     return out;
 }

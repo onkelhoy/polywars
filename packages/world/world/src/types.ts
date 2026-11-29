@@ -35,4 +35,6 @@ export type WorldView = {
     style: "pixel" | "smooth";
     /** debug: triangle edges and vertices of terrain and props, over the fill or alone (grass and far cards left out) */
     wire: WireMode;
+    /** settlement doors left to the game (drawn swinging, `World.doorPieces`) */
+    swingDoors?: boolean;
 };

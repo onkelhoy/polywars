@@ -73,7 +73,9 @@
     "@polywar/lobby": "*",
     "@polywar/room": "*",
     "@polywar/net": "*",
-    "@polywar/animal": "*"
+    "@polywar/animal": "*",
+    "@polywar/doors": "*",
+    "@polywar/building-builder": "*"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

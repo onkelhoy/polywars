@@ -20,6 +20,7 @@ import { war as warSetup } from './war.js';
 import { online } from './sync.js';
 import { wildlife } from './wildlife.js';
 import { militarySolids } from './solids.js';
+import { townDoors } from './towndoors.js';
 
 const $ = s => document.querySelector(s);
 // the game's setup: ?mode=war|flight|walk&guns=a,b,c&quality=..&sense=.. (the menu writes it, a new game reloads)
@@ -38,7 +39,7 @@ const SKY = [...renderer.light.fogColor.map(c => Math.pow(c, 1 / 2.2)), 1];
 const t0 = performance.now();
 const nature = await loadNature();
 const hash = decodeURIComponent(location.hash.slice(1));
-const world = new World(layer, renderer, nature, hash || {}, { quality: QUALITY });
+const world = new World(layer, renderer, nature, hash || {}, { quality: QUALITY, swingDoors: true });
 window.world = world;
 const { terrain } = world;
 terrain.onprogress = p => { $('#info').value = `generating · ${p.stage} ${(p.done * 100).toFixed(0)}%`; };
@@ -68,14 +69,18 @@ window.cars = cars;
 const groundShots = nearest((from, to) => castGround(ground, from, to, 2), fleet.cast, (from, to) => world.cast(from, to));
 // houses / walls / castles of the towns are solid
 const colliders = (x, z) => world.colliders(x, z);
+// town doors swing (E), shut ones stop you (bots walk the world without them: they don't open doors yet)
+const doorsT = await townDoors({ gl, renderer, world }).catch(e => { console.warn('doors', e); return undefined; });
+window.townDoors = doorsT;
+const playerColliders = (x, z) => { const a = world.colliders(x, z), d = doorsT?.colliders(x, z) ?? []; return d.length ? [...a, ...d] : a; };
 const solidCount = await militarySolids({ gl, world, base: nature.base.replace(/[^/]+\/$/, '') }).catch(e => { console.warn('solids', e); return 0; });
 let fight, link, fauna;
 const shots = nearest(groundShots, (from, to) => fight?.cast(from, to) ?? null, (from, to) => link?.cast(from, to) ?? null, (from, to) => fauna?.cast(from, to) ?? null);
 const carMatrix = Matrix4.create();
 const drawCars = () => { for (const c of cars) c.model.draw(renderer, c.car.matrix(carMatrix)); };
 const player = new Player(layer, renderer, {
-    ground, colliders, cast: shots,
-    scene: view => { world.draw(view, renderer.light, demo.time); drawCars(); fight?.draw(); link?.draw(); fauna?.draw(view); },
+    ground, colliders: playerColliders, cast: shots,
+    scene: view => { world.draw(view, renderer.light, demo.time); doorsT?.draw(view); drawCars(); fight?.draw(); link?.draw(); fauna?.draw(view); },
     character: CHARACTERS['ww2-soldier-us'].url,
     guns: GUNS,
     sensitivity: .0022 * +(localStorage.getItem('polywar.sense') ?? 1),
@@ -90,6 +95,7 @@ planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
 // online: ?game=<code> (from the online page) resumes the game here
 link = q.get('game') || q.get('host') ? await online({ gl, renderer, player, hurt, character: CHARACTERS['ww2-soldier-us'].url, host: q.get('host'), meta: { world: world.code, mode: MODE } }).catch(e => { console.warn('online', e); return undefined; }) : undefined;
 window.link = link;
+if (link && doorsT) { doorsT.onuse = (i, x, z) => link.send('door', { i, x, z }); link.game.onMessage('door', d => doorsT.remote(d.i, d.x, d.z)); }
 if (link) $('#info').value += ` · online ${link.game.code}${link.host ? ' (host)' : ''}`;
 fight = MODE !== 'war' ? undefined : await warSetup({ gl, renderer, ground, world, player, hurt, shots: groundShots, colliders, fleet, spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url], link });
 window.fight = fight;
@@ -124,6 +130,7 @@ addEventListener('keydown', e => {
     if (driving) { if (Math.abs(driving.car.speed) < 2) leave(); return; }
     const c = nearPlane();
     if (c) enter(c);
+    else doorsT?.use(player.mover.feet);
 });
 
 // ---- the camera: the player's on foot, a chase / cockpit cam in the plane ----
@@ -158,6 +165,7 @@ const seat = {
         planes.update(dt, driving);
         hurt.update(dt);
         fight?.update(dt);
+        doorsT?.update(dt);
         fauna?.update(dt);
         if (driving) { player.impacts.update(dt); flyCamera(c, dt); }
         else walkCam.update(c, dt);
@@ -196,6 +204,7 @@ demo.tick = () => {
 demo.draw = camera => {
     renderer.begin(camera, SKY);
     world.draw(camera, renderer.light, demo.time);
+    doorsT?.draw(camera);
     drawCars();
     fight?.draw();
     link?.draw();

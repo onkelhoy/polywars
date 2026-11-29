@@ -440,6 +440,24 @@ export class World {
             if (room < FARM_MIN) continue;
             lay(s.x, s.z, room, s.id + 1);
         }
+        // last (farm pads press after the towns)
+        // houses sit on their floor: the nodes within a cell of a ground row wall / doorway / door take the lowest
+        // piece base there (the node grid is coarser than a house, so the lot press alone left the ground heaped
+        // above floors at the doors, or houses floating)
+        {
+            const floor = new Map<number, number>();
+            for (const p of this.settlements.flatMap(c => c.layout.pieces)) {
+                const name = p.piece.slice(p.piece.lastIndexOf("/") + 1);
+                if (!/^(Stucco_Block|Stucco_Doorway|Stone_to_Stucco_Doorway|Stucco_Window|Stone_Wall|Kit_Window|Wall_Prop_Door)/.test(name)) continue;
+                const m = p.matrix, px = m[12], py = m[13], pz = m[14];
+                for (let j = Math.max(0, Math.floor((pz - d.cell + h0) / d.cell)); j <= Math.min(d.n - 1, Math.ceil((pz + d.cell + h0) / d.cell)); j++)
+                for (let i = Math.max(0, Math.floor((px - d.cell + h0) / d.cell)); i <= Math.min(d.n - 1, Math.ceil((px + d.cell + h0) / d.cell)); i++) {
+                    const k = j * d.n + i, was = floor.get(k);
+                    if (was === undefined || py < was) floor.set(k, py);
+                }
+            }
+            for (const [k, y] of floor) if (!d.water[k]) d.height[k] = y;
+        }
     }
 
     /**
@@ -600,6 +618,8 @@ export class World {
         }
     }
 
+    /** the settlements' door pieces (with `swingDoors` the game draws them) */
+    get doorPieces() { return this.settlements.flatMap(c => c.layout.pieces.filter(p => p.piece.includes("Wall_Prop_Door"))); }
     private solidGrid?: Map<string, PlacedBox[]>;
     private extraSolids: PlacedBox[] = [];
     /** more solid boxes (turned, `yaw`) for `colliders` / `cast`: what the game knows the size of (military buildings) */
@@ -612,7 +632,9 @@ export class World {
         const C = 8;
         if (!this.solidGrid) {
             this.solidGrid = new Map();
-            for (const b of [...worldSolids(this.settlements.flatMap(c => c.layout.pieces)), ...this.extraSolids]) {
+            // the mover / casts read `kind: "box"` (heights); what it is stays in `part`
+            for (const w of [...worldSolids(this.settlements.flatMap(c => c.layout.pieces)), ...this.extraSolids]) {
+                const b = { ...w, kind: "box", part: w.kind } as unknown as PlacedBox;
                 const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, r = Math.hypot(b.max[0] - b.min[0], b.max[2] - b.min[2]) / 2 + 1;
                 for (let i = Math.floor((cx - r) / C); i <= Math.floor((cx + r) / C); i++)
                     for (let j = Math.floor((cz - r) / C); j <= Math.floor((cz + r) / C); j++) {
@@ -657,7 +679,7 @@ export class World {
                 const n: Vec3 = [0, 0, 0]; n[axis] = sign;
                 // the normal back into the world
                 const normal: Vec3 = [n[0] * c + n[2] * sn, n[1], -n[0] * sn + n[2] * c];
-                best = { t: t0, point: [from[0] + (to[0] - from[0]) * t0, from[1] + (to[1] - from[1]) * t0, from[2] + (to[2] - from[2]) * t0], normal, surface: b.kind === "wall" ? "plaster" : "wood" };
+                best = { t: t0, point: [from[0] + (to[0] - from[0]) * t0, from[1] + (to[1] - from[1]) * t0, from[2] + (to[2] - from[2]) * t0], normal, surface: (b as any).part === "wall" ? "plaster" : "wood" };
             }
         }
         return best;
@@ -665,7 +687,9 @@ export class World {
 
     /** every settlement's pieces (houses, walls, castles) + far stand-ins into the kit drawer */
     private buildSettlements() {
-        void this.kit.place(this.settlements.flatMap(c => [...c.layout.pieces, ...c.layout.standins]));
+        // `swingDoors`: door leaves left out (the game draws them, swinging: `doorPieces`)
+        const door = (p: { piece: string }) => this.v.swingDoors && p.piece.includes("Wall_Prop_Door");
+        void this.kit.place(this.settlements.flatMap(c => [...c.layout.pieces.filter(p => !door(p)), ...c.layout.standins]));
     }
 
     /** true on farm ground that keeps no trees (yard, fields, pastures, paths) */
