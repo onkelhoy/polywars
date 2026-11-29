@@ -31,4 +31,6 @@ menu.addEventListener('game', e => {
     game.suspend();
     location.href = `${PAGES.warfare}&game=${game.code}#${meta.world ?? ''}`;
 });
-menu.addEventListener('camp', () => { out.textContent = 'camp'; });
+// dev server: package views; published site (bin/site.mjs): camp/ beside the menu
+const DEV = location.pathname.includes('/packages/');
+menu.addEventListener('camp', () => { window.music.stop(); location.href = DEV ? '/packages/games/camp/views/camp/' : 'camp/'; });

@@ -24,3 +24,4 @@ Thumbs.db
 __pycache__/
 assets/.orig/
 *.before-parts.blend
+dist

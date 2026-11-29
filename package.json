@@ -19,7 +19,8 @@
         "aim": "node tools/weapons/aim.mjs",
         "signal": "npx papit-signal-server --port 3599",
         "destructible": "node packages/tools/destructible-bake/lib/bin.js",
-        "destructible:camp": "npm run destructible -- assets/models/props/camp/watchtower-01.glb assets/models/props/camp/watchtower-02.glb assets/models/props/camp/watchtower-03.glb assets/models/props/camp/watchtower-04.glb assets/models/props/camp/fence-metal-barbed-closed.glb assets/models/props/camp/fence-metal-barbed-close-l.glb assets/models/props/camp/bigtent.glb assets/models/props/camp/bunker.glb assets/models/props/camp/barrel.glb assets/models/props/camp/crate.glb packages/games/camp/asset/training-camp/props/tent-canvas.glb packages/games/camp/asset/training-camp/props/sandbag-wall.glb && npm run destructible -- packages/games/camp/asset/training-camp/model.glb \"--as=^Fence square$=wood\" \"--only=^(Barracks|Hall|Hangar|Tent|Bunker|Armory|Fence square)\""
+        "destructible:camp": "npm run destructible -- assets/models/props/camp/watchtower-01.glb assets/models/props/camp/watchtower-02.glb assets/models/props/camp/watchtower-03.glb assets/models/props/camp/watchtower-04.glb assets/models/props/camp/fence-metal-barbed-closed.glb assets/models/props/camp/fence-metal-barbed-close-l.glb assets/models/props/camp/bigtent.glb assets/models/props/camp/bunker.glb assets/models/props/camp/barrel.glb assets/models/props/camp/crate.glb packages/games/camp/asset/training-camp/props/tent-canvas.glb packages/games/camp/asset/training-camp/props/sandbag-wall.glb && npm run destructible -- packages/games/camp/asset/training-camp/model.glb \"--as=^Fence square$=wood\" \"--only=^(Barracks|Hall|Hangar|Tent|Bunker|Armory|Fence square)\"",
+        "site": "node bin/site.mjs"
     },
     "keywords": [
         "typescript",

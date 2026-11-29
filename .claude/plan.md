@@ -93,7 +93,7 @@ Flow: start screen -> pick mode (Explore / Hunt / Warfare) -> Warfare asks Offli
 - **Do**: list of open games on the network (game-network, like `pw-lobby` did), join; create = setup screen (3.5) + host. Warfare only.
 - **Done when**: two browsers: one creates, the other sees it in the list and joins into the same world.
 
-### 3.7 [ ] Wire it as the start page
+### 3.7 [x] Wire it as the start page
 - **Do**: the site root (GitHub Pages) opens the menu; camp stays reachable as "training camp" in the start screen.
 
 ---
@@ -180,7 +180,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 7.10 Gun tuning: scopes floating on P14 (`mount` per gun), aperture sights notch, pistol-grip guns hold by KIND numbers, per gun hip / aim pose, pistol two hand hold, per gun hand frames.
 - [x] 7.11 Assets: shot shell + 20 mm cases, Ithaca ejects down, `store.mjs` new store layout, downloads to import (~/Downloads Nov 14 list in `facts.md`).
 - [ ] 7.12 Grenades: in-game selector + slots. Eye shield reflex (`@polywar/reflex`): forearm over the eyes on a bright thing (near blast = quick, staring at a lamp / sun ~1.5 s = slow), needs line of sight; do it with 5.6.
-- [ ] 7.13 Weapon editor: see fingers on the gun, grip per hand.
+- [x] 7.13 Weapon editor: see fingers on the gun, grip per hand.
 - [ ] 7.14 Gun sounds: real recordings can replace sfx-gen files; OGG / fewer variants for Pages size.
 
 ## Phase 8: effects, sky, weather
@@ -243,3 +243,5 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - 7.11 done: shot shell + 20 mm cases (`tools/blender/packs/case-gen.py`, rough cylinders), Ithaca ejects down. Not done (no info in code / facts): `store.mjs` "new store layout" and the ~/Downloads Nov 14 list (not in `facts.md`): owner, say what the layout / list is.
 - 3.6: online create = setup + `host=` on the play page (hosts when its world stands); join from the list = suspend + play page with `game=<code>#<host world>`. The room screen is unused in this flow (players join while the game runs); lobby's own Host form sends you to setup.
 - 7.12 `GrenadePouch` (`@polywar/weapons`): slots per kind, `cycle` / `take` / `label`. Camp (phase 9) `grenades.js` should take from it (crates `add`, H `cycle`, hud `label`). Eye reflex left for 5.6.
+- 3.7: `npm run site` (`bin/site.mjs`) -> `dist/`: menu at the root, camp under `camp/`, root `assets/` copied (no .blend / source, ~285 MB). Not yet: a Pages deploy workflow (owner: push / Actions), frontline play / phase 4 mode pages in the site. Game code fetches root-absolute `/assets/...`, so it only works at base `/` (custom domain or user page), not under `/polywars/`.
+- Papit report: `@papit/static` publishes one page folder per run and only package asset folders: a multi-page game site (menu + several game pages) + a root `assets/` folder needs a wrapper script (see `bin/site.mjs`).
