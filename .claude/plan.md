@@ -158,7 +158,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 ## Phase 9: training camp
 - [x] 9.1 Gun per case picked on purpose; armory room with every gun on racks.
 - [ ] 9.2 Textured draw for distance numbers, target faces, flag (needs renderer textures, see 10.3).
-- [ ] 9.3 Booth collision as boxes; tents / trees collision; mover with more than one floor per spot.
+- [x] 9.3 Booth collision as boxes; tents / trees collision; mover with more than one floor per spot. (already in code: checked headless, no change)
 - [ ] 9.4 Surroundings from our packages (terrain patch, mountains, trees by weight paint); proper tree models (owner).
 - [ ] 9.5 Leftovers: vehicle empties preview in camp.blend, fence shadow cut-out, berm rename (owner), impacts before tufts while driving, leftover meshes to camp-props.blend (owner), light decor vehicle versions, motorbike stray wheel.
 
