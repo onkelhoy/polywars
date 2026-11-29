@@ -28,7 +28,8 @@ export async function jeeps({ gl, renderer, fleet, bots, ground, post, target, r
             if (run.length > 3) loop = [...run, ...run.slice(1, -1).reverse()];
         }
         const [x, z] = loop[0], [nx, nz] = loop[1];
-        const car = fleet.add({ spec }, [x, ground(x, z) + .6, z], Math.atan2(-(nx - x), -(nz - z)));
+        // steadier than the player's (bots drive rough ground): stiffer anti roll, less body roll
+        const car = fleet.add({ spec, antiRoll: 4, roll: .12 }, [x, ground(x, z) + .6, z], Math.atan2(-(nx - x), -(nz - z)));
         const j = { car, loop, leg: 1, mode: 'patrol', stuck: 0, back: 0, crew: [] };
         for (const [seat, local] of Object.entries(SEATS)) {
             const b = bots.add({ team: 'axis', role: 'patrol', at: [x, ground(x, z), z], sight: 200, reaction: seat === 'driver' ? 1e9 : 1.2, spread: .035, burst: 5 });
@@ -67,6 +68,11 @@ export async function jeeps({ gl, renderer, fleet, bots, ground, post, target, r
                 let throttle = speed < top ? 1 : .1, steer = Math.max(-1, Math.min(1, -d * 1.6)) * Math.min(1, 7 / Math.max(1, speed));
                 // sharp turn ahead: slow to ~4 m/s first (a jeep rolls easily)
                 if (Math.abs(d) > .45) throttle = speed > 4.5 ? -.5 : .45;
+                // leaning (side slope / a turn): ease off, steer down the slope; steep ground ahead: crawl
+                const right = car.toWorld([1, 0, 0], undefined, 0), lean = right[1];
+                if (Math.abs(lean) > .22) { throttle = Math.min(throttle, speed > 3 ? -.3 : .3); steer = Math.sign(lean) * .6; }
+                const ax = p.x + f[0] * 8, az = p.z + f[2] * 8, rise = Math.abs(ground(ax, az) - ground(p.x, p.z)) / 8;
+                if (rise > .35 && speed > 3.5) throttle = Math.min(throttle, -.2);
                 // stuck: back up a moment, turned the other way
                 j.stuck = throttle > .4 && speed < 1 ? j.stuck + dt : 0;
                 if (j.stuck > 2.5) { j.back = 1.6; j.stuck = 0; }
