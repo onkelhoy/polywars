@@ -4,3 +4,4 @@ export * from "./arms";
 export * from "./input";
 export * from "./types";
 export * from "./weapon-editor";
+export * from "./body-arms";

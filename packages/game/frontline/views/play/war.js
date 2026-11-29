@@ -3,14 +3,12 @@
 // through you (health), through each other. Your rounds hit them by zone (a rifle round to a foot takes it off).
 import { Bots } from '@polywar/bots';
 import { Bullets } from '@polywar/ballistics';
-import { Character } from '@polywar/characters';
-import { Model } from '@polywar/renderer';
 import { Matrix4 } from '@papit/matrix';
 import { jeeps as jeepSetup } from './jeeps.js';
+import { soldier } from './soldier.js';
 
 /** a bot's round: 7.92 mm ball, ~3500 J at the muzzle */
 const ROUND = { speed: 760, drag: .0011, life: 2.5, mass: .0128 };
-const CLIPS = { idle: ['Idle', 'idle'], walk: ['Walking', 'walk'], run: ['Run', 'run'] };
 
 export async function war({ gl, renderer, ground, world, player, hurt, shots, spawn, characters, link, colliders, fleet }) {
     // the outpost: a military site that isn't the airfield, nearest the start
@@ -45,12 +43,8 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     // rounds: through you, through bots, then the ground
     bullets.onhit = () => {};
     let lastShots = player.shots ?? 0;
-    // bodies: one skinned model each, walk / run / idle by speed, lying when dead
-    const looks = await Promise.all(characters.map(u => Character.load(u)));
-    // one model per side, posed before each body is drawn (bots can join any time: squads, raids)
-    const looksOf = await Promise.all(looks.map(c => Model.load(gl, c.model, { skin: c.skin })));
-    const modelOf = b => looksOf[b.team === 'axis' ? 0 : Math.min(1, looksOf.length - 1)];
-    const clip = (m, k) => CLIPS[k].find(n => m.animation(n));
+    // bodies: one look per side (soldier.js: posed per body, rifle in both hands)
+    const sides = await Promise.all([soldier(gl, characters[0], 'kar98k'), soldier(gl, characters[Math.min(1, characters.length - 1)], 'm1-garand')]);
     window.bots = bots;
 
     // ---- the front: areas to take, squads, raids ----
@@ -129,6 +123,18 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         },
         /** host: bot states for the guests */
         snapshot: () => bots.list.map(b => [Math.round(b.mover.feet[0] * 100) / 100, Math.round(b.mover.feet[2] * 100) / 100, Math.round(b.yaw * 100) / 100, b.state, Math.round(b.speed * 10) / 10, Math.round(b.health.hp), b.ducked ? 1 : 0, b.team]),
+        /** host: the jeeps (position, rotation, velocity) */
+        jeepSnap: () => (motor?.list ?? []).map(j => { const b = j.car.body, r = v => Math.round(v * 100) / 100; return [...[b.position.x, b.position.y, b.position.z].map(r), ...Array.from(b.rotation).map(v => Math.round(v * 1e4) / 1e4), ...[b.velocity.x, b.velocity.y, b.velocity.z].map(r)]; }),
+        /** guest: the host's jeeps (the physics carries them on between updates) */
+        applyJeeps(list) {
+            list.forEach((d, i) => {
+                const b = motor?.list[i]?.car.body;
+                if (!b) return;
+                b.position.x = d[0]; b.position.y = d[1]; b.position.z = d[2];
+                for (let k = 0; k < 4; k++) b.rotation[k] = d[3 + k];
+                b.velocity.x = d[7]; b.velocity.y = d[8]; b.velocity.z = d[9];
+            });
+        },
         /** guest: take the host's bot states */
         apply(list) { list.forEach(([x, z, yaw, state, speed, , ducked, team], i) => { const b = bots.list[i] ?? bots.add({ team, role: 'patrol', at: [x, ground(x, z), z] }); b.mover.place(x, z); b.yaw = yaw; b.state = state; b.netSpeed = speed; b.ducked = !!ducked; }); },
         /** guest: a round the host's bot fired (flies here too, hurts me) */
@@ -154,15 +160,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         },
         draw() {
             motor?.draw();
-            for (const b of bots.list) {
-                const m = modelOf(b), f = b.mover.feet, sp = guest ? b.netSpeed ?? 0 : b.speed, k = sp < .3 ? 'idle' : sp < 3 ? 'walk' : 'run';
-                m.pose(clip(m, b.state === 'dead' ? 'idle' : k), b.state === 'dead' ? 0 : b.clipTime ?? 0, true);
-                m.skin?.update?.();
-                const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
-                // dead: on its back (turned round its own x)
-                const mat = b.state === 'dead' ? [c, 0, -s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [c, 0, -s, 0, 0, b.ducked ? .62 : 1, 0, 0, s, 0, c, 0, f[0], f[1], f[2], 1]; // ducked: squashed (no crouch clip yet)
-                m.draw(renderer, Matrix4.create(mat));
-            }
+            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, time: b.clipTime ?? 0, dead: b.state === 'dead', ducked: b.ducked });
         },
         /** alive per side */
         get count() { const n = t => bots.list.filter(b => b.team === t && b.state !== 'dead').length; return { axis: n('axis'), allies: n('allies') }; },

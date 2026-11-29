@@ -1,0 +1,56 @@
+// A soldier drawn (bots, remote players): a skinned character (one model per look, posed per body before drawing),
+// its rifle carried at the ready in the body frame, the hands on it by the player's arm IK (@polywar/player
+// body-arms): right on the stock's wrist, left on the fore end. Dead: on its back, the rifle on the ground beside.
+import { Character } from '@polywar/characters';
+import { Model } from '@polywar/renderer';
+import { Matrix4 } from '@papit/matrix';
+import { bodyArm, holdRotation, reach, grip, release, WRIST_GRIP, FORE_HAND } from '@polywar/player';
+
+const CLIPS = { idle: ['Idle', 'idle'], walk: ['Walking', 'walk'], run: ['Run', 'run'] };
+const CARRY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, .2, 1.28, -.32, 1];
+const DROPPED = [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, .6, .04, 0, 1];
+
+export async function soldier(gl, characterUrl, gunId) {
+    const look = await Character.load(characterUrl);
+    const m = await Model.load(gl, look.model, { skin: look.skin });
+    const gun = await Model.load(gl, `/assets/models/weapons/guns/${gunId}/model.glb`).catch(() => undefined);
+    const P = (await (await fetch(`/assets/models/weapons/guns/${gunId}/weapon.json`)).json().catch(() => ({}))).points ?? {};
+    const carry = Matrix4.create(CARRY);
+    // hands: the gun sits fixed in the body frame, so its points in skin space are fixed
+    let hands;
+    const skin = m.skin;
+    if (skin) {
+        for (const c of look.base?.controls ?? []) skin.addIK?.(c.bone, c);
+        const chain = side => { const n = (look.parts[`arm.${side}`] ?? []).slice(-3); return n.length === 3 && n.every(b => skin.armature.find(b)) ? n : undefined; };
+        const r = chain('R'), l = chain('L'), ar = r && bodyArm(skin, r, 'R'), al = l && bodyArm(skin, l, 'L');
+        if (ar && al) {
+            // body (drawn at the origin facing -z, the model's +z turned round) -> skin space
+            const toSkin = Matrix4.rotationY(Math.PI).multiply(m.skeletonMatrix).clone.inverse();
+            const at = q => { const v = toSkin.clone.multiply(carry).multiply([q[0], q[1], q[2], 1]); return [v[0], v[1], v[2]]; };
+            const gunDir = d => { const a = at([0, 0, 0]), b = at(d); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
+            const bodyDir = d => { const v = toSkin.clone.multiply([d[0], d[1], d[2], 0]); return [v[0], v[1], v[2]]; };
+            hands = [
+                { arm: ar, at: at(P.grip ?? [0, 0, .28]), rot: holdRotation(ar, gunDir(WRIST_GRIP.axis), gunDir(WRIST_GRIP.palm)), pole: bodyDir([1, -.4, .2]), radius: WRIST_GRIP.radius, trigger: P.trigger && at(P.trigger) },
+                { arm: al, at: at(P.fore ?? [0, .02, -.1]), rot: holdRotation(al, gunDir(FORE_HAND.axis), gunDir(FORE_HAND.palm)), pole: bodyDir([-.3, -1, -.2]), radius: FORE_HAND.radius },
+            ];
+        }
+    }
+    const clip = k => CLIPS[k].find(n => m.animation(n));
+    return {
+        /** feet, yaw (facing -z at 0, the bots' / player's), speed m/s, clip time, dead / ducked */
+        draw(renderer, f, yaw, { speed = 0, time = 0, dead = false, ducked = false } = {}) {
+            const k = speed < .3 ? 'idle' : speed < 3 ? 'walk' : 'run';
+            m.pose(clip(dead ? 'idle' : k), dead ? 0 : time, true);
+            skin?.update?.();
+            if (hands) {
+                if (dead) for (const h of hands) release(skin, h.arm);
+                else for (const h of hands) { const wrist = reach(skin, h.arm, h.at, h.rot, h.pole); grip(skin, h.arm, h.radius, h.trigger && { at: h.trigger, wrist, rotation: h.rot }); }
+                skin.update();
+            }
+            const c = Math.cos(yaw), s = Math.sin(yaw), sq = ducked ? .62 : 1;
+            // the model faces +z: turned by pi (dead: on its back)
+            m.draw(renderer, Matrix4.create(dead ? [-c, 0, s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [-c, 0, s, 0, 0, sq, 0, 0, -s, 0, -c, 0, f[0], f[1], f[2], 1]));
+            gun?.draw(renderer, Matrix4.create([c, 0, -s, 0, 0, sq, 0, 0, s, 0, c, 0, f[0], f[1], f[2], 1]).multiply(dead ? Matrix4.create(DROPPED) : carry));
+        },
+    };
+}

@@ -3,9 +3,7 @@
 // Your rounds on another player go to them as a hit (zone, damage); they apply it to their own health.
 import { connect } from '@polywar/net';
 import { Health } from '@polywar/health';
-import { Character } from '@polywar/characters';
-import { Model } from '@polywar/renderer';
-import { Matrix4 } from '@papit/matrix';
+import { soldier } from './soldier.js';
 
 const RATE = .1;
 
@@ -15,18 +13,20 @@ export async function online({ gl, renderer, player, hurt, character, host, meta
     if (host && !net.game) await net.host({ name: `${host}'s war`, public: true, max: 8, meta });
     const game = net.game ?? await new Promise(done => net.on('game', g => g && done(g)));
     if (!game) return undefined;
-    const look = await Character.load(character);
+    // remote players: one look (soldier.js: rifle in both hands)
+    const look = await soldier(gl, character, 'm1-garand');
     const others = new Map(); // id -> { at, yaw, dead, model, time, speed }
     let send = 0, fight;
     const body = async id => {
         let o = others.get(id);
-        if (!o) { o = { at: [0, -999, 0], yaw: 0, dead: false, speed: 0, time: 0, model: null }; others.set(id, o); o.model = await Model.load(gl, look.model, { skin: look.skin }); }
+        if (!o) { o = { at: [0, -999, 0], yaw: 0, dead: false, speed: 0, time: 0 }; others.set(id, o); }
         return o;
     };
     game.onMessage('me', (data, from) => body(from).then(o => { o.speed = Math.hypot(data.at[0] - o.at[0], data.at[2] - o.at[2]) / RATE; Object.assign(o, data); }));
     game.onMessage('hit', data => hurt.health.hit(data.zone, data.damage));
     game.onMessage('bots', data => fight?.apply(data));
     game.onMessage('botshot', data => fight?.shot(data));
+    game.onMessage('jeeps', data => fight?.applyJeeps(data));
     game.onMessage('bothit', data => fight?.remoteHit(data));
     game.on('left', p => others.delete(p?.id ?? p));
     const me = () => ({ at: [...player.mover.feet], yaw: player.yaw, dead: hurt.health.dead });
@@ -64,19 +64,10 @@ export async function online({ gl, renderer, player, hurt, character, host, meta
             if ((send -= dt) > 0) return;
             send = RATE;
             game.broadcast('me', me());
-            if (game.isHost && fight) game.broadcast('bots', fight.snapshot());
+            if (game.isHost && fight) { game.broadcast('bots', fight.snapshot()); if (fight.motor) game.broadcast('jeeps', fight.jeepSnap()); }
         },
         draw() {
-            for (const o of others.values())
-            {
-                const m = o.model;
-                if (!m || o.at[1] < -900) continue;
-                const k = o.speed < .3 ? ['Idle', 'idle'] : o.speed < 3 ? ['Walking', 'walk'] : ['Run', 'run'];
-                if (!o.dead) m.pose(k.find(n => m.animation(n)), o.time, true);
-                m.skin?.update?.();
-                const c = Math.cos(o.yaw), s = Math.sin(o.yaw), f = o.at;
-                m.draw(renderer, Matrix4.create(o.dead ? [c, 0, -s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, f[0], f[1], f[2], 1]));
-            }
+            for (const o of others.values()) if (o.at[1] > -900) look.draw(renderer, o.at, o.yaw, { speed: o.speed, time: o.time, dead: o.dead });
         },
     };
 }
