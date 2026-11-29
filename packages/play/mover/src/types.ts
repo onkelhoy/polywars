@@ -1,6 +1,7 @@
 /** Something solid the capsule can't walk through (props, walls, targets). World units. */
 export type Collider =
-    | { kind: "box"; min: [number, number, number]; max: [number, number, number] }
+    /** `yaw` (radians, optional): the box turns round its centre (x / z), min / max are its unturned extent */
+    | { kind: "box"; min: [number, number, number]; max: [number, number, number]; yaw?: number }
     /** upright cylinder: tree trunk, post, a standing body */
     | { kind: "cylinder"; x: number; z: number; radius: number; bottom: number; top: number };
 

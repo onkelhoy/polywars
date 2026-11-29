@@ -85,7 +85,7 @@ export class Mover {
     }
 
     private over(c: Collider, x: number, z: number) {
-        if (c.kind === "box") return x > c.min[0] && x < c.max[0] && z > c.min[2] && z < c.max[2];
+        if (c.kind === "box") { if (c.yaw) [x, z] = unturn(c, x, z); return x > c.min[0] && x < c.max[0] && z > c.min[2] && z < c.max[2]; }
         return Math.hypot(x - c.x, z - c.z) < c.radius;
     }
 
@@ -186,16 +186,19 @@ export class Mover {
                 }
                 else
                 {
-                    const cx = Math.max(c.min[0], Math.min(x, c.max[0])), cz = Math.max(c.min[2], Math.min(z, c.max[2]));
-                    const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+                    // a turned box: work in its own frame, turn the push back
+                    const turned = !!c.yaw, [lx, lz] = turned ? unturn(c, x, z) : [x, z];
+                    const cx = Math.max(c.min[0], Math.min(lx, c.max[0])), cz = Math.max(c.min[2], Math.min(lz, c.max[2]));
+                    const dx = lx - cx, dz = lz - cz, d = Math.hypot(dx, dz);
                     if (d >= r) continue;
                     if (d > 1e-6) { nx = dx / d; nz = dz / d; depth = r - d; }
                     else
                     {
                         // centre inside: out the nearest side
-                        const sides = [x - c.min[0], c.max[0] - x, z - c.min[2], c.max[2] - z], i = sides.indexOf(Math.min(...sides));
+                        const sides = [lx - c.min[0], c.max[0] - lx, lz - c.min[2], c.max[2] - lz], i = sides.indexOf(Math.min(...sides));
                         nx = i === 0 ? -1 : i === 1 ? 1 : 0; nz = i === 2 ? -1 : i === 3 ? 1 : 0; depth = sides[i] + r;
                     }
+                    if (turned) { const co = Math.cos(c.yaw!), si = Math.sin(c.yaw!), wx = nx * co + nz * si; nz = -nx * si + nz * co; nx = wx; }
                 }
                 x += nx * depth; z += nz * depth;
                 const into = v[0] * nx + v[2] * nz;
@@ -203,4 +206,10 @@ export class Mover {
             }
         return [x, z];
     }
+}
+
+/** x / z into a turned box's own (unturned) frame, round its centre; yaw turns +X toward -Z (as a Y rotation) */
+function unturn(c: { min: number[]; max: number[]; yaw?: number }, x: number, z: number): [number, number] {
+    const mx = (c.min[0] + c.max[0]) / 2, mz = (c.min[2] + c.max[2]) / 2, co = Math.cos(c.yaw!), si = Math.sin(c.yaw!), dx = x - mx, dz = z - mz;
+    return [mx + dx * co - dz * si, mz + dx * si + dz * co];
 }

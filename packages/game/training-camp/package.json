@@ -48,6 +48,8 @@
     "node": ">=18"
   },
   "dependencies": {
+    "@polywar/building-builder": "*",
+    "@polywar/doors": "*",
     "@polywar/ballistics": "*",
     "@polywar/gun-menu": "*",
     "@papit/vector": "*",

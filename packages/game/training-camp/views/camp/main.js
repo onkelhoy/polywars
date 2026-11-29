@@ -30,6 +30,7 @@ import { campDestruction } from './destruction.js';
 import { tankGun, GUN } from './tank.js';
 import { planes as planeSetup } from './plane.js';
 import { bombs as bombSetup } from './bombs.js';
+import { houses as houseSetup } from './houses.js';
 import { Shadows } from '@polywar/shadows';
 import { Scatter } from '@polywar/scatter';
 
@@ -69,6 +70,10 @@ await props.place(range.propBatches());
 window.props = props;
 // rigged props (tanks): a few, drawn one by one in rest pose
 const rigged = await Promise.all(range.riggedProps().map(async ([url, at]) => [await Model.load(gl, url), at.map(m => Matrix4.create(m))]));
+// a hamlet to walk into (camp/houses.js): its walls / doors join the camp's colliders
+const hamlet = await houseSetup({ gl, renderer, ground: range.ground });
+window.hamlet = hamlet;
+const colliders = (x, z) => { const a = range.colliders(x, z), b = hamlet.colliders(x, z); return b.length ? [...a, ...b] : a; };
 /** the range model (no terrain) and its props */
 const drawWorld = view => {
     model.draw(renderer, identity, {}, NO_TERRAIN);
@@ -76,6 +81,7 @@ const drawWorld = view => {
     for (const [m, at] of rigged) for (const a of at) m.draw(renderer, a);
     wreck?.draw();
     aims?.draw();
+    hamlet.draw();
 };
 // breakable towers / fences (camp/destruction.js), made once the player's world exists
 let wreck, harm;
@@ -183,7 +189,7 @@ window.closeDark = closeDark;
 window.fleet = fleet;
 let lastHit = '';
 const player = new Player(layer, renderer, {
-    ground: range.ground, colliders: range.colliders, cast: shots, surface: range.surface,
+    ground: range.ground, colliders, cast: shots, surface: range.surface,
     scene: view => { drawWorld(view); drawStands(); drawGrass(view); drawTufts(view); },
     character: CHARACTERS[characterId]?.url ?? CHARACTERS['ww2-soldier-us'].url,
     worldDrawn: () => { demo.endOcclusion(); drawTufts(layer.camera); weather.drawAfter(layer.camera); drawGlass(); drawAir(layer.camera); },
@@ -632,6 +638,7 @@ addEventListener('keydown', e => {
     if (driving?.spec.kind === 'tank' || driving?.spec.kind === 'plane') { if (Math.abs(driving.car.speed) < 2) leave(); return; }
     if (driving?.spec.kind === 'bike') { if (!mounting && Math.abs(driving.car.speed) < 3) mounting = -1; return; }
     if (driving) { if (placing) return; if (player.down?.fixed) taking = Math.max(taking, 0); else leave(); }
+    else if (hamlet.use(player.mover.feet)) return;
     else if (nearCar) enter(nearCar);
 });
 // ---- dev third person (M): camera behind / round the body; no daze or blink over it ----
@@ -782,6 +789,7 @@ const seat = {
         fleet.update(dt, inputs);
         planes?.update(dt, driving);
         bombing?.update(dt);
+        hamlet.update(dt);
         gun?.update(dt, driving, driving?.spec.kind === 'tank' ? chase.lookDir : undefined);
         driving?.hands?.update(dt, driving.car.wheelTurn);
         if (mounting) { mount = Math.max(0, Math.min(1, mount + mounting * dt / MOUNT)); if (mount >= 1 && mounting > 0) mounting = 0; else if (mount <= 0 && mounting < 0) leave(); }
