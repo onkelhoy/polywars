@@ -1,12 +1,11 @@
 {
-  "name": "@polywar/textured",
-  "description": "Textured material for WebGL2: albedo, normal and spec maps (all optional) as GLSL chunks, texture loading and glTF material reading.",
+  "name": "@polywar/fog",
+  "description": "Distance + height fog: a GLSL chunk, its uniforms and a binder for every polywar material",
   "keywords": [
     "papit",
     "webgl",
-    "material",
-    "texture",
-    "normal-map"
+    "shader",
+    "fog"
   ],
   "version": "0.0.1",
   "scripts": {
@@ -14,8 +13,7 @@
     "watch": "tsc -w",
     "start": "npx @papit/server --info --live",
     "preversion": "papit-version",
-    "postversion": "papit-version",
-    "component": "npm create @papit -- --component"
+    "postversion": "papit-version"
   },
   "main": "./lib/bundle.js",
   "types": "./lib/bundle.d.ts",
@@ -37,14 +35,14 @@
     "registry": "https://registry.npmjs.org/"
   },
   "license": "MIT",
-  "homepage": "https://github.com/henry/polywar/tree/main/packages/library/materials/textured",
+  "homepage": "https://github.com/henry/polywar/tree/main/packages/render/materials/fog",
   "bugs": {
     "url": "https://github.com/henry/polywar/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/henry/polywar.git",
-    "directory": "packages/library/materials/textured"
+    "directory": "packages/render/materials/fog"
   },
   "sideEffects": true,
   "engines": {
@@ -52,12 +50,9 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@playwright/test": "1.64.1",
-    "playwright": "1.64.1",
     "typescript": "5.9.3",
-    "@papit/theme": "*",
-    "@papit/translator": "*",
-    "@papit/codeblock": "*",
+    "@polywar/viewport": "*",
+    "@polywar/renderer": "*",
     "@papit/game-mesh": "*"
   },
   "browserslist": [
@@ -68,12 +63,6 @@
   "papit": {
     "publish": true,
     "type": "browser",
-    "main": "textured",
-    "htmlprefix": "",
-    "components": {
-      "textured": {
-        "className": "Textured"
-      }
-    }
+    "main": "fog"
   }
 }

@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
 import { spawn } from "node:child_process";
-import { writeManifest, count } from "../packages/ui/viewport/gallery/bin/manifest.mjs";
+import { writeManifest, count } from "../packages/render/gallery/bin/manifest.mjs";
 
 const ROOT = join(dirname(new URL(import.meta.url).pathname), "..");
 const ASSETS = join(ROOT, "assets");

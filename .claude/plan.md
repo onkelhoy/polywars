@@ -31,7 +31,7 @@ New layout (old folder -> new folder):
 | `packages/world/` | world, sites, ways, bridges, rail, settlement, city, castle, building-builder, backyard, farm, fence, military, props |
 | `packages/world/nature/` | terrain, hydrology, water, ecosystem, grass, weather (headless) |
 | `packages/render/` | everything in `packages/ui/viewport/` (renderer, viewport, viewport-camera, scatter, kit-draw, shadows, ssao, light, painterly, close-dark, 3d-asset-preview, gallery) |
-| `packages/render/materials/` | everything in `packages/library/materials/` (fog, grass-material, shading, terrain-material, textured) |
+| `packages/render/materials/` | everything in `packages/render/materials/` (fog, grass-material, shading, terrain-material, textured) |
 | `packages/effects/` | everything in `packages/world/fx/` (explosion, impacts, debris, destruction, cloth, lightning) + smoke, craters, fireflies, precipitation, sky (from world/nature) |
 | `packages/audio/` | unchanged |
 | `packages/animation/` | unchanged (skeleton, ragdoll, gun-hands) |
