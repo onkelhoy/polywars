@@ -66,7 +66,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 ## Phase 3: menu (`packages/games/menu`, `@polywar/menu`)
 Flow: start screen -> pick mode (Explore / Hunt / Warfare) -> Warfare asks Offline / Online -> setup -> play. Explore and Hunt are offline only. Menus are paper sheets (owner can switch to glass later: keep the look in one CSS file).
 
-### 3.1 [ ] Package + screens skeleton
+### 3.1 [x] Package + screens skeleton
 - **Where**: `npm run create` -> `packages/games/menu`. Move the useful parts of `ui/game/lobby`, `room`, `share` in (game list, room, share link), then delete those three packages.
 - **Do**: one web component `pw-menu` with screens: start, mode, online / offline, setup, online list, room. Back button on each. Keys: Enter / Esc.
 - **Done when**: you can click through every screen in `menu/views/menu`.
@@ -168,7 +168,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [ ] 6.9 Jeep: star decal (texture), roads in the camp drivable.
 
 ## Phase 7: player, guns, hands
-- [ ] 7.1 Hand poses as clips (owner poses in model.blend: grip pistol / wrist / fore, mag, flat, open, trigger), blended per hand with a bone mask; replaces finger IK curl in `grip()`.
+- [x] 7.1 Hand poses as clips (owner poses in model.blend: grip pistol / wrist / fore, mag, flat, open, trigger), blended per hand with a bone mask; replaces finger IK curl in `grip()`.
 - [ ] 7.2 weapon.json `hands` per gun picks pose + placement (hand editor, key H: side silhouette, drag hand circles, elbow / shoulder per pose, export with `npm run aim`).
 - [ ] 7.3 Mag switch / bolt / slide hands follow the reload cues; per gun hand clips (5b) where the owner animates them.
 - [ ] 7.4 Arms-grip 5: drop box arms, mag / bullet grab, pockets, first shot flyer (grab animation: owner designs).
@@ -229,3 +229,6 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 
 ## Notes from phase 8
 - Commit aeda989 (8.1) also swept in another session's staged deletions of packages/ui/lobby, room, share (shared git index). Their removal is now committed; phase 3 doesn't need to commit it again.
+
+## Notes from phase 3
+- 3.1: lobby / room / share moved into `@polywar/menu` (still `pw-lobby`, `pw-room`, `pw-share`); `frontline/views/online` + `frontline/package.json` now import `@polywar/menu` (one-line change, so frontline keeps working until 4.5).

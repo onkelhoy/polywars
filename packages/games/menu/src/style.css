@@ -1,0 +1,37 @@
+/* The menu look: paper sheets. Swap this file for another look (glass, ...). */
+:host {
+    --paper: #f1e9d6;
+    --ink: #2b2620;
+    --faint: #7a6f5e;
+    --line: #c9bc9f;
+    display: grid;
+    place-items: center;
+    min-height: 100%;
+    font-family: Georgia, "Times New Roman", serif;
+    color: var(--ink);
+}
+.sheet {
+    position: relative;
+    width: min(640px, 92vw);
+    max-height: 86vh;
+    overflow: auto;
+    padding: 2.2rem 2.4rem;
+    background: var(--paper);
+    background-image: repeating-linear-gradient(transparent 0 27px, rgba(120, 100, 70, .12) 27px 28px);
+    box-shadow: 0 1px 0 #fff8 inset, 0 12px 30px rgba(0, 0, 0, .35), 4px 6px 0 -2px #e4d9c0, 8px 12px 0 -4px #d8cbad;
+    transform: rotate(-.4deg);
+}
+h1 { font-size: 3rem; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 1.5rem; }
+h2 { font-size: 1.6rem; margin: .4rem 0 1rem; text-transform: capitalize; border-bottom: 2px solid var(--line); }
+nav { display: flex; flex-direction: column; gap: .6rem; margin: 1rem 0; }
+.back { position: absolute; top: .8rem; left: 1rem; background: none; border: 0; font: inherit; color: var(--faint); cursor: pointer; }
+.back:hover { color: var(--ink); }
+.modes { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.modes button {
+    width: 100%; text-align: left; padding: .8rem 1rem; font: inherit; color: inherit; cursor: pointer;
+    background: #fffaf0; border: 1px solid var(--line); display: grid; gap: .2rem;
+}
+.modes button:hover { background: #fff; border-color: var(--ink); }
+.modes b { font-size: 1.3rem; }
+.modes span { color: var(--faint); }
+.setup { display: grid; gap: .5rem; }

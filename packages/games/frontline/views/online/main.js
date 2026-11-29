@@ -2,7 +2,7 @@
 // (so the host never reloads mid game). Joining: the game's setup rides in its meta, we drop off (suspend) and play
 // resumes the game with the host's world.
 import { connect } from '@polywar/net';
-import '@polywar/lobby';
+import '@polywar/menu';
 
 const $ = s => document.querySelector(s);
 const net = window.net = connect();

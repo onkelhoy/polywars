@@ -88,9 +88,7 @@ One line per package: name, folder, headless or client, what it does.
 
 ## packages/ui/
 - `@polywar/gun-menu` `packages/ui/gun-menu` (client): Pick a gun from a grid: thumbnails, names, grouped by kind.
-- `@polywar/lobby` `packages/ui/lobby` (client): Lobby browser: connection status, public games, join by code, create game, players online.
-- `@polywar/room` `packages/ui/room` (client): Game waiting room: players, ping, ready, host controls, leave, reconnecting.
-- `@polywar/share` `packages/ui/share` (client): Share a game: QR code, copy/share link, scan a code with the camera.
+- `@polywar/menu` `packages/games/menu` (client): Game menu: start, mode, online / offline, setup, online list, room (pw-lobby, pw-room, pw-share inside).
 
 ## packages/world/
 - `@polywar/backyard` `packages/world/backyard` (headless): Dresses a backyard area: grass patch, path from the entrances, washing lines, barrels, woodpile, tree, bench, lamp, shed, well; rich / poor.
