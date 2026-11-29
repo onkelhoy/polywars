@@ -1,0 +1,4 @@
+body { margin: 0; font: 14px system-ui, sans-serif; background: #1a1f24; color: #e6e9ec; }
+main { max-width: 640px; margin: 32px auto; display: grid; gap: 14px; padding: 0 16px; }
+fieldset { border: 1px solid #fff3; border-radius: 8px; display: grid; gap: 8px; }
+a { color: #9cf; }
