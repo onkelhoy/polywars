@@ -5,7 +5,7 @@ type V3 = [number, number, number];
 
 /** someone a bot can see / shoot: the player, another bot (eye height above `at`) */
 export type Body = { id: string; team: string; at: V3; alive: boolean; eye?: number };
-export type Role = "guard" | "patrol" | "scout" | "ally";
+export type Role = "guard" | "patrol" | "scout" | "ally" | "assault";
 export type BotState = "idle" | "patrol" | "alert" | "fight" | "search" | "follow" | "dead";
 
 export type BotSpec = {
@@ -28,6 +28,8 @@ export type Bot = Required<Pick<BotSpec, "team" | "role">> & {
     cover?: [number, number]; hide: number; ducked: boolean; nextCover: number;
     /** riding (a jeep seat): where it sits each step (feet); it thinks / fires from there but doesn't walk */
     ride?: () => V3;
+    /** assault: detours taken round what it got stuck on */
+    detours?: number;
     /** speed now (m/s) for the walk / run clip */
     readonly speed: number;
 };
@@ -49,7 +51,8 @@ const WALK = 1.6, RUN = 4.2;
 
 /**
  * Soldier bots (headless): each on its own `@polywar/mover` with a `@polywar/health`. Roles: guard (stands, looks round),
- * patrol (walks a route), scout (wanders far round its home), ally (follows the leader). They see enemies in a cone
+ * patrol (walks a route), scout (wanders far round its home), ally (follows the leader), assault (goes along `route`
+ * to its last point and holds there; squads taking an area, raids). They see enemies in a cone
  * (sight lines by `clear`), hear shots (`heard`), turn, take a moment, fire bursts (`fire`, the host flies the rounds),
  * close in / hold at range, search the last place they saw someone, then go back. `hit(bot, zone, damage)` hurts.
  * Draw them from `list` (position, yaw, state, speed). State is plain data for the network later.
@@ -64,7 +67,7 @@ export class Bots {
         const mover = new Mover({ ground: this.setting.ground, colliders: this.setting.colliders, radius: .35 }, spec.at);
         const bot = {
             id: `bot${this.list.length}`, team: spec.team, role: spec.role, spec, mover, health: new Health(),
-            yaw: Math.random() * Math.PI * 2, state: (spec.role === "patrol" ? "patrol" : spec.role === "ally" ? "follow" : "idle") as BotState,
+            yaw: Math.random() * Math.PI * 2, state: (spec.role === "patrol" || spec.role === "assault" ? "patrol" : spec.role === "ally" ? "follow" : "idle") as BotState,
             lost: 0, aimed: 0, left: 0, cool: 0, leg: 0, think: Math.random(), hide: 0, ducked: false, nextCover: 0,
             get speed() { return mover.speed; },
         } as Bot;
@@ -140,6 +143,26 @@ export class Bots {
                         if (!b.wander || Math.hypot(b.wander[0] - f[0], b.wander[1] - f[2]) < 2) { const a = Math.random() * 6.28, d = r * Math.sqrt(Math.random()); b.wander = [home[0] + Math.cos(a) * d, home[1] + Math.sin(a) * d]; }
                         want = b.wander;
                     }
+                    else if (b.role === "assault" && b.spec.route?.length)
+                    {
+                        // assault: on to the goal (the last point), at a jog, then hold there
+                        const p = b.spec.route[Math.min(b.leg, b.spec.route.length - 1)];
+                        if (Math.hypot(p[0] - f[0], p[1] - f[2]) < 2.5 && b.leg < b.spec.route.length - 1) b.leg++;
+                        if (Math.hypot(p[0] - f[0], p[1] - f[2]) > 2.5) { want = p; speed = RUN * .7; }
+                        // stuck (a slope, a wall): on to the next point, or hold where it got to
+                        b.hide = b.speed < .6 && want ? b.hide + dt : 0;
+                        if (b.hide > 3) {
+                            b.hide = 0;
+                            // a detour: a point off to the side (up to 8), then on to the same point; after that hold here
+                            b.detours = (b.detours ?? 0) + 1;
+                            if (b.detours <= 8) {
+                                const dx = p[0] - f[0], dz = p[1] - f[2], L = Math.hypot(dx, dz) || 1, side = Math.random() < .5 ? -1 : 1, r = 15 + Math.random() * 20;
+                                b.spec.route.splice(b.leg, 0, [f[0] + (dx / L) * 8 - (dz / L) * side * r, f[2] + (dz / L) * 8 + (dx / L) * side * r]);
+                            }
+                            else if (b.leg < b.spec.route.length - 1) b.leg++;
+                            else b.spec.route[b.leg] = [f[0], f[2]];
+                        }
+                    }
                     else if (b.spec.route?.length)
                     {
                         const p = b.spec.route[b.leg % b.spec.route.length];
@@ -158,7 +181,7 @@ export class Bots {
                     b.lost += dt;
                     if (b.seen && Math.hypot(b.seen[0] - f[0], b.seen[2] - f[2]) > 2) { want = [b.seen[0], b.seen[2]]; speed = RUN * .8; }
                     else b.yaw += dt * 1.2;
-                    if (b.lost > 25) { b.state = b.role === "patrol" || b.role === "scout" ? "patrol" : b.role === "ally" ? "follow" : "idle"; b.seen = undefined; }
+                    if (b.lost > 25) { b.state = b.role === "patrol" || b.role === "scout" || b.role === "assault" ? "patrol" : b.role === "ally" ? "follow" : "idle"; b.seen = undefined; }
                     break;
                 }
                 case "fight": {
@@ -198,7 +221,7 @@ export class Bots {
                         b.cool = b.left > 0 ? (b.spec.interval ?? .15) : 1 + Math.random() * 1.5;
                         const eye: V3 = [f[0], f[1] + 1.45, f[2]], aim: V3 = [t.at[0], t.at[1] + (t.eye ?? 1.6) * .7, t.at[2]];
                         // worse when moving / hurt / far
-                        const s = (b.spec.spread ?? .02) * (1 + mob.shake) * (1 + d / 120);
+                        const s = (b.spec.spread ?? .012) * (1 + mob.shake) * (1 + d / 250);
                         const dir = unit([aim[0] - eye[0] + gauss() * s * d, aim[1] - eye[1] + gauss() * s * d, aim[2] - eye[2] + gauss() * s * d]);
                         this.setting.fire(b, [eye[0] + dir[0] * .6, eye[1] + dir[1] * .6, eye[2] + dir[2] * .6], dir);
                     }

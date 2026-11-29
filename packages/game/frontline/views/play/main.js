@@ -188,7 +188,7 @@ demo.tick = () => {
     const g = player.gun;
     if (driving) { $('#prompt').value = 'E get out (stopped) · V cockpit / chase · W / S throttle · mouse / arrows pitch · A / D roll · hold click fire'; $('#ammo').value = planes.hud(driving); return; }
     const n = fight?.count, d = fight && Math.round(Math.hypot(fight.post.x - player.mover.feet[0], fight.post.z - player.mover.feet[2]));
-    $('#prompt').value = (nearPlane() ? 'E  fly the fighter\n' : '') + (fight ? `enemy outpost ${d} m · axis ${n.axis} · allies ${n.allies}${n.axis ? '' : ' · OUTPOST TAKEN'}` : MODE === 'hunter' && fauna ? `hunt · ${fauna.kills} down · ${fauna.sim.animals.filter(a => a.alive).length} animals` : '');
+    $('#prompt').value = (nearPlane() ? 'E  fly the fighter\n' : '') + (fight ? `outpost ${d} m (${fight.areas[0].owner}) · airfield (${fight.areas[1].owner}) · axis ${n.axis} · allies ${n.allies}${fight.news ? '\n' + fight.news : ''}` : MODE === 'hunter' && fauna ? `hunt · ${fauna.kills} down · ${fauna.sim.animals.filter(a => a.alive).length} animals` : '');
     $('#ammo').value = `${g.spec.name}\n${g.reloading > 0 ? 'reloading…' : `${g.rounds} / ${g.spec.magazine}`}`;
 };
 demo.draw = camera => {
