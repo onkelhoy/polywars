@@ -28,6 +28,8 @@ const FURNISH = (w, d) => [
 /** joules of a round -> prop damage */
 const PER_JOULE = 1 / 100;
 /** x, z, yaw (deg), width, depth, floors, seed, locked doors */
+/** the kit is built for 2 m storeys: scaled up so doors fit a person (2.6 m) */
+const SCALE = 1.3;
 const SPOTS = [
     [14, -36, 0, 6, 6, 1, 11, false],
     [25, -35, 20, 8, 6, 2, 27, false],
@@ -64,15 +66,17 @@ export async function houses({ gl, renderer, ground }) {
     {
         const b = building({ ...DEFAULTS, width: [w, w], depth: [d, d], floors: [floors, floors], shape: 'rect', exact: true, windmill: 'off', waterwheel: 'off', tunnel: 'off', ground: 'off' }, seed);
         // lowest ground under the walls, so no wall floats
-        let y = Infinity;
-        for (const [u, v] of [[0, 0], [w, 0], [0, d], [w, d], [w / 2, d / 2]]) { const p = mul(yawMatrix(x, 0, z, deg), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, u - (w - 1) / 2 - .5, 0, v - (d - 1) / 2 - .5, 1]); y = Math.min(y, ground(p[12], p[14])); }
-        const m = mul(yawMatrix(x, y, z, deg), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -(w - 1) / 2, 0, -(d - 1) / 2, 1]);
+        // highest ground under the walls (a little sunk), so the floor is never under the ground
+        let y = -Infinity;
+        for (const [u, v] of [[0, 0], [w, 0], [0, d], [w, d], [w / 2, d / 2]]) { const p = mul(yawMatrix(x, 0, z, deg), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, (u - (w - 1) / 2 - .5) * SCALE, 0, (v - (d - 1) / 2 - .5) * SCALE, 1]); y = Math.max(y, ground(p[12], p[14])); }
+        y -= .05;
+        const m = mul(yawMatrix(x, y, z, deg), [SCALE, 0, 0, 0, 0, SCALE, 0, 0, 0, 0, SCALE, 0, -(w - 1) / 2 * SCALE, 0, -(d - 1) / 2 * SCALE, 1]);
         const s = solids(b);
         // furniture + food inside (on the ground there, or on the table: 5th value = height)
         for (const [kind, u, v, yaw, on] of FURNISH(w, d))
         {
             const px = m[0] * u + m[8] * v + m[12], pz = m[2] * u + m[10] * v + m[14];
-            props.add(kind, [px, (on ?? 0) + ground(px, pz), pz], yaw + deg * Math.PI / 180);
+            props.add(kind, [px, (on ?? 0) + Math.max(y, ground(px, pz)), pz], yaw + deg * Math.PI / 180);
         }
         // every piece: world matrix, centre, size (its kit bounds), hp, its solid boxes
         const pieces = b.pieces.map((p, i) => {

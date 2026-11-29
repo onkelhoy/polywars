@@ -471,7 +471,7 @@ let bombing;
 const carMatrix = Matrix4.create();
 const forward = c => { const f = c.toWorld([0, 0, -1], undefined, 0); return Math.atan2(-f[0], -f[2]); };
 // the player stands in the driven car: two cylinders per car for the mover (front / back half)
-const baseColliders = range.colliders;
+const baseColliders = colliders;
 const withCars = (x, z) => {
     const list = baseColliders(x, z);
     const extra = cars.filter(c => c !== driving).flatMap(({ car }) => {

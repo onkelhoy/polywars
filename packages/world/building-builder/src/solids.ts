@@ -60,12 +60,12 @@ export function solids(b: Building): { boxes: SolidBox[]; doors: DoorLeaf[] } {
 /** yaw (radians) of a matrix's Y rotation */
 export const yawOf = (m: number[]) => Math.atan2(-m[2], m[0]);
 
-/** building space boxes into the world by the house's matrix (any yaw): each keeps its extent, turned round its new centre */
+/** building space boxes into the world by the house's matrix (any yaw, uniform scale): each keeps its extent, turned round its new centre */
 export function place(boxes: SolidBox[], m: number[]): PlacedBox[] {
-    const yaw = yawOf(m);
+    const yaw = yawOf(m), k = Math.hypot(m[0], m[1], m[2]);
     return boxes.map(b => {
         const c = apply(m, (b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
-        const hx = (b.max[0] - b.min[0]) / 2, hy = (b.max[1] - b.min[1]) / 2, hz = (b.max[2] - b.min[2]) / 2;
+        const hx = (b.max[0] - b.min[0]) / 2 * k, hy = (b.max[1] - b.min[1]) / 2 * k, hz = (b.max[2] - b.min[2]) / 2 * k;
         return { kind: b.kind, piece: b.piece, yaw, min: [c[0] - hx, c[1] - hy, c[2] - hz], max: [c[0] + hx, c[1] + hy, c[2] + hz] };
     });
 }
@@ -74,7 +74,7 @@ export function place(boxes: SolidBox[], m: number[]): PlacedBox[] {
 export function leaves(doors: DoorLeaf[], m: number[]) {
     const mul = (a: number[], b: number[]) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
     return doors.map(d => {
-        const w = mul(m, d.matrix), [hx, hy, hz] = d.hinge;
-        return { piece: d.piece, matrix: w, hinge: apply(w, hx, hy, hz), end: apply(w, hx, hy, hz + d.width), height: d.height, thick: d.thick };
+        const w = mul(m, d.matrix), [hx, hy, hz] = d.hinge, k = Math.hypot(m[0], m[1], m[2]);
+        return { piece: d.piece, matrix: w, hinge: apply(w, hx, hy, hz), end: apply(w, hx, hy, hz + d.width), height: d.height * k, thick: d.thick * k };
     });
 }

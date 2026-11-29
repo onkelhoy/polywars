@@ -120,8 +120,10 @@ export class Bots {
                 case "idle": {
                     // guards look round slowly, back to their spot
                     b.yaw += Math.sin(performance.now() / 3000 + b.think * 9) * dt * .4;
+                    // and now and then take a few steps round their spot
                     const home = b.spec.home ?? [b.spec.at[0], b.spec.at[2]];
-                    if (Math.hypot(home[0] - f[0], home[1] - f[2]) > 1.5) want = home;
+                    if (!b.wander || Math.hypot(b.wander[0] - f[0], b.wander[1] - f[2]) < .8) { b.leg -= dt; if (b.leg <= 0) { b.leg = 3 + Math.random() * 6; const a = Math.random() * 6.28, d = 1 + Math.random() * 5; b.wander = [home[0] + Math.cos(a) * d, home[1] + Math.sin(a) * d]; } else b.wander = undefined; }
+                    if (b.wander) want = b.wander;
                     if (b.role === "scout") b.state = "patrol";
                     break;
                 }

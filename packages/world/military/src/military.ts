@@ -162,6 +162,8 @@ export function military(area: MilitaryArea, ground: MilitaryGround, options: Pa
         const hangarYaw = yaw + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
         const hy = pad(...f.at(ax + side * 45, 0), 34, 110, yaw, "gravel", 16, ay);
         for (let i = 0; i < 3; i++) put(A.hangar, ...f.at(ax + side * 45, -36 + i * 36), hangarYaw, "building", 1, hy);
+        // the tower + huts stand past the apron's end: their own yard at the apron's height
+        pad(...f.at(ax + side * 18, 86), 62, 36, yaw, "gravel", 16, ay);
         put(A.tower, ...f.at(ax, 75), yaw + Math.PI / 2 * side, "building", 1, ay);
         // planes on the apron, noses to the runway; the player starts by the tower
         const c = Math.cos(yaw), sn = Math.sin(yaw);

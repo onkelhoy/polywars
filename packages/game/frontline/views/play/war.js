@@ -36,7 +36,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     const route = [0, 1, 2, 3].map(i => { const a = i / 4 * Math.PI * 2 + .4; return [post.x + Math.cos(a) * r, post.z + Math.sin(a) * r]; });
     for (let i = 0; i < 2; i++) bots.add({ team: 'axis', role: 'patrol', at: at(...route[i * 2]), route: i ? [...route].reverse() : route });
     for (let i = 0; i < 3; i++) bots.add({ team: 'axis', role: 'scout', at: at(post.x + 30 * i, post.z - 30), home: [post.x, post.z], radius: 260, sight: 180 });
-    for (let i = 0; i < 3; i++) bots.add({ team: 'allies', role: 'ally', at: at(spawn[0] + 3 + i * 1.5, spawn[2] + 3) });
+    for (let i = 0; i < 3; i++) bots.add({ team: 'allies', role: 'ally', at: at(spawn[0] + 4 + i * 4, spawn[2] + 4 + (i % 2) * 3) });
 
     // rounds: through you, through bots, then the ground
     bullets.onhit = () => {};
@@ -92,7 +92,8 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         draw() {
             bots.list.forEach((b, i) => {
                 const m = models[i], f = b.mover.feet, sp = guest ? b.netSpeed ?? 0 : b.speed, k = sp < .3 ? 'idle' : sp < 3 ? 'walk' : 'run';
-                if (b.state !== 'dead') m.pose(clip(m, k), time[i], true);
+                if (b.state !== "dead") m.pose(clip(m, k), time[i], true);
+                m.skin?.update?.();
                 const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
                 // dead: on its back (turned round its own x)
                 const mat = b.state === 'dead' ? [c, 0, -s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, f[0], f[1], f[2], 1];
