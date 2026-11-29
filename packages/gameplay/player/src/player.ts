@@ -19,6 +19,7 @@ import { Feel, quaternion } from "./feel";
 import { Box } from "@papit/rigidbody";
 import { HumanRagdoll } from "@polywar/ragdoll";
 import { Debris, type Piece } from "@polywar/debris";
+import { handPose, type HandPoseName, type PoseSource } from "./hand-poses";
 import { bonePoint, holdOf, scopeMountFor, scopeMountOf } from "./holds";
 import { Input } from "./input";
 import type { PlayerEvents, PlayerSetting } from "./types";
@@ -1029,7 +1030,9 @@ export class Player {
             const f = turnFrame(frame, turn[i][0] * r, (i ? -1 : 1) * turn[i][1] * r);
             const arm = this.rigArms![i], rotation = holdRotation(arm, dir(f.axis), dir(f.palm));
             const wrist = reach(skin, arm, at(p), rotation, pole(i));
-            grip(skin, arm, f.radius, trigger && { at: at(trigger), wrist, rotation });
+            // the owner's pose clip (7.1) when the body has it, else the finger IK curl
+            const pose: HandPoseName = this.handPoseOf(i, frame);
+            if (!handPose(this.poseSource, skin, arm, pose)) grip(skin, arm, f.radius, trigger && { at: at(trigger), wrist, rotation });
         };
         // pistols and pistol grip guns (smgs) by their grip, rifles by the stock's wrist; the index on the trigger
         const trigger = carried.weapon?.points?.trigger ?? bonePoint(carried.model, "trigger");
@@ -1061,8 +1064,8 @@ export class Player {
                 rotation = holdRotation(arm, dir(f.axis), dir(f.palm)).slerp(onIt, b.weight);
             }
             reach(skin, arm, target, rotation, pole(1));
-            if (b.weight > .5) { if (b.bar) grip(skin, arm, .02); else flat(skin, arm); }
-            else if (hands.fore) grip(skin, arm, FORE_HAND.radius);
+            if (b.weight > .5) { if (b.bar) grip(skin, arm, .02); else if (!handPose(this.poseSource, skin, arm, "flat")) flat(skin, arm); }
+            else if (hands.fore && !handPose(this.poseSource, skin, arm, "grip-fore")) grip(skin, arm, FORE_HAND.radius);
         }
         else if (this.pathHand(1, skin, at, dir, pole)) { /* on a reload path */ }
         else if (hands.fore) hand(1, hands.fore, FORE_HAND);
@@ -1072,14 +1075,24 @@ export class Player {
         skin.update();
     }
 
+    /** the body as a pose source (its `hand.<pose>` clips) */
+    private get poseSource() { return this.body as unknown as PoseSource | undefined; }
+
+    /** which pose clip a hold frame means: weapon.json `hands[i].pose` wins, else by the frame */
+    private handPoseOf(i: 0 | 1, frame: HandFrame): HandPoseName {
+        const own = (this.held?.weapon as { hands?: { pose?: HandPoseName }[] } | undefined)?.hands?.[i]?.pose;
+        if (own) return own;
+        return frame === PISTOL_GRIP ? "grip-pistol" : frame === WRIST_GRIP ? "grip-wrist" : "grip-fore";
+    }
+
     /** hand `i` on this frame's path (if it's off its normal hold): reach, turn, close / open / flat */
     private pathHand(i: 0 | 1, skin: SkinLike, at: (p: Vec3) => Vec3, dir: (d: Vec3) => Vec3, pole: (i: 0 | 1) => Vec3): boolean {
         const h = this.handSample?.hands[i];
         if (!h || h.weight < .01) return false;
         const arm = this.rigArms![i];
         reach(skin, arm, at(h.at), holdRotation(arm, dir(h.frame.axis), dir(h.frame.palm)), pole(i));
-        if (h.close < 0) flat(skin, arm);
-        else grip(skin, arm, h.frame.radius + (1 - h.close) * .045);
+        if (h.close < 0) { if (!handPose(this.poseSource, skin, arm, "flat")) flat(skin, arm); }
+        else if (!handPose(this.poseSource, skin, arm, (h.pose ?? (h.holds === "mag" ? "mag" : h.close < .3 ? "open" : "grip-fore")) as HandPoseName)) grip(skin, arm, h.frame.radius + (1 - h.close) * .045);
         return true;
     }
 

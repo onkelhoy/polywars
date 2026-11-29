@@ -34,6 +34,8 @@ export type HandPose = {
     holds?: "mag" | "clip" | "round";
     /** 0 = the hand's normal hold (grip / fore), 1 = fully this pose */
     weight: number;
+    /** the body's hand pose clip to use (`hand.<pose>`, e.g. "mag", "open"); else the finger curl from `close` */
+    pose?: string;
 };
 
 export type GunTilt = { roll: number; pitch: number; yaw: number; lift: Vec3 };
