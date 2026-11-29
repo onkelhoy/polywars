@@ -178,6 +178,11 @@ export function planes({ cars, player, shots, nades, range, hit: onhit }) {
             bullets.update(dt);
             // rounds passing close by the head scare (once each)
             const f = player.mover.feet, ey = f[1] + 1.6;
+            // rounds through you (main sets `planes.body(from, to, joules)`)
+            if (this.body) for (const b of bullets.list) if (!b.through) {
+                const v = b.velocity, sp = Math.hypot(v[0], v[1], v[2]), from = [b.position[0] - v[0] * dt, b.position[1] - v[1] * dt, b.position[2] - v[2] * dt];
+                if (Math.hypot(b.position[0] - f[0], b.position[2] - f[2]) < sp * dt + 1 && this.body(from, b.position, .5 * .046 * sp * sp)) b.through = true;
+            }
             for (const b of bullets.list) if (!b.snapped) {
                 const d = Math.hypot(b.position[0] - f[0], b.position[1] - ey, b.position[2] - f[2]);
                 if (d < 3) { b.snapped = true; player.stress.push({ kind: 'snap', distance: d }); }

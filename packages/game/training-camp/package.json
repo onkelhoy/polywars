@@ -51,6 +51,7 @@
     "@polywar/building-builder": "*",
     "@polywar/doors": "*",
     "@polywar/props": "*",
+    "@polywar/health": "*",
     "@polywar/ballistics": "*",
     "@polywar/gun-menu": "*",
     "@papit/vector": "*",

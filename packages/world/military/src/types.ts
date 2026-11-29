@@ -48,4 +48,8 @@ export type MilitaryLayout = {
     fences: [number, number][][];
     /** keep nature off: circles */
     clear: { x: number; z: number; r: number }[];
+    /** where a player starts (airfield: by the tower) */
+    spawn?: { x: number; z: number };
+    /** plane spots (airfield apron): nose direction dx / dz (world, unit) */
+    parking?: { x: number; z: number; dx: number; dz: number }[];
 };

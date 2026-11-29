@@ -32,6 +32,7 @@ import { planes as planeSetup } from './plane.js';
 import { bombs as bombSetup } from './bombs.js';
 import { houses as houseSetup } from './houses.js';
 import { Debris } from '@polywar/debris';
+import { campHealth } from './health.js';
 import { Shadows } from '@polywar/shadows';
 import { Scatter } from '@polywar/scatter';
 
@@ -74,6 +75,8 @@ const rigged = await Promise.all(range.riggedProps().map(async ([url, at]) => [a
 // a hamlet to walk into (camp/houses.js): its walls / doors join the camp's colliders
 const hamlet = await houseSetup({ gl, renderer, ground: range.ground });
 window.hamlet = hamlet;
+/** your health (camp/health.js), made once the grenades exist */
+let hurt;
 const colliders = (x, z) => { const a = range.colliders(x, z), b = hamlet.colliders(x, z); return b.length ? [...a, ...b] : a; };
 /** the range model (no terrain) and its props */
 const drawWorld = view => {
@@ -793,6 +796,7 @@ const seat = {
         planes?.update(dt, driving);
         bombing?.update(dt);
         hamlet.update(dt);
+        hurt?.update(dt);
         gun?.update(dt, driving, driving?.spec.kind === 'tank' ? chase.lookDir : undefined);
         driving?.hands?.update(dt, driving.car.wheelTurn);
         if (mounting) { mount = Math.max(0, Math.min(1, mount + mounting * dt / MOUNT)); if (mount >= 1 && mounting > 0) mounting = 0; else if (mount <= 0 && mounting < 0) leave(); }
@@ -836,6 +840,9 @@ const nades = await grenades({ dev: FAST, layer, gl, renderer, range, player, pl
     // in the tank the hull takes a blast: the crew gets 15% of the shock
     armour: () => driving?.spec.kind === 'tank' ? .15 : 1 });
 window.nades = nades;
+hurt = campHealth({ player, range, spawn: range.spawn, dev: FAST });
+window.health = hurt.health;
+{ const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); hurt.blast([...b.position], b.power); }; }
 var aims = FAST ? aimLines({ gl, renderer, cast: shots, eye: () => { const c = layer.camera.position; return [c[0] ?? c.x, c[1] ?? c.y, c[2] ?? c.z]; } }) : null;
 if (FAST) nades.explosion.explode = (at, o = {}) => { const b = { position: [at[0], at[1], at[2]], power: Math.max(.01, o.power ?? 5), tag: o.tag }; nades.explosion.onexplode?.(b); return b; };
 wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await campDestruction({ gl, renderer, range, props, model, hide: name => NO_TERRAIN.skip.push(name),
@@ -865,6 +872,7 @@ window.gun = gun;
 bombing = bombSetup({ gl, renderer, nades, shots, range, mixer: player.feel.mixer, bombers: cars.filter(c => c.spec.bombs).map(c => c.car), listener: () => { const p = layer.camera.position; return [p[0] ?? p.x, p[1] ?? p.y, p[2] ?? p.z]; } });
 planes = planeSetup({ cars, player, shots, nades, range, hit: (b, h) => { wreck?.hit(b, h); harm?.hit(b, h); } });
 window.planes = planes;
+planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
 addEventListener('mousedown', e => { if (e.button === 0 && driving?.spec.kind === 'plane') { planes.fire(driving, true); player.feel.mixer.context.resume?.(); } });
 addEventListener('mouseup', e => { if (e.button === 0) for (const c of cars) planes.fire(c, false); });
 window.TANK_SOUND = TANK_SOUND; // tune live: TANK_SOUND.tracks.links = 4 etc. (read on each update; band / tone set-up on getting in)
