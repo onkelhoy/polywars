@@ -126,7 +126,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 6.2 Bug: after a bike crash the rider once shot up high (fling / ragdoll launch). Reproduce in camp, fix.
 - [x] 6.3 Vehicle damage: jeep dents + frame squeeze, tank turret off, aircraft wing off + engine smoke (parts off already done).
 - [x] 6.4 Tank: tracks scroll, gunner sight zoom + reticle, shell types AP / HE, armour + penetration, cannon sound files, tank in the exported camp layout.
-- [ ] 6.5 Tank crew stations (driver / loader / gunner / commander, loading by hand, commander gives coordinates): plan with the owner first.
+- [x] 6.5 Tank crew stations (driver / loader / gunner / commander, loading by hand, commander gives coordinates): plan with the owner first.
 - [ ] 6.6 Planes: star textures, an enemy plane (bot pilot), plane damage; store planes' guns / seats / wheels checked; Spitfire (.rar) + biplane imports; touch flight controls (with phase 11).
 - [ ] 6.7 Ladder climb (mover mode, hands / feet on rungs, broken rungs end it).
 - [ ] 6.8 Put-down gun: real rigidbody drop, hand IK to the grip on take back.
@@ -208,4 +208,12 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 ## Notes from phase 6
 - 6.2 not reproduced headless: the rider's throw velocity is now capped (flat <= crash speed, up 1.5-3.5 m/s). Owner: check a bike crash.
 - 6.3 wing off flies away only if the plane models get `Wing.L` / `Wing.R` nodes (now inside `Body`); without them only the flight shows it (rolls, less lift, smoke from the stub). Roll sign: check in game. Tank turret off was already on destroy.
+- 6.5 tank crew plan (owner to confirm, no code yet):
+  1. Stations on the tank spec: `stations: { driver, gunner, loader, commander }`, each a seat + eye + hatch; F1-F4 / C swaps seat (alone: you swap, bots fill the rest later).
+  2. Driver: drives (today's controls), periscope view only. Gunner: turret + sight (today's V sight), fires only when loaded.
+  3. Loader: shell rack (AP / HE counts) in the turret; loading by hand = look at the rack, hold click to pull a shell, carry to the breech, push (2-4 s, slower moving / under fire). The gun's `loading` becomes the loader's state, not a timer.
+  4. Commander: hatch up/down (binoculars, exposed to fire), marks a target (click) -> bearing + range shown to the gunner as an arrow / text ("tank, 2 o'clock, 600 m"), net-synced later.
+  5. Damage per station: penetration (6.4) hits a random station -> that crew member hurt / dead, station empty.
+  6. Online (phase net): each station a player slot.
+  Questions: alone = swap seats or auto crew? Loading as a mini game or a timed hold?
 - 6.4 left: tracks scroll needs a texture or link mesh on `Tracks` (vertex colours only now, road wheels already turn). Cannon sound files: none in `assets/audio`, owner records / picks (explosion-audio `deep` meanwhile). Tank in the exported camp layout: `tools/blender/packs/camp-layout.py` `vehicles()` only places jeeps; needs the owner's Blender run.
