@@ -9,6 +9,10 @@ export type KnockdownSetting = {
     lying?: number;
 };
 
+/** how you were when it hit: standing falls over, crouched sits back / pitches over (lower, shorter), prone is
+ * only rolled and lifted a little (no fall), in cover slumps sideways against it */
+export type KnockdownPose = "stand" | "crouch" | "prone" | "cover";
+
 export type KnockdownPhase = "up" | "fall" | "down" | "rise" | "groggy";
 
 const ease = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
@@ -66,6 +70,7 @@ export class Knockdown {
     private shock = 0;
     private start = { drop: 0, pitch: 0, yaw: 0, roll: 0 };
     private seed = Math.random() * 100;
+    private pose: KnockdownPose = "stand";
 
     constructor(readonly setting: KnockdownSetting = {}) { }
 
@@ -77,7 +82,10 @@ export class Knockdown {
      * A blast reached you: `shock` 0..1, `direction` the push (world), `yaw` / `pitch` your look now.
      * Goes down if over the threshold (lying already: a bit longer); `out` s out cold (eyes shut) first. Returns if it did.
      */
-    hit(shock: number, direction: ArrayLike<number>, yaw: number, pitch: number, out = 0) {
+    hit(shock: number, direction: ArrayLike<number>, yaw: number, pitch: number, out = 0, pose: KnockdownPose = "stand") {
+        this.pose = pose;
+        // prone: you're already down, only a big one shoves you (more needed)
+        if (pose === "prone") shock *= .6;
         this.out = out;
         if (shock < (this.setting.threshold ?? .2)) return false;
         const l = Math.hypot(direction[0], direction[2]) || 1, dx = direction[0] / l, dz = direction[2] / l;
@@ -93,6 +101,9 @@ export class Knockdown {
             yaw: r * .8,
             roll: -side * .9,
         };
+        if (pose === "prone") this.to = { pitch: -.35 + r * .2 - pitch, yaw: r * .5, roll: (side >= 0 ? -1 : 1) * (.5 + Math.random() * .4) };
+        else if (pose === "cover") { this.back = false; this.to = { pitch: -.25 + r * .2 - pitch, yaw: r * .6, roll: (side >= 0 ? -1 : 1) * 1.1 }; }
+        else if (pose === "crouch" && this.back) this.to.pitch = .7 + r * .3 - pitch;
         // from wherever you are now (standing, getting up, still blinking): a new blast always counts
         this.start = { drop: this.drop, pitch: this.pitch, yaw: this.yaw, roll: this.roll };
         this.phase = "fall";
@@ -137,11 +148,14 @@ export class Knockdown {
     }
 
     private tick(pitch: number) {
-        const s = this.setting, eye = s.eye ?? 1.7, low = eye - (s.lying ?? .25), w = this.time + this.seed;
+        const s = this.setting, eye = s.eye ?? 1.7, w = this.time + this.seed;
+        // cover: slumped against it, the eye stays higher (sitting)
+        const low = this.pose === "prone" ? 0 : eye - (this.pose === "cover" ? .8 : s.lying ?? .25);
         if (this.phase === "fall")
         {
             // limp: speeds up like a fall, the eyes go on the thud
-            const t = Math.min(1, this.time / this.fallTime), f = t * t;
+            const ft = this.fallTime * (this.pose === "stand" ? 1 : this.pose === "prone" ? .45 : .7);
+            const t = Math.min(1, this.time / ft), f = t * t;
             const st = this.start, e = ease(Math.min(1, t * 1.2));
             this.drop = mix(st.drop, low, f);
             this.pitch = mix(st.pitch, this.to.pitch, e); this.yaw = mix(st.yaw, this.to.yaw, t); this.roll = mix(st.roll, this.to.roll, f);

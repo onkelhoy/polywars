@@ -99,6 +99,14 @@ const loop = () => {
 };
 let music;
 $('#music').onchange = () => { mixer.unlock(); if ($('#music').checked) music ??= loop(); else { music?.stop(); music = undefined; } };
+// real clods (ondebris): little boxes on the physics world, gone after 12 s
+const clod = upload(gl, new MeshBuilder().box('#5a4630', { at: [0, 0, 0], scale: [1, 1, 1] }).build());
+explosion.ondebris = (at, v, size) => {
+    const body = world.add(new RigidBody({ shape: new Box(size, size * .7, size), mass: 8 * size ** 3 * 1000 / 8, position: { x: at[0], y: Math.max(at[1], size), z: at[2] }, velocity: { x: v[0], y: v[1], z: v[2] }, angularVelocity: { x: Math.random() * 8 - 4, y: Math.random() * 8 - 4, z: Math.random() * 8 - 4 }, friction: .8, restitution: .15 }));
+    const t = { body, mesh: clod, matrix: new Float32Array(16), scale: [size, size * .7, size] };
+    things.push(t);
+    setTimeout(() => { world.remove?.(body); things.splice(things.indexOf(t), 1); }, 12000);
+};
 explosion.onexplode = b => {
     log.length = 0;
     force.blast(b.position, b.power);
@@ -166,7 +174,7 @@ demo.tick = dt => {
 demo.draw = camera => {
     renderer.begin(camera, SKY);
     renderer.draw(mesh, identity);
-    for (const t of things) renderer.draw(t.mesh, t.body.matrix(t.matrix));
+    for (const t of things) { const m = t.body.matrix(t.matrix); if (t.scale) for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) m[k * 4 + j] *= t.scale[k]; renderer.draw(t.mesh, m); }
     drawHands(camera);
     if ($('#grass').checked) grass.draw(camera, renderer.light, demo.time);
     smoke.draw(camera);

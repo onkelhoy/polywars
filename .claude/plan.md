@@ -187,7 +187,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 8.1 Wet / snowy ground on terrain + grass materials (`Precipitation.wetness` / `snowCover`).
 - [x] 8.2 Roofs / tents give `under` in WeatherAudio; rain stops under roofs.
 - [x] 8.3 World tones per time / weather; storm towers (cumulonimbus + anvil); light fog (distance + height).
-- [ ] 8.4 Explosion: own package composing smoke + debris + shock waves; ground blast side heavy, volcano debris, shock rings; knockdown poses by situation; shake through optics; ragdoll fall on big pushes. Ref GIF (dribbble 21023971), screenshot 2026-11-20 22.50.17.
+- [x] 8.4 Explosion: own package composing smoke + debris + shock waves; ground blast side heavy, volcano debris, shock rings; knockdown poses by situation; shake through optics; ragdoll fall on big pushes. Ref GIF (dribbble 21023971), screenshot 2026-11-20 22.50.17.
 - [ ] 8.5 Steel plates ring + metal cans as targets.
 
 ## Phase 9: training camp
@@ -237,3 +237,4 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - 7.7 muzzle flash shape (star / cone) lives in `@polywar/impacts` `flash()` (effects, phase 8): add a `shape: "star" | "cone"` arg there; the player would pass `gun.spec.flashShape`. Not done here.
 - 3.2: `node tools/menu-scene.mjs [seed]` bakes `assets/menu/scene.glb` + `scene.json` (props, 5 cameras for start / warfare / hunt / explore). Runtime: `menu/views/menu/scene.js` (`menuScene(viewport)`, `pick(key)`). Rough: soldier idle clip holds arms out (no rifle), trees sparse.
 - 7.8 `ThirdPerson` (`@polywar/player`): camera controller over the player's (M toggles, Z orbits), in the range view. Camp (phase 9) can swap its own dev third person for it. Loadout screen left for phase 3.
+- 8.4: `Explosion.ondebris(at, v, size)` (real clods) is wired only in the explosion view. Camp: hook it to `hamlet.debris` / a clod model in `grenades.js` (phase 9). `Knockdown.hit(..., out, pose)` takes `"stand" | "crouch" | "prone" | "cover"`: player has no crouch / prone yet; pass it once it does (phase 7). Shake through optics: `Optic` offset should add `player` shake (player.ts / viewmodel, phase 7). Ragdoll on big pushes already exists (`player.limp` on knockdown).

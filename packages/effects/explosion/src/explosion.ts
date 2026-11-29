@@ -183,6 +183,11 @@ export class Explosion {
     private markCount = 0;
     /** every blast as it goes off (wire sound, force here) */
     onexplode?: (blast: Blast) => void;
+    /**
+     * Real chunks for the host to throw (a physics debris system, `@polywar/debris`): called per clod / stone with
+     * where, m/s and size m. On the ground they go out sideways (a ground blast is side heavy), off a wall along it.
+     */
+    ondebris?: (position: Vec3, velocity: Vec3, size: number, blast: Blast) => void;
     readonly blasts: Live[] = [];
     private chunks: Chunk[] = [];
     /** black streaks: grit and small stones, x y z vx vy vz age life */
@@ -301,7 +306,7 @@ export class Explosion {
         const n = Math.round(8 + 8 * blast.mushroom);
         for (let i = 0; i < n; i++)
         {
-            const u = grounded ? new Vector3(rand(-1, 1), rand(.1, 1), rand(-1, 1)).normalize() : out(1.1);
+            const u = grounded ? new Vector3(rand(-1, 1), rand(.06, .45) + .6 * blast.mushroom, rand(-1, 1)).normalize() : out(1.1);
             const k = rand(.1, .65) * blast.fireball;
             // x y z r  vx vy vz  life seed grow
             blast.fire.push([position[0] + u.x * k, position[1] + u.y * k, position[2] + u.z * k, blast.fireball * rand(.4, .75),
@@ -311,18 +316,26 @@ export class Explosion {
         // dark lines: grit and small stones, low and fast, arcing down, fading out
         for (let i = 0, n = 14 + Math.round(10 * Math.random() + 6 * Math.min(1, lw / 3)); i < n; i++)
         {
-            const a = Math.random() * Math.PI * 2, up = rand(.08, .8), v = rand(28, 70) * s ** .35;
+            const a = Math.random() * Math.PI * 2, up = rand(.05, .55), v = rand(28, 70) * s ** .35;
             const g = grounded ? [Math.cos(a) * Math.cos(up), Math.sin(up), Math.sin(a) * Math.cos(up)] : [...out(1.3)];
             this.grit.push([position[0] + axis.x * .1 * s, position[1] + axis.y * .1 * s, position[2] + axis.z * .1 * s, g[0] * v, g[1] * v, g[2] * v, 0, rand(.25, .7) * slow, .025 * Math.max(1, s ** .5)]);
         }
         // white spikes: thin, fast, gone in a blink
         for (let i = 0; i < 10 + Math.round(6 * Math.random()); i++)
         {
-            const u = grounded ? new Vector3(rand(-1, 1), rand(.15, 1.1), rand(-1, 1)).normalize() : out(1.2);
+            const u = grounded ? new Vector3(rand(-1, 1), rand(.1, .7), rand(-1, 1)).normalize() : out(1.2);
             blast.spikes.push([u.x, u.y, u.z, rand(.6, 1.2), rand(.05, .09) * slow]);
         }
         this.blasts.push(blast);
         if (options.mark !== false && grounded) this.mark(position, s);
+        // real chunks: clods / stones, mostly out low, a few lobbed high
+        if (this.ondebris && options.mark !== false)
+            for (let i = 0, n = Math.round(Math.min(24, 3 + 4 * s)); i < n; i++)
+            {
+                const a = Math.random() * Math.PI * 2, up = Math.random() < .2 ? rand(.9, 1.3) : rand(.2, .6), v = rand(6, 16) * s ** .4;
+                const d = grounded ? [Math.cos(a) * Math.cos(up), Math.sin(up), Math.sin(a) * Math.cos(up)] : [...out(1.4)];
+                this.ondebris([position[0] + d[0] * .3 * s, position[1] + .2 + d[1] * .3 * s, position[2] + d[2] * .3 * s], [d[0] * v, d[1] * v, d[2] * v], rand(.08, .22) * Math.min(3, s ** .5), blast);
+            }
         this.onexplode?.(blast);
         return blast;
     }
