@@ -3,7 +3,8 @@
 // screen fades, back at the spawn after 5 s. HUD: hp bar + bleeding + lost limbs. Console: `health`.
 import { Health } from '@polywar/health';
 
-export function campHealth({ player, range, spawn, dev }) {
+/** `armour()`: share of a blast that gets through to you (a tank's crew: .15), squared for the damage */
+export function campHealth({ player, range, spawn, dev, armour = () => 1 }) {
     const health = new Health();
     const hud = Object.assign(document.createElement('div'), { id: 'health' });
     hud.style.cssText = 'position:fixed;left:16px;bottom:44px;width:180px;font:12px monospace;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none';
@@ -25,7 +26,7 @@ export function campHealth({ player, range, spawn, dev }) {
         blast(at, power) {
             if (dev || health.dead) return;
             const f = player.mover.feet, d = Math.max(.5, Math.hypot(at[0] - f[0], at[1] - f[1] - .9, at[2] - f[2]));
-            let dmg = 900 * Math.cbrt(power) ** 2 / (d * d);
+            let dmg = 900 * Math.cbrt(power) ** 2 / (d * d) * armour() ** 2;
             if (dmg < 2) return;
             const h = range.cast([at[0], at[1] + .3, at[2]], [f[0], f[1] + 1, f[2]]);
             if (h && Math.hypot(h.point[0] - f[0], h.point[1] - f[1] - 1, h.point[2] - f[2]) > .6) dmg *= .15;
