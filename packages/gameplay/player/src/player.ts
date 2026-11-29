@@ -354,11 +354,17 @@ export class Player {
                 spec.cues = { ...spec.cues, cycle: [...(spec.cues?.cycle ?? []).filter(c => c[1] !== "eject"), [at, "eject"]] };
             }
             // bolt / lever / pump: the case flies at `animation.cycle.eject` (a frame of `cycle`, played over the last 80% of the interval)
-            const cyc = weapon?.animation?.cycle as { clip?: string; eject?: number } | undefined, cej = cyc?.eject, cycle = model.animation(cyc?.clip ?? "cycle");
-            if (cej !== undefined && cycle && cycle.duration > 0 && !["semi", "auto", "pistol"].includes(weapon!.action))
+            // `open` / `close` frames move the hand on the bolt with the clip (7.3)
+            const cyc = weapon?.animation?.cycle as { clip?: string; eject?: number; open?: number; close?: number } | undefined, cycle = model.animation(cyc?.clip ?? "cycle");
+            if (cyc && cycle && cycle.duration > 0 && !["semi", "auto", "pistol"].includes(weapon!.action))
             {
-                const at = .2 + .8 * Math.min(1, cej / (weapon!.animation!.fps ?? 24) / cycle.duration);
-                spec.cues = { ...spec.cues, cycle: [...(spec.cues?.cycle ?? cycleCues(spec, weapon!.action as Action)).filter(c => c[1] !== "eject"), [at, "eject"]] };
+                const at = (f: number) => .2 + .8 * Math.min(1, f / (weapon!.animation!.fps ?? 24) / cycle.duration);
+                const own: [number, Cue][] = [];
+                if (cyc.eject !== undefined) own.push([at(cyc.eject), "eject"]);
+                if (cyc.open !== undefined) own.push([at(cyc.open), "bolt-open"]);
+                if (cyc.close !== undefined) own.push([at(cyc.close), "bolt-close"]);
+                const names = new Set(own.map(c => c[1]));
+                spec.cues = { ...spec.cues, cycle: [...(spec.cues?.cycle ?? cycleCues(spec, weapon!.action as Action)).filter(c => !names.has(c[1])), ...own].sort((a, b) => a[0] - b[0]) };
             }
             // the reload's sounds from weapon.json `animation.reload` / `reloadEmpty` cues
             const anim = weapon?.animation;

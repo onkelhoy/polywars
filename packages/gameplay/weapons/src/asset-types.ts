@@ -64,7 +64,7 @@ export type GunAnimation = {
     /** `last`: the clip of the last round (played, then held at its end while empty, e.g. the slide locked back) */
     shoot?: { clip?: string; eject?: number; last?: string };
     /** bolt / lever / pump `cycle` clip: `eject` the frame the case flies */
-    cycle?: { clip?: string; eject?: number };
+    cycle?: { clip?: string; eject?: number; /** frames the bolt opens / closes (the hand follows) */ open?: number; close?: number };
     /** the clip shown at rest, ready to fire (e.g. `loaded`: hammer cocked) */
     rest?: string;
     /** the reload as clip pieces, each a `share` of its time (`reloadEmpty` when the gun ran dry) */
