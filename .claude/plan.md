@@ -175,7 +175,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 7.5 Gun animation map: rename gun files to `<id>.model.blend` / `<id>.model.glb` / `<id>.weapon.json`, `animation` block in the WeaponFile type, player reads clips / cues / points from it, write it for kar98k, arisaka-type-99, beretta-m1951, mp40.
 - [x] 7.6 Scope / zero: replan (default scope hides iron sights, tilting shoots high, zero steps by key per gun, in-game turret clicks).
 - [x] 7.7 Elbow lag, recoil control from fatigue / wounds, two hand grip steadier, muzzle flash shape (star / cone).
-- [ ] 7.8 Third person camera (body + gun in hand), loadout screen (character, attachments, guns) — goes into the menu (phase 3) when done.
+- [x] 7.8 Third person camera (body + gun in hand), loadout screen (character, attachments, guns) — goes into the menu (phase 3) when done.
 - [ ] 7.9 Stamina / breath (sway, hold breath, out of breath), stances (sit / prone, capsule height).
 - [ ] 7.10 Gun tuning: scopes floating on P14 (`mount` per gun), aperture sights notch, pistol-grip guns hold by KIND numbers, per gun hip / aim pose, pistol two hand hold, per gun hand frames.
 - [ ] 7.11 Assets: shot shell + 20 mm cases, Ithaca ejects down, `store.mjs` new store layout, downloads to import (~/Downloads Nov 14 list in `facts.md`).
@@ -236,3 +236,4 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 ## Notes from phase 7
 - 7.7 muzzle flash shape (star / cone) lives in `@polywar/impacts` `flash()` (effects, phase 8): add a `shape: "star" | "cone"` arg there; the player would pass `gun.spec.flashShape`. Not done here.
 - 3.2: `node tools/menu-scene.mjs [seed]` bakes `assets/menu/scene.glb` + `scene.json` (props, 5 cameras for start / warfare / hunt / explore). Runtime: `menu/views/menu/scene.js` (`menuScene(viewport)`, `pick(key)`). Rough: soldier idle clip holds arms out (no rifle), trees sparse.
+- 7.8 `ThirdPerson` (`@polywar/player`): camera controller over the player's (M toggles, Z orbits), in the range view. Camp (phase 9) can swap its own dev third person for it. Loadout screen left for phase 3.

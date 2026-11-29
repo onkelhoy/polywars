@@ -5,7 +5,7 @@ import { MeshBuilder, upload } from '@papit/game-mesh';
 import { Matrix4 } from '@papit/matrix';
 import { nearest, castGround, castBox, castCylinder } from '@polywar/ballistics';
 import { GUNS } from '@polywar/weapons';
-import { Player, WeaponEditor } from '@polywar/player';
+import { Player, WeaponEditor, ThirdPerson } from '@polywar/player';
 import { CHARACTERS } from '@polywar/characters';
 const CHARACTER = 'polywar.character';
 const characterId = localStorage.getItem(CHARACTER) ?? 'ww2-soldier-us';
@@ -125,6 +125,7 @@ guns.forEach((g, i) => {
     button.onclick = () => { player.select(i); paint(); };
     $('#guns').append(button);
 });
+const third = new ThirdPerson(player);
 const paint = () => [...$('#guns').children].forEach((b, i) => b.classList.toggle('on', i === player.current));
 paint();
 $('#character').innerHTML = Object.entries(CHARACTERS).map(([id, c]) => `<option value="${id}">${c.name}</option>`).join('');
@@ -137,7 +138,7 @@ let menuCamera;
 function play() {
     document.body.classList.add('playing');
     menuCamera ??= layer.camera;
-    layer.camera = new Camera({ near: .25, far: 3000, controllers: [player.controller] });
+    layer.camera = new Camera({ near: .25, far: 3000, controllers: [third.controller] });
 }
 function stop() {
     tuner.close();
@@ -151,6 +152,9 @@ demo.look([0, 3, 12], [0, 1, -30]);
 const tuner = new WeaponEditor(player, document.body, { active: () => document.body.classList.contains('playing') });
 const tuning = () => tuner.open;
 
+// ---- third person (M): body + gun from behind the shoulder ----
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'm' && document.body.classList.contains('playing')) third.toggle(); });
+
 // ---- loop ----
 demo.tick = () => {
     if (!document.body.classList.contains('playing')) return;
@@ -161,7 +165,7 @@ demo.tick = () => {
     const gap = Math.tan(player.spread) / Math.tan(fov / 2) * layer.element.clientHeight / 2;
     $('#cross').style.setProperty('--gap', `${Math.max(4, gap).toFixed(1)}px`);
     $('#cross').style.opacity = String(1 - g.aimed);
-    $('#ammo').value = `${g.spec.name}\n${g.reloading > 0 ? 'reloading…' : `${g.rounds} / ${g.spec.magazine}`}${c.scope && g.aimed > .5 ? `\n${c.scope.zoom.toFixed(1)}×` : ''}`;
+    $('#ammo').value = `${g.spec.name}\n${g.reloading > 0 ? 'reloading…' : `${g.rounds} / ${g.spec.magazine}`}${c.scope && g.aimed > .5 ? `\n${c.scope.zoom.toFixed(1)}×` : ''}\nzero ${c.zero ?? g.spec.zero} m`;
     $('#state').value = `${m.grounded ? m.sliding ? 'sliding' : 'ground' : 'air'} · ${m.speed.toFixed(1)} m/s\nshots ${player.shots} · hits ${player.hits}\n${lastHit}`;
 };
 demo.draw = camera => {
