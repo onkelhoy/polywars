@@ -66,6 +66,15 @@ export function campWeather({ layer, renderer, mixer, ground, blast, cover, surf
             slant[0] += (w.wind[0] * .4 - slant[0]) * f; slant[1] += (w.wind[1] * .4 - slant[1]) * f;
             Object.assign(rain.state, { intensity: k, snow: w.snow, wind: [...slant], temperature: climate.temperature });
             rain.update(dt);
+            // a roof / tent / tree over the head (5 probes round the eye): heard close as `under.roof`
+            if (cover && !Object.keys(under).length && k > .01) {
+                let over = 0;
+                for (const [ox, oz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) {
+                    const top = cover(e.x + ox, e.y + 40, e.z + oz);
+                    if (top != null && top > e.y + .3) over++;
+                }
+                if (over) under = { roof: over / 5 };
+            }
             for (const m of surfaces) { m.wetness = rain.wetness; m.snowCover = rain.snowCover; }
             // sound only for rain you can see (the beds rise with √rain: a trace was loud)
             const heard = Math.max(0, (k - .12) / .88) * .5;
