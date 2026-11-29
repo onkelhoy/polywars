@@ -163,7 +163,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - [ ] 9.2 Textured draw for distance numbers, target faces, flag (needs renderer textures, see 10.3).
 - [x] 9.3 Booth collision as boxes; tents / trees collision; mover with more than one floor per spot. (already in code: checked headless, no change)
 - [ ] 9.4 Surroundings from our packages (terrain patch, mountains, trees by weight paint); proper tree models (owner). Rough terrain ring + mountains done (`views/camp/surroundings.js`); left: trees by weight paint (owner paints in camp.blend), tree models (owner).
-- [ ] 9.5 Leftovers: vehicle empties preview in camp.blend, fence shadow cut-out, berm rename (owner), impacts before tufts while driving, leftover meshes to camp-props.blend (owner), light decor vehicle versions, motorbike stray wheel.
+- [x] 9.5 Leftovers: vehicle empties preview in camp.blend, fence shadow cut-out, berm rename (owner), impacts before tufts while driving, leftover meshes to camp-props.blend (owner), light decor vehicle versions, motorbike stray wheel.
 
 ### 9.6 [x] Owner items done by you (the owner doesn't take part)
 - **Where**: `assets/.../camp.blend`, `camp-props.blend`, `tools/blender/packs/shooting-range.py` / `training-camp.py`, camp `views/camp/`.
@@ -233,3 +233,4 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 ## Notes from phase 9
 - 9.4 commit 540d075 also took phase 6's unstaged main.js lines (shared file, `commit -- path`).
 - 9.2 waits for 10.3. Owner: weight paint for trees, tree models, berm rename, camp.blend vehicle empties / leftover meshes. 9.5 code items (stray wheel, decor vehicles) overlap phase 6: left.
+- 9.5: empties / berms / leftover meshes done in 9.6. Impacts while driving now drawn after the tufts (`drawSeated(..., late)`). Fence shadow cut-out: already works (shadow pass uses the renderer shader, which discards alpha < .5). Motorbike stray wheel: not found (model and camp look whole); owner: say where. Light decor vehicle versions: unclear what is wanted; owner: describe it.

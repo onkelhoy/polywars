@@ -1351,7 +1351,7 @@ export class Player {
      * targets (`hands` [right, left]: rim point, tangent, palm direction). `firstPerson` hides the head.
      * Draw after the world (same `renderer.begin`).
      */
-    drawSeated(camera: Camera, seat: Matrix4, pose: { feet: [Vec3, Vec3]; knees: [Vec3, Vec3]; hands: [Hand, Hand]; elbows: [Vec3, Vec3]; take?: number }, firstPerson: boolean) {
+    drawSeated(camera: Camera, seat: Matrix4, pose: { feet: [Vec3, Vec3]; knees: [Vec3, Vec3]; hands: [Hand, Hand]; elbows: [Vec3, Vec3]; take?: number }, firstPerson: boolean, late = false) {
         const body = this.body, c = this.character;
         if (!body || !c) return;
         const s = c.json.scale ?? 1;
@@ -1390,7 +1390,8 @@ export class Player {
             if (firstPerson) collapse(skin, this.headOnly);
         }
         body.draw(this.renderer, m);
-        this.impacts.draw(camera);
+        // late: the host draws `impacts` itself after its grass tufts (else they'd paint over the dust)
+        if (!late) this.impacts.draw(camera);
         this.renderer.reset();
     }
 

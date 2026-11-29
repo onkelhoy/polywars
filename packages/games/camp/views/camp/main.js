@@ -571,7 +571,7 @@ function drawRider(camera) {
         return { at: at(bar), axis: dir([side[0] - bar[0], side[1] - bar[1], side[2] - bar[2]]), palm: dir([0, -.7, -.7]) };
     });
     // drawSeated takes the hands [right, left]; grips are [left, right]
-    player.drawSeated(camera, seatM, { feet, knees, elbows: BIKE_ELBOWS.map(dir), hands: [grips[1], grips[0]], take: 0 }, seatCam);
+    player.drawSeated(camera, seatM, { feet, knees, elbows: BIKE_ELBOWS.map(dir), hands: [grips[1], grips[0]], take: 0 }, seatCam, true);
     if (player.down?.fixed) stowBack();
 }
 /** the rifle slung across the rider's back, muzzle up over the right shoulder (stow lays a gun flat: undo its turn + lift) */
@@ -591,7 +591,7 @@ function drawDriver(camera) {
     const dir = d => { const p = car.toWorld(d, undefined, 0); return [p[0], p[1], p[2]]; };
     const seatM = car.matrix(Matrix4.create()).multiply(Matrix4.create([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, s[0], s[1], s[2], 1]));
     const rim = hands ? hands.hands().map(h => { const p = car.toWorld(h.at); return { at: [p[0], p[1], p[2]], axis: dir(h.axis), palm: dir(h.palm) }; }) : [];
-    player.drawSeated(camera, seatM, { feet: FEET.map(at), knees: KNEES.map(at), elbows: ELBOWS.map(dir), hands: rim, take: smooth(taking) }, seatCam);
+    player.drawSeated(camera, seatM, { feet: FEET.map(at), knees: KNEES.map(at), elbows: ELBOWS.map(dir), hands: rim, take: smooth(taking) }, seatCam, true);
 }
 // the gun rides on the passenger seat (spec.passenger, else the seat mirrored); E leans over and takes it, then out
 let taking = -1, placing = false;
@@ -1006,7 +1006,7 @@ demo.draw = camera => {
     ambience.draw(camera);
     renderer.reset();
     if (!document.body.classList.contains('playing')) { demo.endOcclusion(); drawTufts(camera); weather.drawAfter(camera); drawGlass(); player.impacts.draw(camera); renderer.reset(); drawAir(camera); }
-    else if (driving) { drawDriver(camera); demo.endOcclusion(); drawTufts(camera); weather.drawAfter(camera); drawGlass(); drawAir(camera); }
+    else if (driving) { drawDriver(camera); demo.endOcclusion(); drawTufts(camera); weather.drawAfter(camera); drawGlass(); player.impacts.draw(camera); renderer.reset(); drawAir(camera); }
     // rain (+ lightning) after the grass tufts, before the glass and the first person hands (which clear the depth):
     // drawn in each branch above / in `worldDrawn`
     else player.draw(camera);
