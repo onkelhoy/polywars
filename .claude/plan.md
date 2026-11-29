@@ -14,17 +14,6 @@ Work the phases in order, the tasks in each phase top down. One line status afte
 
 ---
 
-## Phase 0b: owner checks (the owner plays these; fix what they report)
-- [ ] Mouse look feels like before. Flight: W nose down, S nose up, shift / ctrl throttle, mouse looks (menu option "mouse flies the plane").
-- [ ] Camp: bomber parked nose out on the apron, takes off; tank shots no longer kill the crew.
-- [ ] Town doors (E, solid when shut), bots open doors, houses sit on the ground, doorways walkable.
-- [ ] Bots: hold rifles, crouch behind cover, spread out, squads push to the outpost / airfield.
-- [ ] Military buildings stand on the ground and are solid; props block.
-- [ ] Jeep drives the roads, crew bails near you. Hunter mode (animals flee, predators attack, kill count). Online: host + join, bots / jeep / doors in sync.
-- [ ] Older rounds still marked "needs in-game check" in `facts.md` (camp, motorbike, tank, fighter, bomber, farm, weather, city, settlements, animals).
-
----
-
 ## Phase 1: package restructure
 Goal: folders say what a package is for; the owner can read one file to know what each package does. Package names (`@polywar/x`) stay unless a rename is listed.
 
@@ -178,8 +167,28 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - **Do**: script `tools/blender/packs/soldier-clips.py` that keys (on a copy, never saving the owner's blend unless asked): rifle walk, rifle run, crouch idle, crouch walk, aim stand / crouch, turn left / right, hit react, death fall (2). Then export to every soldier character glb. Replace the code crouch pose in `soldier.js` with the clip.
 - **Done when**: the clips play on bots in frontline / warfare; owner reviews and refines in Blender.
 
-### 5.3 [ ] Death + hits
-- Dead bots: ragdoll (`@polywar/ragdoll` HumanRagdoll) instead of laying flat; hits flinch (hit react clip).
+### 5.3 [ ] Kill = ragdoll
+- **Where**: `@polywar/ragdoll` (`HumanRagdoll`, already used for the player's knockdown), `soldier.js` (draw), `war.js` / `sync.js` (dead bots / remote players).
+- **Do**: on death the bot's body becomes a HumanRagdoll from its current pose + the hit's push (direction, round energy / blast); it settles and stays (sleep ~20 s like debris, cap ~30 bodies, oldest freeze). The rifle drops as debris. Online: the host sends the death push, every client runs its own ragdoll (no sync after).
+- **Done when**: shot bots fall by the hit's direction, blasted bots fly; no T-pose / flat bodies.
+
+### 5.4 [ ] Hit zones change the soldier (bots + player body)
+- **Where**: `@polywar/health` (zones head / torso / arms / legs / feet, `sever`, `mobility`), `@polywar/bots` (`pierce` picks the zone), `soldier.js`.
+- **Do**: per zone effects on bots: head = most kills; torso = slows, bleeds; arm hit = aim shakes, slower fire; both arms = drops the rifle; leg hit = limps (slow, clip with a limp: 5.2), both legs = crawls / down; a hit always flinches (hit react). Severed (rifle at close range, blasts): the hand or forearm comes off (hide the bones below the cut, scale ~0; the piece flies as a small debris body), the rest of that arm hangs limp (that arm's chain runs as a ragdoll chain from the shoulder while the body keeps animating; IK released). Same for a foot / lower leg: the soldier goes down. Blood: a dark decal + drip trail (impacts package) at the wound.
+- **Done when**: shooting each zone headless gives the listed effect; a severed forearm dangles.
+
+### 5.5 [ ] Bleeding out
+- **Do**: bots: bleeding (health already bleeds + clots) slows them, then they sit / lie down, then die (ragdoll from the slumped pose). Player: see 5.6.
+
+### 5.6 [ ] Shock vision for the player (bleeding, concussion, death)
+- **Where**: player screen effects (`@polywar/close-dark`, daze / blur / ringing in camp `grenades.js` + `health.js`, `Knockdown` out cold), renderer post pass.
+- **Do**:
+  - Bleeding: colour drains to grey as blood is lost; the image gets brighter and brighter (exposure up); dark creeping in the corners (vignette).
+  - Death: fade to very bright (white-out), not black.
+  - Knocked out: black while the eyes are shut (as now). On waking the eyes open on a super bright, washed out image that slowly settles (~6-10 s, eased: fast at first, slow at the end): eye light adaptation. Together with the ringing + motion blur already there = the concussion / shock feel.
+  - Brightness depends on the scene: the over-exposure scales with what you look at (average scene light), so at night it's only blurry / groggy, unless you look at a light (lamp, fire, flare, explosion, moon), which blooms hard.
+  - Bright light while dazed (or a near blast / staring at a lamp) raises the arm over the eyes: the reflex (7.12) — do 7.12 together with this.
+- **Done when**: three headless screenshots each (bleeding 50% / 90%, death, waking by day vs night) look as described; owner tunes.
 
 ---
 
@@ -206,7 +215,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [ ] 7.9 Stamina / breath (sway, hold breath, out of breath), stances (sit / prone, capsule height).
 - [ ] 7.10 Gun tuning: scopes floating on P14 (`mount` per gun), aperture sights notch, pistol-grip guns hold by KIND numbers, per gun hip / aim pose, pistol two hand hold, per gun hand frames.
 - [ ] 7.11 Assets: shot shell + 20 mm cases, Ithaca ejects down, `store.mjs` new store layout, downloads to import (~/Downloads Nov 14 list in `facts.md`).
-- [ ] 7.12 Grenades: in-game selector + slots; eye shield reflex (`@polywar/reflex`).
+- [ ] 7.12 Grenades: in-game selector + slots. Eye shield reflex (`@polywar/reflex`): forearm over the eyes on a bright thing (near blast = quick, staring at a lamp / sun ~1.5 s = slow), needs line of sight; do it with 5.6.
 - [ ] 7.13 Weapon editor: see fingers on the gun, grip per hand.
 - [ ] 7.14 Gun sounds: real recordings can replace sfx-gen files; OGG / fewer variants for Pages size.
 
@@ -235,6 +244,15 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 
 ## Phase 11: animals (owner-led)
 - [ ] 11.1 Owner tunes presets / rules; then models + clips, quadruped ragdoll weight, animals in camp / farm.
+
+## Owner checks (later: the owner doesn't want to check now; only when asked)
+- [ ] Mouse look feels like before. Flight: W nose down, S nose up, shift / ctrl throttle, mouse looks (menu option "mouse flies the plane").
+- [ ] Camp: bomber parked nose out on the apron, takes off; tank shots no longer kill the crew.
+- [ ] Town doors (E, solid when shut), bots open doors, houses sit on the ground, doorways walkable.
+- [ ] Bots: hold rifles, crouch behind cover, spread out, squads push to the outpost / airfield.
+- [ ] Military buildings stand on the ground and are solid; props block.
+- [ ] Jeep drives the roads, crew bails near you. Hunter mode (animals flee, predators attack, kill count). Online: host + join, bots / jeep / doors in sync.
+- [ ] Older rounds still marked "needs in-game check" in `facts.md` (camp, motorbike, tank, fighter, bomber, farm, weather, city, settlements, animals).
 
 ## Papit reports (tell the owner, don't patch)
 - `@papit/audio`: no master limiter / ducking, buses have no effect slot.
