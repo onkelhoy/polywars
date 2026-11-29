@@ -984,7 +984,9 @@ export class Player {
         const pts = c.weapon?.points as Record<string, Vec3> | undefined, m = c.model;
         const bolt = pts?.bolt ?? bonePoint(m, "bolt") ?? bonePoint(m, "action");
         const mag = pts?.mag ?? bonePoint(m, "mag");
-        c.paths = new GunHands({ kind: c.gun.spec.kind, action: c.gun.action as HandAction, points: { grip: h.grip, fore: h.fore, mag, magBottom: pts?.magBottom, bolt, eject: pts?.eject } });
+        c.paths = new GunHands({ kind: c.gun.spec.kind, action: c.gun.action as HandAction, points: { grip: h.grip, fore: h.fore, mag, magBottom: pts?.magBottom, bolt, eject: pts?.eject },
+            // weapon.json `points.pouchR` / `pouchL`: where the hands fetch mags / rounds (else a guess by the belt)
+            pouch: pts?.pouchR && pts?.pouchL ? [pts.pouchR, pts.pouchL] : undefined });
         c.pathsKey = key;
         return c.paths;
     }

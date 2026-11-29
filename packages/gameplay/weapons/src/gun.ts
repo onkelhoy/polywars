@@ -7,6 +7,9 @@ import type { Action, Barrel, Cue, GunEvent, GunSpec, Pull } from "./types";
  * No drawing, no input: the host calls `trigger(held)`, `aim(held)`, `reload()` and `update(dt)`.
  * `oncue` gets the moments of its work (shot, eject, bolt, magazine, ...) on time, by its `action`: sounds and shells hang on it.
  */
+/** seconds without a shot until the barrel is cold again (first shot flyer) */
+const COLD = 90;
+
 export class Gun {
     readonly spec: GunSpec;
     readonly action: Action;
@@ -139,7 +142,9 @@ export class Gun {
 
     /** A random direction in the spread cone around (0, 0, -1): [yaw, pitch] offsets, radians. */
     scatter(moving: number, steady = 1, random = Math.random): [number, number] {
-        const cone = this.spread(moving, steady), r = cone * Math.sqrt(random()), t = random() * Math.PI * 2;
+        // first shot flyer: a cold, clean barrel throws the first shot after a long rest a little off (~1.5 MOA more)
+        const cold = this.sinceShot > COLD ? .00045 : 0;
+        const cone = this.spread(moving, steady) + cold, r = cone * Math.sqrt(random()), t = random() * Math.PI * 2;
         this.bloom = Math.min(this.spec.bloom * 3, this.bloom + this.spec.bloom);
         return [Math.cos(t) * r, Math.sin(t) * r];
     }

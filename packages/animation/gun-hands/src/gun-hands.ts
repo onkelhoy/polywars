@@ -105,6 +105,8 @@ export type GunHandsOptions = {
     points: GunPoints;
     /** left handed: mirror x */
     left?: boolean;
+    /** where each hand fetches a new mag / rounds (gun space, [trigger, support] side), e.g. from the body's pouch bones */
+    pouch?: [Vec3, Vec3];
 };
 
 /** what feeds a gun, by its action + reload timeline */
@@ -130,7 +132,7 @@ export class GunHands {
             { at: fore, frame: pistol ? F.cup : F.fore, close: 1, weight: 0 },
         ];
         // pouches: belt front, each hand's own side, below and behind the grip
-        this.pouch = [add(p.grip, [.14, -.32, .12]), add(p.grip, [-.16, -.3, .05])];
+        this.pouch = options.pouch ?? [add(p.grip, [.14, -.32, .12]), add(p.grip, [-.16, -.3, .05])];
     }
 
     /** the normal hold (no action under way) */
