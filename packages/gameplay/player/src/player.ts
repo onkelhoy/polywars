@@ -738,6 +738,16 @@ export class Player {
             const [lo, hi] = carried!.zoom!; carried!.scope!.zoom = Math.max(lo, Math.min(hi, carried!.scope!.zoom * (wheel < 0 ? 1.15 : 1 / 1.15)));
         }
         if (pressed.has("r")) gun?.reload();
+        // zero steps (page up / down) through weapon.json `zeros` (default 100 m steps to the spec's range), a turret click each
+        if (carried && gun && (pressed.has("pageup") || pressed.has("pagedown")))
+        {
+            const steps = carried.weapon?.zeros ?? Array.from({ length: Math.max(1, 5) }, (_, i) => (i + 1) * 100);
+            const now = carried.zero ?? gun.spec.zero;
+            let i = steps.findIndex(z => z >= now - 1);
+            if (i < 0) i = steps.length - 1;
+            i = Math.max(0, Math.min(steps.length - 1, i + (pressed.has("pageup") ? 1 : -1)));
+            if (steps[i] !== now) { carried.zero = steps[i]; this.cue("safety", gun); }
+        }
         // O: the next scope on the gun (none -> scope-1 -> ... -> none)
         if (pressed.has("o") && carried)
         {
@@ -1187,7 +1197,8 @@ export class Player {
         const cam = camera.worldMatrix;
         r.begin({ viewMatrix: camera.viewMatrix, projectionMatrix: this.near, worldPosition: camera.worldPosition }, null);
         const world = Matrix4.create(Array.from(this.vm.world(cam)));
-        carried.model.draw(r, world);
+        // a scope on: the gun's iron sight parts hidden (nodes named iron* / sight*)
+        carried.model.draw(r, world, {}, carried.scopeModel || carried.scopeMesh ? { skip: ironParts(carried.model) } : undefined);
         // what the hands hold (a gun with its own `mag` bone moves its own mag)
         for (const h of this.handSample?.hands ?? [])
         {
@@ -1451,4 +1462,12 @@ function gunClip(model: Model, gun: Gun, rest?: string): [string | undefined, nu
     // rest: weapon.json `animation.rest` (e.g. `loaded`, hammer cocked), else frame 0
     if (rest && has(rest)) return [rest, 0];
     return [cycle ? "cycle" : has("shoot") ? "shoot" : undefined, 0];
+}
+
+const irons = new WeakMap<Model, string[]>();
+/** the iron sight parts of a gun model (hidden under a scope) */
+function ironParts(m: Model) {
+    let l = irons.get(m);
+    if (!l) irons.set(m, l = m.parts.map(p => p.name).filter(n => /^(iron|sight|front-sight|rear-sight)/i.test(n)));
+    return l;
 }

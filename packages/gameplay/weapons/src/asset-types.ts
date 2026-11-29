@@ -22,6 +22,8 @@ export type WeaponFile = {
         /** more than one barrel (the owner's `exit.bullet.L` / `.R`): each muzzle, in barrel order */
         barrels?: Vec3[];
     };
+    /** zero steps in metres (page up / down, a turret click each); default 100 .. 500 */
+    zeros?: number[];
     /** per gun clip timing (frames at `fps`); see `.claude/skills/map-gun` */
     animation?: GunAnimation;
     /** hand tuned aimed pose (range view `T`): iron sights; `aim@<scope id>` with that scope on */
