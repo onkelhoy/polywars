@@ -1,7 +1,7 @@
 # Plan
 
 ## Where we are
-Phase 0 (bugs) is done (flight W / S, camp bomber, tank self kill). Next: phase 1 (package restructure), task 1.1.
+Phase 0 (bugs) is done (flight W / S, camp bomber, tank self kill). Phase 1 (package restructure) is done: new folders, `PACKAGES.md`; lobby / room / share merge is in phase 3.1. Next: phase 2.
 Work the phases in order, the tasks in each phase top down. One line status after each task (`done task, n/total, next`).
 
 ## How to use this plan (read first)
@@ -11,42 +11,6 @@ Work the phases in order, the tasks in each phase top down. One line status afte
 - Check headless with playwright (see `facts.md` "Working notes"). Commit on `main` after each task (never a branch).
 - New packages only with `npm run create`. No new runtime deps outside papit without asking. Papit bugs: report to the owner, don't patch papit.
 - When a task is done: tick it `[x]` here. When a whole phase is done: move its useful notes to `facts.md`, delete the phase from this file.
-
----
-
-## Phase 1: package restructure
-Goal: folders say what a package is for; the owner can read one file to know what each package does. Package names (`@polywar/x`) stay unless a rename is listed.
-
-### 1.1 [x] PACKAGES.md
-- **Where**: new `PACKAGES.md` in the repo root.
-- **Do**: one line per package: name, folder, what it does (one sentence, plain words), headless or client. Read each package's README / `src/index.ts` to write it. Group by the new folders below (write the new folder even before moving).
-- **Done when**: every `packages/**/package.json` has a line.
-
-### 1.2 [ ] Move folders
-New layout (old folder -> new folder):
-| new folder | packages |
-| --- | --- |
-| `packages/games/` | training-camp (rename folder `camp`, keep name `@polywar/training-camp`), frontline (stays until phase 4 splits it), later: menu, session, explore, hunt, warfare |
-| `packages/gameplay/` | everything in `packages/gameplay/` (player, mover, viewmodel, weapons, ballistics, health, stress, bots, animal, vehicle, aircraft, doors) |
-| `packages/world/` | world, sites, ways, bridges, rail, settlement, city, castle, building-builder, backyard, farm, fence, military, props |
-| `packages/world/nature/` | terrain, hydrology, water, ecosystem, grass, weather (headless) |
-| `packages/render/` | everything in `packages/ui/viewport/` (renderer, viewport, viewport-camera, scatter, kit-draw, shadows, ssao, light, painterly, close-dark, 3d-asset-preview, gallery) |
-| `packages/render/materials/` | everything in `packages/render/materials/` (fog, grass-material, shading, terrain-material, textured) |
-| `packages/effects/` | everything in `packages/world/fx/` (explosion, impacts, debris, destruction, cloth, lightning) + smoke, craters, fireflies, precipitation, sky (from world/nature) |
-| `packages/audio/` | unchanged |
-| `packages/animation/` | unchanged (skeleton, ragdoll, gun-hands) |
-| `packages/content/` | `packages/library/` catalog, characters, nature-assets |
-| `packages/network/` | unchanged (net, ping) |
-| `packages/tools/` | everything in `packages/utils/` (destructible-bake, mesh-bake, sfx-gen, noise, sweep, pathfinding, placements) |
-| `packages/ui/` | gun-menu (from ui/game); lobby, room, share stay until 3.x merges them into menu |
-- **Do**: `git mv` one group at a time. After each group:
-  1. Fix relative paths inside the moved packages: `tsconfig.json` `extends`, `package.json` scripts, `views/**/index.html` script / import map paths (`../../../`), any `../../` asset paths. Folder depth changes break these.
-  2. Fix code that points into a package by path: `grep -rn "packages/<old>/" --include=*.{js,ts,mjs,html,json,md,py}` (tools/, bin/, views, CLAUDE.md, facts.md).
-  3. `npm install` at the root (workspaces glob `packages/**/*` already finds the new folders), `npm run build` in each moved package, restart the server.
-  4. Open one view of each moved package (playwright, no page errors) + camp + frontline play.
-- **Done when**: old folders `play/`, `library/`, `utils/`, `ui/viewport/`, `world/fx/` are gone, camp + frontline + 3 package views load without errors. Update the folder table in `CLAUDE.md` and `PACKAGES.md`.
-
-### 1.3 [ ] Merge lobby + room + share into the menu (do in phase 3.1, listed here so the restructure is complete)
 
 ---
 

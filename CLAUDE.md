@@ -24,18 +24,21 @@ One rule per folder; put a new package where its role says.
 
 | folder | holds |
 | --- | --- |
-| `packages/game/` | playable content: training-camp (later maps, modes) |
-| `packages/gameplay/` | gameplay systems: player, mover, viewmodel, weapons (specs, state, weapon.json data), ballistics, vehicle |
-| `packages/world/` | map generation: sites, bridges, rail, city, building-builder, ways (roads + meshes + trails), world (composer) |
-| `packages/world/nature/` | terrain, hydrology, water, ecosystem, grass, smoke (+ clouds) |
-| `packages/world/fx/` | explosion, impacts, debris |
-| `packages/audio/` | sound packages: weapon-audio, vehicle-audio, explosion-audio |
-| `packages/library/` | asset data: `catalog` (`@polywar/assets`, the one gallery of all assets), materials, characters, nature-assets |
-| `packages/ui/game/` | game UI (lobby, room, share) |
-| `packages/ui/viewport/` | viewing: viewport-camera (controllers), viewport (stage element), asset preview, gallery, renderer |
-| `packages/utils/` | offline/dev tools and pure helpers (bakers, exporters, noise) |
-| `packages/network/` | networking |
-| `packages/animation/` | skeleton: rigs, IK, clips, bone drawing |
+| `packages/games/` | playable content: camp (`@polywar/training-camp`), frontline (later menu, modes) |
+| `packages/gameplay/` | gameplay systems: player, mover, viewmodel, weapons, ballistics, health, stress, bots, animal, vehicle, aircraft, doors |
+| `packages/world/` | map generation: world (composer), sites, ways, bridges, rail, settlement, city, castle, building-builder, backyard, farm, fence, military, props |
+| `packages/world/nature/` | terrain, hydrology, water, ecosystem, grass, weather (headless) |
+| `packages/effects/` | explosion, impacts, debris, destruction, cloth, lightning, smoke (+ clouds), craters, fireflies, precipitation, sky |
+| `packages/render/` | drawing + viewing: renderer, viewport, viewport-camera, scatter, kit-draw, shadows, ssao, light, painterly, close-dark, asset preview, gallery |
+| `packages/render/materials/` | fog, grass-material, shading, terrain-material, textured |
+| `packages/audio/` | sound packages: weapon, vehicle, explosion, footstep, animal, weather, ambience audio |
+| `packages/content/` | asset data: `catalog` (`@polywar/assets`, the one gallery of all assets), characters, nature-assets |
+| `packages/ui/` | game UI: gun-menu, lobby, room, share |
+| `packages/tools/` | offline/dev tools and pure helpers (bakers, sfx-gen, noise, sweep, pathfinding, placements) |
+| `packages/network/` | networking (net, ping) |
+| `packages/animation/` | skeleton, ragdoll, gun-hands |
+
+One line per package: `PACKAGES.md`.
 
 Rule: headless logic and client-only parts (audio, drawing) stay in separate packages.
 

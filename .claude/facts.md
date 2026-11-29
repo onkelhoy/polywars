@@ -5,6 +5,7 @@ Sections "needs in-game check" are listed as owner checks in `plan.md` (phase 0b
 
 ## Working notes
 - Dev server: `node bin/start.mjs -- --port 4100`. Restart after new packages / deps (`npm install` first).
+- Folders: see `PACKAGES.md` (one line per package). After moving packages, a stale `package-lock.json` (old paths) breaks `npm install` with 404s: delete it and reinstall.
 - Packages are served from `lib/bundle.js`: after editing a package's `src/`, run `npm run build` inside that package. Game views (`views/*.js`) need no build.
 - Headless checks: a playwright script in the repo root, chromium with `--use-gl=angle --enable-unsafe-swiftshader`. Camp needs `#play` clicked before `player.input` exists. Frontline world takes ~20-60 s to load headless.
 - `Mover.place(x, z)` without a y puts the feet on the highest collider top (roofs): pass a y in tests.
