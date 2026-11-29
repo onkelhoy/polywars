@@ -1,18 +1,23 @@
 {
-  "name": "@polywar/ballistics",
-  "description": "Stepped bullets with gravity and drag, raycast against the world, hit callbacks.",
+  "name": "@polywar/stress",
+  "description": "Stress / panic meter: near blasts, bullet snaps, hits, close enemies push it up, it drains; config weights, onpanic callback.",
   "keywords": [
     "papit",
+    "web-component",
     "typescript",
-    "ballistics"
+    "stress"
   ],
   "version": "0.0.1",
   "scripts": {
     "build": "npx @papit/build -- --error --ancestors",
     "watch": "tsc -w",
     "start": "npx @papit/server --info --live",
+    "test": "npx playwright test -c tests/playwright.config.ts",
     "preversion": "papit-version",
-    "postversion": "papit-version"
+    "postversion": "papit-version",
+    "component": "npm create @papit -- --component",
+    "test:update-snapshots": "npx playwright test --update-snapshots -c tests/playwright.config.ts",
+    "test:chrome": "npm test -- --project=chromium"
   },
   "main": "./lib/bundle.js",
   "types": "./lib/bundle.d.ts",
@@ -34,14 +39,14 @@
     "registry": "https://registry.npmjs.org/"
   },
   "license": "MIT",
-  "homepage": "https://github.com/henry/polywar/tree/main/packages/play/ballistics",
+  "homepage": "https://github.com/henry/polywar/tree/main/packages/gameplay/stress",
   "bugs": {
     "url": "https://github.com/henry/polywar/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/henry/polywar.git",
-    "directory": "packages/play/ballistics"
+    "directory": "packages/gameplay/stress"
   },
   "sideEffects": true,
   "engines": {
@@ -49,8 +54,12 @@
   },
   "dependencies": {},
   "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "playwright": "1.64.1",
     "typescript": "5.9.3",
-    "@papit/theme": "*"
+    "@papit/theme": "*",
+    "@papit/translator": "*",
+    "@papit/codeblock": "*"
   },
   "browserslist": [
     "defaults",
@@ -60,7 +69,12 @@
   "papit": {
     "publish": true,
     "type": "browser",
-    "main": "bullets",
-    "htmlprefix": ""
+    "main": "stress",
+    "htmlprefix": "",
+    "components": {
+      "stress": {
+        "className": "Stress"
+      }
+    }
   }
 }

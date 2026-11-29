@@ -12,7 +12,7 @@ import { fileURLToPath } from "url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const GUNS_DIR = path.join(ROOT, "assets/models/weapons/guns");
-const { GUNS, actionOf, reloadCues, cycleCues } = await import(path.join(ROOT, "packages/play/weapons/lib/bundle.js"));
+const { GUNS, actionOf, reloadCues, cycleCues } = await import(path.join(ROOT, "packages/gameplay/weapons/lib/bundle.js"));
 const { GunHands, CALM } = await import(path.join(ROOT, "packages/animation/gun-hands/lib/bundle.js"));
 
 const args = process.argv.slice(2);

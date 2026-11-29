@@ -6,7 +6,7 @@ const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
 page.on("pageerror", e => console.log("pageerror:", e.message));
 page.on("console", m => { if (m.type() === "error") console.log("console:", m.text()); });
 if (character) await page.addInitScript(c => localStorage.setItem("polywar.character", c), character);
-await page.goto(`${base}/packages/play/player/views/range/?guns=${gun}`);
+await page.goto(`${base}/packages/gameplay/player/views/range/?guns=${gun}`);
 await page.waitForFunction(() => window.player?.carried?.length && window.player.bodyHolds, null, { timeout: 60000 });
 await page.click("#play");
 await page.waitForTimeout(1500);

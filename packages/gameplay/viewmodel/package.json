@@ -1,23 +1,18 @@
 {
-  "name": "@polywar/doors",
-  "description": "Door leaves: open / closed / locked, swing, collider while shut",
+  "name": "@polywar/viewmodel",
+  "description": "First person held gun: spring sway, walk bob, recoil kick, aim down sights, scope lens.",
   "keywords": [
     "papit",
-    "web-component",
     "typescript",
-    "doors"
+    "viewmodel"
   ],
   "version": "0.0.1",
   "scripts": {
     "build": "npx @papit/build -- --error --ancestors",
     "watch": "tsc -w",
     "start": "npx @papit/server --info --live",
-    "test": "npx playwright test -c tests/playwright.config.ts",
     "preversion": "papit-version",
-    "postversion": "papit-version",
-    "component": "npm create @papit -- --component",
-    "test:update-snapshots": "npx playwright test --update-snapshots -c tests/playwright.config.ts",
-    "test:chrome": "npm test -- --project=chromium"
+    "postversion": "papit-version"
   },
   "main": "./lib/bundle.js",
   "types": "./lib/bundle.d.ts",
@@ -39,27 +34,31 @@
     "registry": "https://registry.npmjs.org/"
   },
   "license": "MIT",
-  "homepage": "https://github.com/henry/polywar/tree/main/packages/play/doors",
+  "homepage": "https://github.com/henry/polywar/tree/main/packages/gameplay/viewmodel",
   "bugs": {
     "url": "https://github.com/henry/polywar/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/henry/polywar.git",
-    "directory": "packages/play/doors"
+    "directory": "packages/gameplay/viewmodel"
   },
   "sideEffects": true,
   "engines": {
     "node": ">=18"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@papit/game-engine": "*",
+    "@papit/game-mesh": "*",
+    "@papit/vector": "*"
+  },
   "devDependencies": {
-    "@playwright/test": "1.64.1",
-    "playwright": "1.64.1",
     "typescript": "5.9.3",
     "@papit/theme": "*",
-    "@papit/translator": "*",
-    "@papit/codeblock": "*"
+    "@polywar/viewport": "*",
+    "@polywar/renderer": "*",
+    "@polywar/weapons": "*",
+    "@papit/matrix": "*"
   },
   "browserslist": [
     "defaults",
@@ -69,12 +68,7 @@
   "papit": {
     "publish": true,
     "type": "browser",
-    "main": "doors",
-    "htmlprefix": "",
-    "components": {
-      "doors": {
-        "className": "Doors"
-      }
-    }
+    "main": "viewmodel",
+    "htmlprefix": ""
   }
 }

@@ -25,7 +25,7 @@ One rule per folder; put a new package where its role says.
 | folder | holds |
 | --- | --- |
 | `packages/game/` | playable content: training-camp (later maps, modes) |
-| `packages/play/` | gameplay systems: player, mover, viewmodel, weapons (specs, state, weapon.json data), ballistics, vehicle |
+| `packages/gameplay/` | gameplay systems: player, mover, viewmodel, weapons (specs, state, weapon.json data), ballistics, vehicle |
 | `packages/world/` | map generation: sites, bridges, rail, city, building-builder, ways (roads + meshes + trails), world (composer) |
 | `packages/world/nature/` | terrain, hydrology, water, ecosystem, grass, smoke (+ clouds) |
 | `packages/world/fx/` | explosion, impacts, debris |

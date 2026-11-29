@@ -1,10 +1,10 @@
 {
-  "name": "@polywar/vehicle",
-  "description": "Raycast wheel vehicle on a rigidbody chassis: soft suspension, tyre grip, engine, brakes, steering.",
+  "name": "@polywar/mover",
+  "description": "Capsule character controller: walk, run, jump, slope limit (slide), steps, on any ground height + colliders.",
   "keywords": [
     "papit",
     "typescript",
-    "vehicle"
+    "mover"
   ],
   "version": "0.0.1",
   "scripts": {
@@ -34,35 +34,27 @@
     "registry": "https://registry.npmjs.org/"
   },
   "license": "MIT",
-  "homepage": "https://github.com/henry/polywar/tree/main/packages/play/vehicle",
+  "homepage": "https://github.com/henry/polywar/tree/main/packages/gameplay/mover",
   "bugs": {
     "url": "https://github.com/henry/polywar/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/henry/polywar.git",
-    "directory": "packages/play/vehicle"
+    "directory": "packages/gameplay/mover"
   },
   "sideEffects": true,
   "engines": {
     "node": ">=18"
   },
-  "dependencies": {
-    "@papit/rigidbody": "*",
-    "@papit/vector": "*",
-    "@papit/quaternion": "*",
-    "@papit/matrix": "*"
-  },
+  "dependencies": {},
   "devDependencies": {
     "typescript": "5.9.3",
     "@papit/theme": "*",
     "@polywar/viewport": "*",
     "@polywar/renderer": "*",
     "@papit/game-mesh": "*",
-    "@papit/game-engine": "*",
-    "@polywar/vehicle-audio": "*",
-    "@papit/audio": "*",
-    "@polywar/impacts": "*"
+    "@papit/matrix": "*"
   },
   "browserslist": [
     "defaults",
@@ -72,7 +64,7 @@
   "papit": {
     "publish": true,
     "type": "browser",
-    "main": "vehicle",
+    "main": "mover",
     "htmlprefix": ""
   }
 }

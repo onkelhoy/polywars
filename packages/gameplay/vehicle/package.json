@@ -1,10 +1,10 @@
 {
-  "name": "@polywar/player",
-  "description": "Playable character: mover + viewmodel + weapons tied together, first person, and the range view.",
+  "name": "@polywar/vehicle",
+  "description": "Raycast wheel vehicle on a rigidbody chassis: soft suspension, tyre grip, engine, brakes, steering.",
   "keywords": [
     "papit",
     "typescript",
-    "player"
+    "vehicle"
   ],
   "version": "0.0.1",
   "scripts": {
@@ -34,46 +34,35 @@
     "registry": "https://registry.npmjs.org/"
   },
   "license": "MIT",
-  "homepage": "https://github.com/henry/polywar/tree/main/packages/play/player",
+  "homepage": "https://github.com/henry/polywar/tree/main/packages/gameplay/vehicle",
   "bugs": {
     "url": "https://github.com/henry/polywar/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/henry/polywar.git",
-    "directory": "packages/play/player"
+    "directory": "packages/gameplay/vehicle"
   },
   "sideEffects": true,
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
-    "@papit/game-engine": "*",
-    "@papit/game-mesh": "*",
-    "@papit/matrix": "*",
-    "@polywar/mover": "*",
-    "@polywar/weapons": "*",
-    "@polywar/ballistics": "*",
-    "@polywar/impacts": "*",
-    "@polywar/viewmodel": "*",
-    "@polywar/renderer": "*",
-    "@polywar/characters": "*",
-    "@papit/audio": "*",
     "@papit/rigidbody": "*",
-    "@polywar/weapon-audio": "*",
-    "@polywar/debris": "*",
-    "@papit/quaternion": "*",
     "@papit/vector": "*",
-    "@polywar/ragdoll": "*",
-    "@polywar/gun-hands": "*",
-    "@polywar/stress": "*"
+    "@papit/quaternion": "*",
+    "@papit/matrix": "*"
   },
   "devDependencies": {
     "typescript": "5.9.3",
     "@papit/theme": "*",
     "@polywar/viewport": "*",
+    "@polywar/renderer": "*",
+    "@papit/game-mesh": "*",
     "@papit/game-engine": "*",
-    "@papit/rigidbody": "*"
+    "@polywar/vehicle-audio": "*",
+    "@papit/audio": "*",
+    "@polywar/impacts": "*"
   },
   "browserslist": [
     "defaults",
@@ -83,7 +72,7 @@
   "papit": {
     "publish": true,
     "type": "browser",
-    "main": "player",
+    "main": "vehicle",
     "htmlprefix": ""
   }
 }

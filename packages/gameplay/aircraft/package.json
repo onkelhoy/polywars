@@ -1,10 +1,10 @@
 {
-  "name": "@polywar/mover",
-  "description": "Capsule character controller: walk, run, jump, slope limit (slide), steps, on any ground height + colliders.",
+  "name": "@polywar/aircraft",
+  "description": "Fixed wing flight model on @papit/rigidbody: thrust, lift, drag, stall, control surfaces, wind",
   "keywords": [
     "papit",
     "typescript",
-    "mover"
+    "aircraft"
   ],
   "version": "0.0.1",
   "scripts": {
@@ -34,27 +34,28 @@
     "registry": "https://registry.npmjs.org/"
   },
   "license": "MIT",
-  "homepage": "https://github.com/henry/polywar/tree/main/packages/play/mover",
+  "homepage": "https://github.com/henry/polywar/tree/main/packages/gameplay/aircraft",
   "bugs": {
     "url": "https://github.com/henry/polywar/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/henry/polywar.git",
-    "directory": "packages/play/mover"
+    "directory": "packages/gameplay/aircraft"
   },
   "sideEffects": true,
   "engines": {
     "node": ">=18"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@papit/vector": "*",
+    "@polywar/vehicle": "*"
+  },
   "devDependencies": {
     "typescript": "5.9.3",
     "@papit/theme": "*",
-    "@polywar/viewport": "*",
-    "@polywar/renderer": "*",
-    "@papit/game-mesh": "*",
-    "@papit/matrix": "*"
+    "@papit/translator": "*",
+    "@papit/codeblock": "*"
   },
   "browserslist": [
     "defaults",
@@ -64,7 +65,7 @@
   "papit": {
     "publish": true,
     "type": "browser",
-    "main": "mover",
+    "main": "aircraft",
     "htmlprefix": ""
   }
 }

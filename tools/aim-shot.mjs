@@ -6,7 +6,7 @@ const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=sw
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 page.on("pageerror", e => console.log("pageerror:", e.message));
 page.on("console", m => { if (m.type() === "error") console.log("console:", m.text()); });
-await page.goto(`${base}/packages/play/player/views/range/?guns=${list}`);
+await page.goto(`${base}/packages/gameplay/player/views/range/?guns=${list}`);
 await page.waitForFunction(() => window.player?.carried?.length, null, { timeout: 60000 });
 await page.click("#play");
 await page.waitForTimeout(1500);

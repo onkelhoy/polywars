@@ -27,7 +27,7 @@ New layout (old folder -> new folder):
 | new folder | packages |
 | --- | --- |
 | `packages/games/` | training-camp (rename folder `camp`, keep name `@polywar/training-camp`), frontline (stays until phase 4 splits it), later: menu, session, explore, hunt, warfare |
-| `packages/gameplay/` | everything in `packages/play/` (player, mover, viewmodel, weapons, ballistics, health, stress, bots, animal, vehicle, aircraft, doors) |
+| `packages/gameplay/` | everything in `packages/gameplay/` (player, mover, viewmodel, weapons, ballistics, health, stress, bots, animal, vehicle, aircraft, doors) |
 | `packages/world/` | world, sites, ways, bridges, rail, settlement, city, castle, building-builder, backyard, farm, fence, military, props |
 | `packages/world/nature/` | terrain, hydrology, water, ecosystem, grass, weather (headless) |
 | `packages/render/` | everything in `packages/ui/viewport/` (renderer, viewport, viewport-camera, scatter, kit-draw, shadows, ssao, light, painterly, close-dark, 3d-asset-preview, gallery) |

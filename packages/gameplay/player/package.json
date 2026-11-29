@@ -1,23 +1,18 @@
 {
-  "name": "@polywar/bots",
-  "description": "Soldier bots (headless): guards, patrols, scouts, allies; see / hear, chase, take cover, shoot; areas to hold",
+  "name": "@polywar/player",
+  "description": "Playable character: mover + viewmodel + weapons tied together, first person, and the range view.",
   "keywords": [
     "papit",
-    "web-component",
     "typescript",
-    "bots"
+    "player"
   ],
   "version": "0.0.1",
   "scripts": {
     "build": "npx @papit/build -- --error --ancestors",
     "watch": "tsc -w",
     "start": "npx @papit/server --info --live",
-    "test": "npx playwright test -c tests/playwright.config.ts",
     "preversion": "papit-version",
-    "postversion": "papit-version",
-    "component": "npm create @papit -- --component",
-    "test:update-snapshots": "npx playwright test --update-snapshots -c tests/playwright.config.ts",
-    "test:chrome": "npm test -- --project=chromium"
+    "postversion": "papit-version"
   },
   "main": "./lib/bundle.js",
   "types": "./lib/bundle.d.ts",
@@ -39,30 +34,46 @@
     "registry": "https://registry.npmjs.org/"
   },
   "license": "MIT",
-  "homepage": "https://github.com/henry/polywar/tree/main/packages/play/bots",
+  "homepage": "https://github.com/henry/polywar/tree/main/packages/gameplay/player",
   "bugs": {
     "url": "https://github.com/henry/polywar/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/henry/polywar.git",
-    "directory": "packages/play/bots"
+    "directory": "packages/gameplay/player"
   },
   "sideEffects": true,
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
+    "@papit/game-engine": "*",
+    "@papit/game-mesh": "*",
+    "@papit/matrix": "*",
     "@polywar/mover": "*",
-    "@polywar/health": "*"
+    "@polywar/weapons": "*",
+    "@polywar/ballistics": "*",
+    "@polywar/impacts": "*",
+    "@polywar/viewmodel": "*",
+    "@polywar/renderer": "*",
+    "@polywar/characters": "*",
+    "@papit/audio": "*",
+    "@papit/rigidbody": "*",
+    "@polywar/weapon-audio": "*",
+    "@polywar/debris": "*",
+    "@papit/quaternion": "*",
+    "@papit/vector": "*",
+    "@polywar/ragdoll": "*",
+    "@polywar/gun-hands": "*",
+    "@polywar/stress": "*"
   },
   "devDependencies": {
-    "@playwright/test": "1.64.1",
-    "playwright": "1.64.1",
     "typescript": "5.9.3",
     "@papit/theme": "*",
-    "@papit/translator": "*",
-    "@papit/codeblock": "*"
+    "@polywar/viewport": "*",
+    "@papit/game-engine": "*",
+    "@papit/rigidbody": "*"
   },
   "browserslist": [
     "defaults",
@@ -72,12 +83,7 @@
   "papit": {
     "publish": true,
     "type": "browser",
-    "main": "bots",
-    "htmlprefix": "",
-    "components": {
-      "bots": {
-        "className": "Bots"
-      }
-    }
+    "main": "player",
+    "htmlprefix": ""
   }
 }

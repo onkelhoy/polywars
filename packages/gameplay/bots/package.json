@@ -1,19 +1,23 @@
 {
-  "name": "@polywar/animal",
-  "description": "Animal brain: presets with ranges, live modifiers, needs, senses, herds / packs / schools, steering, distance detail",
+  "name": "@polywar/bots",
+  "description": "Soldier bots (headless): guards, patrols, scouts, allies; see / hear, chase, take cover, shoot; areas to hold",
   "keywords": [
     "papit",
-    "animal",
-    "ai",
-    "behaviour"
+    "web-component",
+    "typescript",
+    "bots"
   ],
   "version": "0.0.1",
   "scripts": {
     "build": "npx @papit/build -- --error --ancestors",
     "watch": "tsc -w",
     "start": "npx @papit/server --info --live",
+    "test": "npx playwright test -c tests/playwright.config.ts",
     "preversion": "papit-version",
-    "postversion": "papit-version"
+    "postversion": "papit-version",
+    "component": "npm create @papit -- --component",
+    "test:update-snapshots": "npx playwright test --update-snapshots -c tests/playwright.config.ts",
+    "test:chrome": "npm test -- --project=chromium"
   },
   "main": "./lib/bundle.js",
   "types": "./lib/bundle.d.ts",
@@ -35,40 +39,30 @@
     "registry": "https://registry.npmjs.org/"
   },
   "license": "MIT",
-  "homepage": "https://github.com/henry/polywar/tree/main/packages/play/animal",
+  "homepage": "https://github.com/henry/polywar/tree/main/packages/gameplay/bots",
   "bugs": {
     "url": "https://github.com/henry/polywar/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/henry/polywar.git",
-    "directory": "packages/play/animal"
+    "directory": "packages/gameplay/bots"
   },
   "sideEffects": true,
   "engines": {
     "node": ">=18"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@polywar/mover": "*",
+    "@polywar/health": "*"
+  },
   "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "playwright": "1.64.1",
     "typescript": "5.9.3",
     "@papit/theme": "*",
-    "@polywar/viewport": "*",
-    "@polywar/renderer": "*",
-    "@polywar/terrain": "*",
-    "@polywar/terrain-material": "*",
-    "@papit/game-mesh": "*",
-    "@papit/game-engine": "*",
-    "@papit/matrix": "*",
-    "@polywar/player": "*",
-    "@polywar/ballistics": "*",
-    "@polywar/explosion": "*",
-    "@polywar/characters": "*",
-    "@polywar/world": "*",
-    "@polywar/nature-assets": "*",
-    "@polywar/water": "*",
-    "@polywar/ragdoll": "*",
-    "@polywar/animal-audio": "*",
-    "@papit/audio": "*"
+    "@papit/translator": "*",
+    "@papit/codeblock": "*"
   },
   "browserslist": [
     "defaults",
@@ -78,6 +72,12 @@
   "papit": {
     "publish": true,
     "type": "browser",
-    "main": "animal"
+    "main": "bots",
+    "htmlprefix": "",
+    "components": {
+      "bots": {
+        "className": "Bots"
+      }
+    }
   }
 }

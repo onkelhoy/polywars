@@ -1,10 +1,10 @@
 {
-  "name": "@polywar/weapons",
-  "description": "Gun specs and state: magazine, fire rate, reload, spread (hip, aimed, moving, bloom), recoil, zeroing.",
+  "name": "@polywar/ballistics",
+  "description": "Stepped bullets with gravity and drag, raycast against the world, hit callbacks.",
   "keywords": [
     "papit",
     "typescript",
-    "weapons"
+    "ballistics"
   ],
   "version": "0.0.1",
   "scripts": {
@@ -34,28 +34,23 @@
     "registry": "https://registry.npmjs.org/"
   },
   "license": "MIT",
-  "homepage": "https://github.com/henry/polywar/tree/main/packages/play/weapons",
+  "homepage": "https://github.com/henry/polywar/tree/main/packages/gameplay/ballistics",
   "bugs": {
     "url": "https://github.com/henry/polywar/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/henry/polywar.git",
-    "directory": "packages/play/weapons"
+    "directory": "packages/gameplay/ballistics"
   },
   "sideEffects": true,
   "engines": {
     "node": ">=18"
   },
-  "dependencies": {
-    "@papit/game-engine": "*",
-    "@papit/matrix": "*",
-    "@polywar/renderer": "*"
-  },
+  "dependencies": {},
   "devDependencies": {
     "typescript": "5.9.3",
-    "@papit/theme": "*",
-    "@polywar/3d-asset-preview": "*"
+    "@papit/theme": "*"
   },
   "browserslist": [
     "defaults",
@@ -65,7 +60,7 @@
   "papit": {
     "publish": true,
     "type": "browser",
-    "main": "gun",
+    "main": "bullets",
     "htmlprefix": ""
   }
 }

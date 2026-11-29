@@ -55,6 +55,6 @@ Ask the owner for anything you can't read off the clips (which frame the shell f
 ## 5. Wire + check
 - <id>.weapon.json: `sounds` set exists under `assets/audio/effects/weapons/` (else the gun is silent), `points` present (else `tools/blender/packs/weapon-points.py`).
 - Owner's empties `exit.bullet` / `exit.barrel` (muzzle, bullet out along its -z / bore) and `exit.shell` (case out): read them into weapon.json `points.muzzle` / `points.eject` (they win over guessed points). Missing: ask.
-- `packages/play/weapons/src/specs.ts` has the gun.
+- `packages/gameplay/weapons/src/specs.ts` has the gun.
 - Toggled / layered clips only move their own bones (`Model.layer`).
 - Tell the owner what to try in the shooting range.
