@@ -12,7 +12,8 @@ import { WeatherAudio } from '@polywar/weather-audio';
  * Console: `weather.set({ hour, wetness, storm, speed, day })`.
  */
 /** `cover(x, y, z)`: top surface below (roofs, vehicles, trees), rain stops there */
-export function campWeather({ layer, renderer, mixer, ground, blast, cover }) {
+/** `surfaces`: materials that get `wetness` / `snowCover` (terrain, grass) */
+export function campWeather({ layer, renderer, mixer, ground, blast, cover, surfaces = [] }) {
     const q = new URLSearchParams(location.search);
     const mode = q.get('weather');
     const climate = { temperature: mode === 'snow' ? .15 : .55, moisture: .5 };
@@ -65,6 +66,7 @@ export function campWeather({ layer, renderer, mixer, ground, blast, cover }) {
             slant[0] += (w.wind[0] * .4 - slant[0]) * f; slant[1] += (w.wind[1] * .4 - slant[1]) * f;
             Object.assign(rain.state, { intensity: k, snow: w.snow, wind: [...slant], temperature: climate.temperature });
             rain.update(dt);
+            for (const m of surfaces) { m.wetness = rain.wetness; m.snowCover = rain.snowCover; }
             // sound only for rain you can see (the beds rise with √rain: a trace was loud)
             const heard = Math.max(0, (k - .12) / .88) * .5;
             Object.assign(sound.state, { rain: w.snow ? 0 : heard, snow: w.snow ? heard : 0, wind: Math.min(1, Math.max(0, w.cover - .3) * .5 + storm * .5), surfaces: { ground: 1, leaves: .3 }, under, inside });

@@ -172,7 +172,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [ ] 7.2 weapon.json `hands` per gun picks pose + placement (hand editor, key H: side silhouette, drag hand circles, elbow / shoulder per pose, export with `npm run aim`).
 - [ ] 7.3 Mag switch / bolt / slide hands follow the reload cues; per gun hand clips (5b) where the owner animates them.
 - [ ] 7.4 Arms-grip 5: drop box arms, mag / bullet grab, pockets, first shot flyer (grab animation: owner designs).
-- [ ] 7.5 Gun animation map: rename gun files to `<id>.model.blend` / `<id>.model.glb` / `<id>.weapon.json`, `animation` block in the WeaponFile type, player reads clips / cues / points from it, write it for kar98k, arisaka-type-99, beretta-m1951, mp40.
+- [x] 7.5 Gun animation map: rename gun files to `<id>.model.blend` / `<id>.model.glb` / `<id>.weapon.json`, `animation` block in the WeaponFile type, player reads clips / cues / points from it, write it for kar98k, arisaka-type-99, beretta-m1951, mp40.
 - [ ] 7.6 Scope / zero: replan (default scope hides iron sights, tilting shoots high, zero steps by key per gun, in-game turret clicks).
 - [ ] 7.7 Elbow lag, recoil control from fatigue / wounds, two hand grip steadier, muzzle flash shape (star / cone).
 - [ ] 7.8 Third person camera (body + gun in hand), loadout screen (character, attachments, guns) — goes into the menu (phase 3) when done.
@@ -184,7 +184,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [ ] 7.14 Gun sounds: real recordings can replace sfx-gen files; OGG / fewer variants for Pages size.
 
 ## Phase 8: effects, sky, weather
-- [ ] 8.1 Wet / snowy ground on terrain + grass materials (`Precipitation.wetness` / `snowCover`).
+- [x] 8.1 Wet / snowy ground on terrain + grass materials (`Precipitation.wetness` / `snowCover`).
 - [ ] 8.2 Roofs / tents give `under` in WeatherAudio; rain stops under roofs.
 - [ ] 8.3 World tones per time / weather; storm towers (cumulonimbus + anvil); light fog (distance + height).
 - [ ] 8.4 Explosion: own package composing smoke + debris + shock waves; ground blast side heavy, volcano debris, shock rings; knockdown poses by situation; shake through optics; ragdoll fall on big pushes. Ref GIF (dribbble 21023971), screenshot 2026-11-20 22.50.17.

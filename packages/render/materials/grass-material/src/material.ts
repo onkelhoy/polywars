@@ -74,6 +74,9 @@ export function linear(hex: string): [number, number, number] {
  */
 export class GrassMaterial {
     readonly gl: WebGL2RenderingContext;
+    /** 0..1 weather (feed `Precipitation.wetness` / `snowCover`) */
+    wetness = 0;
+    snowCover = 0;
     private o: GrassLook;
     private tufts?: Program;
     private groundProgram?: Program;
@@ -224,6 +227,8 @@ export class GrassMaterial {
         gl.uniform1f(u("softBands"), o.softBands);
         gl.uniform1f(u("wrap"), o.lighting.wrap);
         gl.uniform1f(u("steepness"), o.lighting.steepness);
+        gl.uniform1f(u("wetness"), this.wetness);
+        gl.uniform1f(u("snowCover"), this.snowCover);
         const c = o.clouds;
         gl.uniform1i(u("clouds"), c ? 1 : 0);
         gl.uniform1f(u("cloudTime"), time);

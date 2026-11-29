@@ -109,6 +109,7 @@ uniform vec3 wash; // rim, warmth, grain
 uniform float pixel; // metres per paint pixel (0: smooth)
 uniform vec2 range;
 uniform int debug;
+uniform float wetness, snowCover; // weather: wet ground darker + sheen, snow lies on flat ground
 uniform float burn; // a scorched part (a crater's bowl, drawPart): towards burnt earth
 ${COMMON}
 out vec4 outColor;
@@ -220,6 +221,18 @@ void main() {
     }
 
     c = mix(c, vec3(.06, .05, .04), burn);
+    // weather: wet darkens (puddle patches darker), snow settles on the flatter ground in patches
+    float sheen = 0.0;
+    if (!far && wetness > 0.0) {
+        float pud = step(.62, fbm(cell * .15 + 31.7)) * (1.0 - smoothstep(.05, .15, slope));
+        c *= 1.0 - wetness * (.3 + .25 * pud);
+        sheen = wetness * pud * .25;
+    }
+    if (snowCover > 0.0) {
+        float lie = far ? 1.0 : 1.0 - smoothstep(.35, .55, slope);
+        float cov = step(1.0 - snowCover, fbm(cell * .08 + 13.1) * .6 + snowCover * .55) * lie;
+        c = mix(c, snowColor, cov);
+    }
 
     if (debug == 1) c = palette[biome];
     else if (debug == 2) c = ramp(clamp((vWorld.y - range.x) / max(range.y - range.x, 1e-3), 0.0, 1.0));
@@ -240,7 +253,7 @@ void main() {
     if (wet > 0.0 && debug == 0) {
         c = mix(c, c * underColorAt(wet) * 1.4, 1.0 - exp(-wet * .25));
     }
-    vec3 shaded = debug == 0 ? lit(c, n, vWorld, 0.0) : c * (.55 + .45 * max(dot(n, normalize(sunDirection)), 0.0));
+    vec3 shaded = debug == 0 ? lit(c, n, vWorld, sheen * pow(max(dot(reflect(normalize(vWorld - eye), n), normalize(sunDirection)), 0.0), 24.0)) : c * (.55 + .45 * max(dot(n, normalize(sunDirection)), 0.0));
     outColor = vec4(pow(shaded, vec3(1.0 / 2.2)), 1.0);
 }`;
 

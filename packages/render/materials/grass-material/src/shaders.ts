@@ -14,6 +14,7 @@ uniform vec3 patchColor[2];
 uniform vec3 patchNoise[2]; // scale, threshold, softness
 uniform float bands, softBands, wrap, steepness;
 uniform bool clouds;
+uniform float wetness, snowCover; // weather: darker when wet, white tips under snow
 uniform vec2 cloudDirection;
 uniform float cloudScale, cloudSpeed, cloudHeight, cloudContrast, cloudThreshold, cloudMin, cloudDiverge;
 
@@ -69,6 +70,8 @@ float toon(float d) {
 vec4 shade(vec3 albedo, vec3 n, vec3 lightAt, vec3 world) {
     float d = (dot(n, normalize(sunDirection)) + wrap) * steepness;
     if (clouds) d = min(d, cloudLight(lightAt));
+    albedo *= 1.0 - wetness * .3;
+    albedo = mix(albedo, vec3(.85, .88, .92), snowCover * clamp(n.y * .5 + .6, 0.0, 1.0) * .85);
     vec3 hemi = mix(ground, sky, n.y * .5 + .5) * ambient;
     vec3 lit = albedo * (hemi + sunColor * sunStrength * toon(d) * (1.0 - shadowAt(world, n)));
     return vec4(pow(applyFog(lit, world, eye), vec3(1.0 / 2.2)), 1.0);

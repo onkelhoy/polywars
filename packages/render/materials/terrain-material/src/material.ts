@@ -65,6 +65,9 @@ export class TerrainMaterial {
     private coverTex?: { texture: WebGLTexture; size: number };
     /** the cover map last given (CPU side: `coverAt` reads it) */
     coverData: CoverMap | null = null;
+    /** 0..1 weather on the ground (feed `Precipitation.wetness` / `snowCover`) */
+    wetness = 0;
+    snowCover = 0;
 
     /** Programs come from the layer (async); `useGround` returns false until they are linked. */
     constructor(readonly layer: Layer3D, look: Partial<TerrainLook> = {}) {
@@ -296,6 +299,8 @@ export class TerrainMaterial {
         gl.uniform1f(u("bands"), o.bands);
         gl.uniform1f(u("wrap"), o.lighting.wrap);
         gl.uniform1f(u("steepness"), o.lighting.steepness);
+        gl.uniform1f(u("wetness"), this.wetness);
+        gl.uniform1f(u("snowCover"), this.snowCover);
     }
 
     /** render the fbm once into an R8 texture (mirrored repeat: no seams) */
