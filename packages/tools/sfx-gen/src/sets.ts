@@ -1,6 +1,6 @@
 import { brass, PARTS, part, RATE, SCENES, shot, SURFACES, target } from "./recipes";
 import type { GunVoice } from "./types";
-import { BOOM_SCENES, boom, tinnitus, type BoomSize } from "./explosions";
+import { BOOM_SCENES, boom, cannon, tinnitus, type BoomSize } from "./explosions";
 
 /** sound name -> its variants (samples at `RATE`) */
 export type SoundSet = Record<string, Float32Array[]>;
@@ -37,5 +37,7 @@ export function explosionSet(variants = 2): SoundSet {
     for (const size of ["small", "big"] as BoomSize[])
         for (const scene of BOOM_SCENES) set[`${size}-${scene}`] = Array.from({ length: variants }, (_, i) => boom(size, scene, hash(`boom/${size}/${scene}/${i}`)));
     set.ring = [tinnitus(hash("ring"))];
+    // tank gun (75 mm): 3 variants each
+    for (const scene of ["near", "far"] as const) set[`cannon-${scene}`] = Array.from({ length: 3 }, (_, i) => cannon(scene, hash(`cannon/${scene}/${i}`)));
     return set;
 }

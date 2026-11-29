@@ -92,6 +92,28 @@ export function boom(size: BoomSize, scene: BoomScene, seed: number) {
     return finish(out, r, scene.startsWith("near") ? .95 : scene === "far" ? .7 : .5, .2);
 }
 
+/**
+ * A 75 mm tank gun shot: a sharp supersonic crack, a deep boom with a sub drop, a long rolling tail (echoes off the land).
+ * `near`: at the gun; `far`: past ~400 m (crack dulled, boom and tail left).
+ */
+export function cannon(scene: "near" | "far", seed: number) {
+    const rnd = random(seed), r = RATE, near = scene === "near", out = seconds(near ? 4.5 : 5.5);
+    // crack: very short, bright, a touch of ring
+    const crack = noise(seconds(.03), r, rnd, 0, .03, ad(.0001, .004 + rnd() * .002), 1.5);
+    mix(out, biquad(biquad(crack, r, "highpass", 1800), r, "highpass", 1800), 0, r, near ? 1 : .15);
+    // boom: low body + sub ring dropping
+    const body = noise(seconds(1.2), r, rnd, 0, 1.2, ad(.002, .16 + rnd() * .05), 1.2);
+    mix(out, low(body, near ? 700 : 320), .001, r);
+    ring(out, r, .001, 62 + rnd() * 10, .45, 1.4, 24, .2);
+    // tail: rolling low noise and a few late echoes
+    const tail = noise(seconds(4), r, rnd, 0, 4, ad(.12, near ? 1.1 : 1.6), .55);
+    mix(out, low(tail, near ? 200 : 140), .03, r);
+    const echo = low(body, 260);
+    for (let k = 0, t = .35 + rnd() * .3; k < 4; k++, t += .3 + rnd() * .5) mix(out, echo, t, r, .35 - k * .07);
+    saturate(out, near ? 2.6 : 1.6);
+    return finish(out, r, near ? .95 : .7, .2);
+}
+
 /** ears ringing after a close blast: a high whine that fades */
 export function tinnitus(seed: number) {
     const rnd = random(seed), out = seconds(5), f = 3600 + rnd() * 900;

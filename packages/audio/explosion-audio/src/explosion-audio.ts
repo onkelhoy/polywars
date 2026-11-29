@@ -48,12 +48,14 @@ export class ExplosionAudio {
     }
 
     /** a blast of `power` kg TNT at `at` */
-    /** `deep`: lower, heavier, a long rumble after (a tank gun, a shell): scarier than its size */
-    play(at: ArrayLike<number>, power: number, options: { deep?: boolean } = {}) {
+    /** `deep`: lower, heavier, a long rumble after (a shell): scarier than its size. `cannon`: a tank gun's shot
+     * (`cannon-near` / `cannon-far` files, near under 400 m), played as it is */
+    play(at: ArrayLike<number>, power: number, options: { deep?: boolean; cannon?: boolean } = {}) {
         if (!this.files) return void this.load();
         const p: Vec3 = [at[0], at[1], at[2]], l = this.listener;
         const distance = Math.hypot(p[0] - l[0], p[1] - l[1], p[2] - l[2]), s = Math.cbrt(power);
-        const name = this.pick(power, distance, p), variants = this.files[name];
+        const gun = options.cannon && this.files["cannon-near"] ? 1 : 0;
+        const name = gun ? `cannon-${distance < 400 ? "near" : "far"}` : this.pick(power, distance, p), variants = this.files[name];
         if (!variants?.length) return;
         let pick = Math.floor(Math.random() * variants.length);
         if (pick === this.last.get(name) && variants.length > 1) pick = (pick + 1) % variants.length;
@@ -65,8 +67,8 @@ export class ExplosionAudio {
         const deep = options.deep ? 1 : 0;
         if ((power >= 1 || deep) && distance < 400 * s) this.thump(p, power * (1 + 3 * deep), distance, speed > 0 ? distance / speed : 0, deep);
         return this.mixer.play(`explosions/${variants[pick]}`, {
-            bus: this.options.bus ?? "sfx", volume: volume * (1 + .3 * deep),
-            rate: (1.12 - Math.min(.35, .06 * Math.log10(power + 1))) * (1 - .3 * deep) * (1 + (Math.random() - .5) * .06),
+            bus: this.options.bus ?? "sfx", volume: gun ? 2.2 * (1 - .35 * deaf) : volume * (1 + .3 * deep),
+            rate: gun ? 1 + (Math.random() - .5) * .05 : (1.12 - Math.min(.35, .06 * Math.log10(power + 1))) * (1 - .3 * deep) * (1 + (Math.random() - .5) * .06),
             when: speed > 0 ? this.mixer.context.currentTime + distance / speed : undefined,
             spatial: { position: { x: p[0], y: p[1], z: p[2] }, refDistance: 14 * s, rolloff: .45, maxDistance: 40000 },
         });

@@ -43,6 +43,16 @@
         ],
         "ring": [
             "ring-1.wav"
+        ],
+        "cannon-near": [
+            "cannon-near-1.wav",
+            "cannon-near-2.wav",
+            "cannon-near-3.wav"
+        ],
+        "cannon-far": [
+            "cannon-far-1.wav",
+            "cannon-far-2.wav",
+            "cannon-far-3.wav"
         ]
     }
 }

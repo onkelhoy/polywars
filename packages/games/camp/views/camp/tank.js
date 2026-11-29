@@ -96,7 +96,7 @@ export function tankGun({ gl, renderer, nades, shots, dust, dev = false, onarmou
             if (dev) return true;
             // muzzle blast just in front of the barrel (flash, smoke, shock wave, sound)
             const at = [from[0] + dir[0] * .6, from[1] + dir[1] * .6, from[2] + dir[2] * .6];
-            nades.explosion.explode(at, { power: GUN.muzzle, mark: false, tag: 'tank', normal: dir });
+            nades.explosion.explode(at, { power: GUN.muzzle, mark: false, tag: 'cannon', normal: dir });
             // muzzle brake: smoke jets forward and out both sides (a three lobed cloud), grey-brown, hanging a while
             const side = [-dir[2], 0, dir[0]], sl = Math.hypot(side[0], side[2]) || 1;
             side[0] /= sl; side[2] /= sl;
