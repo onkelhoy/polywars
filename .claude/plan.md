@@ -63,41 +63,6 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 
 ---
 
-## Phase 3: menu (`packages/games/menu`, `@polywar/menu`)
-Flow: start screen -> pick mode (Explore / Hunt / Warfare) -> Warfare asks Offline / Online -> setup -> play. Explore and Hunt are offline only. Menus are paper sheets (owner can switch to glass later: keep the look in one CSS file).
-
-### 3.1 [x] Package + screens skeleton
-- **Where**: `npm run create` -> `packages/games/menu`. Move the useful parts of `ui/game/lobby`, `room`, `share` in (game list, room, share link), then delete those three packages.
-- **Do**: one web component `pw-menu` with screens: start, mode, online / offline, setup, online list, room. Back button on each. Keys: Enter / Esc.
-- **Done when**: you can click through every screen in `menu/views/menu`.
-
-### 3.2 [x] Background scene
-- **Where**: a tool script `packages/tools/...` or `tools/menu-scene.mjs` that builds a small terrain (`@polywar/terrain`, 512 m, hills + trees + a road) once and saves it to `assets/menu/scene.glb` (+ `scene.json` for tree / prop placements). The menu loads only the files (no generation at runtime).
-- **Do**: place in the scene: a soldier (character model, idle clip), 2-3 tanks / a jeep (stylised: our vehicle models), a few trees, sandbags. 5 camera presets per screen (start: wide, far away; warfare: the soldier close; hunt: a deer / hunter; explore: landscape). Pick a preset at random on load, slow drift.
-- **Done when**: the menu view shows the scene behind the menu, a new angle on reload, < 3 s load.
-
-### 3.3 [x] Time + light from the clock
-- **Do**: `sky.setTime(local hour)` from `new Date()`; sun / moon / night light as in the world view.
-- **Done when**: at 22:00 local the menu scene is night.
-
-### 3.4 [x] Lobby music
-- **Where**: `assets/audio/songs/menu/` ("March of Resolve.mp3", "March of the Brave.mp3").
-- **Do**: play shuffled, loop the list, fade out when the game starts; volume slider + mute in the start screen (saved). Start on the first click (browsers block autoplay).
-- **Done when**: music plays after the first click, mute is remembered.
-
-### 3.5 [x] Setup screen (world + mode tweaks)
-- **Do**: world: size (small 1.5 km / medium 3 km / large 6 km), preset (grassland, mountains, desert, beach / islands, forest: add these to `terrain/src/presets.ts` as option sets if missing), roads on / off, towns (none / few / many), rail on / off, animals on / off, seed (random button). Mode tweaks (only what fits the mode): Warfare: bots count, bot skill, vehicles on / off, planes on / off; Hunt: animal amount, predators on / off; Explore: vehicles on / off, time of day. Output = URL params + world code for the game page.
-- **Done when**: "play" opens the mode page with those settings and they take effect.
-
-### 3.6 [x] Online list + create
-- **Do**: list of open games on the network (game-network, like `pw-lobby` did), join; create = setup screen (3.5) + host. Warfare only.
-- **Done when**: two browsers: one creates, the other sees it in the list and joins into the same world.
-
-### 3.7 [x] Wire it as the start page
-- **Do**: the site root (GitHub Pages) opens the menu; camp stays reachable as "training camp" in the start screen.
-
----
-
 ## Phase 4: game modes as packages
 Split `packages/game/frontline` (main.js does everything now) into a shared session + one package per mode. All via `npm run create`.
 
@@ -219,6 +184,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [ ] Older rounds still marked "needs in-game check" in `facts.md` (camp, motorbike, tank, fighter, bomber, farm, weather, city, settlements, animals).
 
 ## Papit reports (tell the owner, don't patch)
+- `@papit/static` publishes one page folder per run and only package asset folders: a multi-page game site (menu + several game pages) + a root `assets/` folder needs a wrapper script (see `bin/site.mjs`).
 - `@papit/audio`: no master limiter / ducking, buses have no effect slot.
 - `@papit/rigidbody`: no joints / constraints, no heightfield / triangle mesh shape; its sweep-and-prune could be a general spatial index.
 - `@papit/quaternion`: no from-matrix / from-axes. `Vector` has no `toJSON`.
@@ -229,19 +195,3 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 
 ## Notes from phase 8
 - Commit aeda989 (8.1) also swept in another session's staged deletions of packages/ui/lobby, room, share (shared git index). Their removal is now committed; phase 3 doesn't need to commit it again.
-
-## Notes from phase 3
-- 3.1: lobby / room / share moved into `@polywar/menu` (still `pw-lobby`, `pw-room`, `pw-share`); `frontline/views/online` + `frontline/package.json` now import `@polywar/menu` (one-line change, so frontline keeps working until 4.5).
-
-## Notes from phase 7
-- 7.7 muzzle flash shape (star / cone) lives in `@polywar/impacts` `flash()` (effects, phase 8): add a `shape: "star" | "cone"` arg there; the player would pass `gun.spec.flashShape`. Not done here.
-- 3.2: `node tools/menu-scene.mjs [seed]` bakes `assets/menu/scene.glb` + `scene.json` (props, 5 cameras for start / warfare / hunt / explore). Runtime: `menu/views/menu/scene.js` (`menuScene(viewport)`, `pick(key)`). Rough: soldier idle clip holds arms out (no rifle), trees sparse.
-- 7.8 `ThirdPerson` (`@polywar/player`): camera controller over the player's (M toggles, Z orbits), in the range view. Camp (phase 9) can swap its own dev third person for it. Loadout screen left for phase 3.
-- 8.4: `Explosion.ondebris(at, v, size)` (real clods) is wired only in the explosion view. Camp: hook it to `hamlet.debris` / a clod model in `grenades.js` (phase 9). `Knockdown.hit(..., out, pose)` takes `"stand" | "crouch" | "prone" | "cover"`: player has no crouch / prone yet; pass it once it does (phase 7). Shake through optics: `Optic` offset should add `player` shake (player.ts / viewmodel, phase 7). Ragdoll on big pushes already exists (`player.limp` on knockdown).
-- 3.5: setup -> `<page>?mode=..&<changed fields>#<terrain code>~e1`. Size / preset / seed / town count are in the code and take effect now. Roads, rail, towns off, animals and the mode tweaks (bots, skill, vehicles, planes, amount, predators, hour) are URL params only: **phase 4 mode pages** read them with `readSetup()` + `worldSettings(setup, MAPS, DEFAULTS)` from `@polywar/menu` (roads / settlements go into `World` settings). Menu "play" goes to frontline play (`mode=war|hunter|walk`) until the phase 4 pages exist: `PAGES` in `menu/views/menu/main.js`. Terrain: added `grassland`, `mountains`, `forest`, `islands` to `MAPS` (option sets only).
-- 7.10 P14 scope height: no code bug found (mount = receiver top); tune it in the weapon editor (T, scope sliders) and export (`mount@<scope>`). Aperture guns: set `points.aperture` (ring middle) in weapon.json.
-- 7.11 done: shot shell + 20 mm cases (`tools/blender/packs/case-gen.py`, rough cylinders), Ithaca ejects down. Not done (no info in code / facts): `store.mjs` "new store layout" and the ~/Downloads Nov 14 list (not in `facts.md`): owner, say what the layout / list is.
-- 3.6: online create = setup + `host=` on the play page (hosts when its world stands); join from the list = suspend + play page with `game=<code>#<host world>`. The room screen is unused in this flow (players join while the game runs); lobby's own Host form sends you to setup.
-- 7.12 `GrenadePouch` (`@polywar/weapons`): slots per kind, `cycle` / `take` / `label`. Camp (phase 9) `grenades.js` should take from it (crates `add`, H `cycle`, hud `label`). Eye reflex left for 5.6.
-- 3.7: `npm run site` (`bin/site.mjs`) -> `dist/`: menu at the root, camp under `camp/`, root `assets/` copied (no .blend / source, ~285 MB). Not yet: a Pages deploy workflow (owner: push / Actions), frontline play / phase 4 mode pages in the site. Game code fetches root-absolute `/assets/...`, so it only works at base `/` (custom domain or user page), not under `/polywars/`.
-- Papit report: `@papit/static` publishes one page folder per run and only package asset folders: a multi-page game site (menu + several game pages) + a root `assets/` folder needs a wrapper script (see `bin/site.mjs`).
