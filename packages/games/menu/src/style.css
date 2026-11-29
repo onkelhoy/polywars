@@ -35,3 +35,6 @@ nav { display: flex; flex-direction: column; gap: .6rem; margin: 1rem 0; }
 .modes b { font-size: 1.3rem; }
 .modes span { color: var(--faint); }
 .setup { display: grid; gap: .5rem; }
+.music { display: flex; align-items: center; gap: .6rem; margin-top: 1rem; color: var(--faint); }
+.music .mute { background: none; border: 1px solid var(--line); font: inherit; color: inherit; cursor: pointer; padding: .1rem .5rem; min-width: 4.5em; }
+.music input { flex: 1; accent-color: var(--ink); }

@@ -65,7 +65,8 @@
     "@polywar/renderer": "*",
     "@polywar/sky": "*",
     "@papit/matrix": "*",
-    "@polywar/skeleton": "*"
+    "@polywar/skeleton": "*",
+    "@papit/audio": "*"
   },
   "peerDependencies": {
     "react": "^19"

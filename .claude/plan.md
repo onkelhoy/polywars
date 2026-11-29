@@ -80,7 +80,7 @@ Flow: start screen -> pick mode (Explore / Hunt / Warfare) -> Warfare asks Offli
 - **Do**: `sky.setTime(local hour)` from `new Date()`; sun / moon / night light as in the world view.
 - **Done when**: at 22:00 local the menu scene is night.
 
-### 3.4 [ ] Lobby music
+### 3.4 [x] Lobby music
 - **Where**: `assets/audio/songs/menu/` ("March of Resolve.mp3", "March of the Brave.mp3").
 - **Do**: play shuffled, loop the list, fade out when the game starts; volume slider + mute in the start screen (saved). Start on the first click (browsers block autoplay).
 - **Done when**: music plays after the first click, mute is remembered.

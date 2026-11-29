@@ -30,6 +30,8 @@ export class Menu extends CustomElement {
     static sheet = sheet;
 
     @property({ attribute: false }) net: Net | null = null;
+    /** volume + mute shown on the start screen (a `MenuMusic`) */
+    @property({ attribute: false, rerender: true }) music: { volume: number; muted: boolean } | null = null;
     @property({ type: String, rerender: true, after: function (this: Menu) { this.changed(); } }) screen: Screen = "start";
 
     mode: Mode = "warfare";
@@ -98,6 +100,20 @@ export class Menu extends CustomElement {
     }
 
     @bind
+    private handleMute() {
+        if (!this.music) return;
+        this.music.muted = !this.music.muted;
+        this.requestUpdate();
+    }
+
+    @bind
+    private handleVolume(event: Event) {
+        if (!this.music) return;
+        this.music.volume = Number((event.target as HTMLInputElement).value);
+        if (this.music.muted) { this.music.muted = false; this.requestUpdate(); }
+    }
+
+    @bind
     private handleMode(event: Event) {
         const id = (event.target as HTMLElement).closest<HTMLElement>("[data-mode]")?.dataset.mode as Mode | undefined;
         if (!id) return;
@@ -121,6 +137,11 @@ export class Menu extends CustomElement {
                 <pap-button data-main @click="${() => this.go("mode")}">Play</pap-button>
                 <pap-button variant="outline" @click="${() => this.dispatchEvent(new CustomEvent("camp", { bubbles: true, composed: true }))}">Training camp</pap-button>
             </nav>
+            ${this.music ? html`
+                <label class="music">
+                    <button class="mute" @click="${this.handleMute}" aria-label="mute">${this.music.muted ? "♪ off" : "♪ on"}</button>
+                    <input type="range" min="0" max="1" step="0.05" value="${String(this.music.volume)}" @input="${this.handleVolume}" aria-label="music volume" />
+                </label>` : ""}
             <slot name="start"></slot>
         `;
     }
