@@ -122,7 +122,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 ---
 
 ## Phase 6: vehicles + destruction
-- [ ] 6.1 Crash / fling / blast shock -> health damage (thresholds in `nades.fling`, `Vehicle.crashAt`).
+- [x] 6.1 Crash / fling / blast shock -> health damage (thresholds in `nades.fling`, `Vehicle.crashAt`).
 - [ ] 6.2 Bug: after a bike crash the rider once shot up high (fling / ragdoll launch). Reproduce in camp, fix.
 - [ ] 6.3 Vehicle damage: jeep dents + frame squeeze, tank turret off, aircraft wing off + engine smoke (parts off already done).
 - [ ] 6.4 Tank: tracks scroll, gunner sight zoom + reticle, shell types AP / HE, armour + penetration, cannon sound files, tank in the exported camp layout.

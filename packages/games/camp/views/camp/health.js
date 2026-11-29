@@ -32,6 +32,17 @@ export function campHealth({ player, range, spawn, dev, armour = () => 1 }) {
             if (h && Math.hypot(h.point[0] - f[0], h.point[1] - f[1] - 1, h.point[2] - f[2]) > .6) dmg *= .15;
             health.blast(dmg, at[1] < f[1] + .6);
         },
+        /** thrown off / out of a vehicle at `speed` m/s: hurts past 8 m/s (bruises), 12+ breaks bones, 25+ likely dead */
+        fling(speed) {
+            if (dev || health.dead || speed < 8) return;
+            const d = (speed - 8) ** 2 * .9;
+            health.blast(d, false);
+        },
+        /** a crash you sit through (jeep / tank / plane belly): `impact` m/s past the vehicle's crashAt, `cover` share that gets through */
+        crash(impact, crashAt = 7, cover = 1) {
+            if (dev || health.dead || impact <= crashAt) return;
+            health.blast((impact - crashAt) ** 2 * 1.2 * cover, false);
+        },
         /** a round passing: hits when it went through the body (a capsule, .25 m) this step; `energy` joules */
         round(from, to, energy) {
             if (dev || health.dead) return false;

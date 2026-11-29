@@ -626,6 +626,7 @@ function leave() {
 }
 /** crashed: thrown off / out where it is with its speed just before (jeep: open, no belts, only a hard one throws you) */
 function thrown(c, speed, impact) {
+    if (driving === c) hurt?.crash(impact, c.car.crashAt, c.spec.kind === 'tank' ? .2 : 1);
     if (driving !== c || c.spec.kind === 'tank') return;
     // a plane: a hard hit (into the ground, a belly landing too fast) blows it up and throws the pilot out
     if (c.spec.kind === 'plane')
@@ -646,6 +647,7 @@ function thrown(c, speed, impact) {
     mounting = 0; mount = 1;
     player.mover.place(at[0], at[2]);
     nades.fling([v[0] * .85, Math.max(1.5, v[1] + 1.5 + speed * .08), v[2] * .85], speed);
+    hurt?.fling(speed);
 }
 addEventListener('keyup', e => { if (e.key.toLowerCase() === 'g') for (const c of cars) bombing?.drop(c, false); });
 addEventListener('keydown', e => {
@@ -867,6 +869,7 @@ harm = vehicleDamage({ cars, nades, fling: (...a) => wreck?.fling(...a), onwreck
     const v = c.car.body.velocity;
     leave();
     nades.fling([v.x, 4, v.z], 10);
+    hurt?.fling(10);
 } });
 window.harm = harm;
 // the ground's own dent (a scorched bowl) is the mark: no decal on top
