@@ -117,9 +117,18 @@ export function roadHooks(sitesOf: (raw: Ground & { cities: any[] }) => Site[], 
 }
 
 /** metres from (x, z) to the nearest road edge (<= 0 on the road); `far` when none within it */
-export const roadEdge = (roads: Roads, far = 30) => (x: number, z: number) => {
-    const r = roads.nearest(x, z, far);
-    return r ? r.distance - r.road.width / 2 : far;
+export const roadEdge = (roads: Roads, far = 30) => {
+    // most of the map is far from any road: per 8 m cell, remembered when even its corners can't be within reach
+    // (nearest from the centre > reach + half the diagonal + the widest road): then `far` at once (exact)
+    const C = 8, half = C * Math.SQRT1_2, wide = Math.max(0, ...roads.network.roads.map(r => r.width / 2)), farCells = new Map<number, boolean>();
+    return (x: number, z: number) => {
+        const i = Math.floor(x / C), j = Math.floor(z / C), key = (j + 32768) * 65536 + i + 32768;
+        let isFar = farCells.get(key);
+        if (isFar === undefined) { isFar = !roads.nearest((i + .5) * C, (j + .5) * C, far + half + wide); farCells.set(key, isFar); }
+        if (isFar) return far;
+        const r = roads.nearest(x, z, far);
+        return r ? r.distance - r.road.width / 2 : far;
+    };
 };
 
 

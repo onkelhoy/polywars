@@ -15,6 +15,9 @@ const DIRS = headings(HEADINGS);
  * Route search on the routing grid for one road class: length, climb (grade² over the class max, steep = very dear),
  * turns, reuse of roads already there (`used[node] >= rank`) and straight bridge / tunnel jumps.
  */
+/** length of a (dx, dz) step, both -2..2 */
+const LEN = Array.from({ length: 25 }, (_, k) => Math.hypot(Math.floor(k / 5) - 2, (k % 5) - 2));
+
 export class Router {
     private search = new GridSearch();
     /** rank of the biggest road on each node (0 none), rail has its own */
@@ -62,7 +65,7 @@ export class Router {
                 const fi = f % m, fj = (f / m) | 0;
                 mid = (fj + Math.trunc(dz / 2)) * m + fi + Math.trunc(dx / 2);
                 mid2 = (fj + Math.sign(dz)) * m + fi + Math.sign(dx);
-                for (const q of [mid, mid2]) if (water[q] || deck[q] - height[q] < CLEAR) return Infinity;
+                if (water[mid] || deck[mid] - height[mid] < CLEAR || water[mid2] || deck[mid2] - height[mid2] < CLEAR) return Infinity;
             }
             else if (dx && dz)
             {
@@ -71,7 +74,7 @@ export class Router {
                 mid = f + dx; mid2 = f + dz * m;
             }
             if (mid >= 0 && !used[f] && !used[t] && used[mid] && used[mid2]) return Infinity;
-            const len = Math.hypot(dx, dz) * cell, grade = Math.abs(height[t] - height[f]) / len, r = grade / c.maxGrade;
+            const len = LEN[(dx + 2) * 5 + dz + 2] * cell, grade = Math.abs(height[t] - height[f]) / len, r = grade / c.maxGrade;
             let k = 1 + c.climb * r * r;
             if (r > 1) k += 40 * (r - 1);
             if (used[t] >= rank) k *= c.reuse;
@@ -109,6 +112,18 @@ export class Router {
                 }
                 return true;
             };
+            // cheap first: is a bridge (water / a valley) or a tunnel (rising ground) ahead at all? The start height is
+            // the run's end node (flat lead) or `from` (a cut): when neither triggers, nothing to walk
+            {
+                const n0 = cellAt(run), b1 = cellAt(run + 1), b2 = cellAt(run + 2), b3 = cellAt(run + 3);
+                if (n0 < 0 || b1 < 0 || b2 < 0) return;
+                let any = false;
+                for (const h of [height[n0], height[from]]) {
+                    if (c.bridge.max > 0 && (water[b1] || (c.bridge.valley > 0 && height[b2] < h - 10))) any = true;
+                    if (c.tunnel.max > 0 && b3 >= 0 && Math.max(height[b2], height[b3]) > h + 6) any = true;
+                }
+                if (!any) return;
+            }
             const leadFlat = straightGround(0, height[from]), leadCut = leadFlat || straightGround(0, height[from], true);
             if (!leadCut) return;
             const node = cellAt(run), i = node % m, j = (node / m) | 0, h0 = leadFlat ? height[node] : height[from];

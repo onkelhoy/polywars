@@ -23,10 +23,14 @@ export function castleGround(ground: Ground, edits: CastleEdit[]) {
         }
         return y;
     };
+    // boxes round each moat / path / paint (grown by its reach): points outside skip the distance math (same answer)
+    const box = (pts: [number, number][], grow: number) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, z] of pts) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } return [a - grow, b - grow, c + grow, d + grow]; };
+    const out = (bb: number[], x: number, z: number) => x < bb[0] || z < bb[1] || x > bb[2] || z > bb[3];
+    const moatBox = moats.map(m => box(m.line as [number, number][], m.width)), pathBox = paths.map(p => box(p.line, p.width)), paintBox = paints.map(p => box(p.poly as [number, number][], 0));
     const paint = (x: number, z: number): Paint | null => {
-        for (const m of moats) if (distance(m.line, x, z) < m.width * .55) return "water";
-        for (let i = paths.length - 1; i >= 0; i--) if (lineDistance(paths[i].line, x, z, paths[i].closed) < paths[i].width / 2) return paths[i].paint;
-        for (let i = paints.length - 1; i >= 0; i--) if (inside(paints[i].poly, x, z)) return paints[i].paint;
+        for (let i = 0; i < moats.length; i++) if (!out(moatBox[i], x, z) && distance(moats[i].line, x, z) < moats[i].width * .55) return "water";
+        for (let i = paths.length - 1; i >= 0; i--) if (!out(pathBox[i], x, z) && lineDistance(paths[i].line, x, z, paths[i].closed) < paths[i].width / 2) return paths[i].paint;
+        for (let i = paints.length - 1; i >= 0; i--) if (!out(paintBox[i], x, z) && inside(paints[i].poly, x, z)) return paints[i].paint;
         return null;
     };
     return { height, paint };

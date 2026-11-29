@@ -69,7 +69,22 @@ export async function erode(h: Float32Array, n: number, count: number, o: Terrai
             {
                 // never dig deeper than the step down
                 const amount = Math.min((cap - sediment) * erodeRate, -dh) * (hard ? 1 - hard[k] : 1);
-                for (let b = 0; b < bn; b++)
+                // the brush wholly inside (nearly always): no bounds checks
+                if (amount > 0 && ix >= r && iy >= r && ix + r <= max && iy + r <= max)
+                {
+                    const base = iy * n + ix;
+                    if (hard) for (let b = 0; b < bn; b++)
+                    {
+                        const m = base + by[b] * n + bx[b], take = Math.min(amount * bw[b] * (1 - hard[m]), Math.max(0, h[m] - height - dh));
+                        h[m] -= take; sediment += take;
+                    }
+                    else for (let b = 0; b < bn; b++)
+                    {
+                        const m = base + by[b] * n + bx[b], take = Math.min(amount * bw[b], Math.max(0, h[m] - height - dh));
+                        h[m] -= take; sediment += take;
+                    }
+                }
+                else if (amount > 0) for (let b = 0; b < bn; b++)
                 {
                     const cx = ix + bx[b], cy = iy + by[b];
                     if (cx < 0 || cx > max || cy < 0 || cy > max) continue;
