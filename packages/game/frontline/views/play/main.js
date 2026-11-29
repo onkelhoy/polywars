@@ -83,8 +83,9 @@ const hurt = campHealth({ player, range: { cast: shots }, spawn, dev: false });
 window.health = hurt.health;
 planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
 // online: ?game=<code> (from the online page) resumes the game here
-link = q.get('game') ? await online({ gl, renderer, player, hurt, character: CHARACTERS['ww2-soldier-us'].url }).catch(e => { console.warn('online', e); return undefined; }) : undefined;
+link = q.get('game') || q.get('host') ? await online({ gl, renderer, player, hurt, character: CHARACTERS['ww2-soldier-us'].url, host: q.get('host'), meta: { world: world.code, mode: MODE } }).catch(e => { console.warn('online', e); return undefined; }) : undefined;
 window.link = link;
+if (link) $('#info').value += ` · online ${link.game.code}${link.host ? ' (host)' : ''}`;
 fight = MODE !== 'war' ? undefined : await warSetup({ gl, renderer, ground, world, player, hurt, shots: groundShots, spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url], link });
 window.fight = fight;
 

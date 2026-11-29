@@ -9,9 +9,10 @@ import { Matrix4 } from '@papit/matrix';
 
 const RATE = .1;
 
-export async function online({ gl, renderer, player, hurt, character }) {
+export async function online({ gl, renderer, player, hurt, character, host, meta }) {
     const net = connect();
     await net.start();
+    if (host && !net.game) await net.host({ name: `${host}'s war`, public: true, max: 8, meta });
     const game = net.game ?? await new Promise(done => net.on('game', g => g && done(g)));
     if (!game) return undefined;
     const look = await Character.load(character);

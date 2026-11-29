@@ -12,14 +12,14 @@
 <body>
     <main>
         <h1>frontline · online</h1>
-        <p>Host a game (your setup below goes with it) or join one. When the host starts, everyone opens the same world.</p>
+        <p>Host a game (your setup below goes with it) or join one from the list. Players can join while the game runs.</p>
         <fieldset id="setup">
-            <legend>game setup (host)</legend>
+            <legend>host a game</legend>
             <label>world code <input id="code" value="t1~e1" spellcheck="false" /></label>
             <label>mode <select id="mode"><option value="war">war</option><option value="flight">free flight</option><option value="walk">walk</option></select></label>
+            <button id="host">host and play</button>
         </fieldset>
         <pw-lobby></pw-lobby>
-        <pw-room hidden></pw-room>
         <p><a href="../play/">play solo</a></p>
         <output id="out"></output>
     </main>

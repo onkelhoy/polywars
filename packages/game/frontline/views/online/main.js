@@ -1,26 +1,24 @@
-// Online: host / join (@polywar/lobby), wait in the room (@polywar/room). The host's setup rides on the game (`meta`);
-// on start every player opens the play view with it. Rough: the play view doesn't sync players yet (each plays alone).
+// Online: the lobby (@polywar/lobby) lists games. Hosting opens play, which hosts the game once its world stands
+// (so the host never reloads mid game). Joining: the game's setup rides in its meta, we drop off (suspend) and play
+// resumes the game with the host's world.
 import { connect } from '@polywar/net';
 import '@polywar/lobby';
-import '@polywar/room';
 
 const $ = s => document.querySelector(s);
 const net = window.net = connect();
-const lobby = $('pw-lobby'), room = $('pw-room');
+const lobby = $('pw-lobby');
 const setup = () => ({ world: $('#code').value, mode: $('#mode').value });
+const play = (params, world) => { location.href = `../play/?${new URLSearchParams(params)}#${world ?? ''}`; };
 lobby.net = net;
 lobby.meta = setup();
 for (const id of ['code', 'mode']) $('#' + id).onchange = () => { lobby.meta = setup(); };
+$('#host').onclick = () => { const s = setup(); play({ mode: s.mode, host: net.profile?.name ?? 'host' }, s.world); };
 net.on('game', game => {
-    lobby.hidden = !!game;
-    room.hidden = !game;
-    $('#setup').hidden = !!game;
-    room.game = game;
-});
-room.addEventListener('start', e => {
-    const game = e.detail.game, meta = game.info?.meta ?? setup();
+    if (!game) return;
+    const meta = game.info?.meta ?? {};
+    // hosted from the lobby's own form: hand it to play instead
+    if (game.isHost) { game.leave(); const s = setup(); play({ mode: s.mode, host: net.profile?.name ?? 'host' }, s.world); return; }
     game.suspend();
-    location.href = `../play/?${new URLSearchParams({ mode: meta.mode ?? 'war', game: game.code })}#${meta.world ?? ''}`;
+    play({ mode: meta.mode ?? 'war', game: game.code }, meta.world);
 });
-room.addEventListener('end', e => { $('#out').value = `game ended: ${e.detail}`; });
 net.start();
