@@ -215,7 +215,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
   4. Commander: hatch up/down (binoculars, exposed to fire), marks a target (click) -> bearing + range shown to the gunner as an arrow / text ("tank, 2 o'clock, 600 m"), net-synced later.
   5. Damage per station: penetration (6.4) hits a random station -> that crew member hurt / dead, station empty.
   6. Online (phase net): each station a player slot.
-  Questions: alone = swap seats or auto crew? Loading as a mini game or a timed hold?
+  Decided: alone you swap seats (F1-F4), empty stations get bot crew (auto load / drive / spot). Loading = a timed hold (hold click at the rack, 3 s), no mini game.
 - 6.4 left: tracks scroll needs a texture or link mesh on `Tracks` (vertex colours only now, road wheels already turn). Cannon sound files: none in `assets/audio`, owner records / picks (explosion-audio `deep` meanwhile). Tank in the exported camp layout: `tools/blender/packs/camp-layout.py` `vehicles()` only places jeeps; needs the owner's Blender run.
 
 ## Notes from phase 9
