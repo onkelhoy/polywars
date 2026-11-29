@@ -1,6 +1,6 @@
 {
     "model": "model.glb",
-    "action": "semi",
+    "action": "auto",
     "sounds": "lahti-l39",
     "scopes": [],
     "points": {

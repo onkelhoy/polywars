@@ -61,13 +61,6 @@ window.campModel = model;
 // placed bombers (asset empties still baked as props until the next camp bake: ASSET_VEHICLES has them now) fly
 {
     const BOMBER = 'assets/models/vehicles/ww2-bomber/model', list = range.data.props?.[BOMBER];
-    // the store planes (packs/planes.py): until placed in the layout they park in a row by the fighters
-    const STORE_PLANES = ['planes/a6m2-zero', 'planes/a6m3-zero', 'planes/ki-43'];
-    STORE_PLANES.forEach((kind, i) => {
-        if (range.data.vehicles?.some(v => v.kind === kind)) return;
-        const x = 119.3, z = -12 - i * 13;
-        range.data.vehicles = [...(range.data.vehicles ?? []), { name: kind, kind, at: [x, range.ground(x, z), z], yaw: Math.PI / 2 }];
-    });
     if (list) { delete range.data.props[BOMBER]; range.data.vehicles = [...(range.data.vehicles ?? []), ...list.map(([x, y, z, yaw], i) => ({ name: `Bomber ${i}`, kind: 'ww2-bomber', at: [x, y, z], yaw: yaw + Math.PI / 2 }))]; }
 }
 // ---- props (range.json `props`): each model loaded once, all copies instanced (@polywar/scatter) ----
@@ -622,8 +615,9 @@ function thrown(c, speed, impact) {
     if (speed < 6) { if (c.car.fallen) leave(); return; }
     if (c.spec.kind !== 'bike' && speed < 8) return;
     const v = c.car.crashVelocity, at = c.car.toWorld(c.spec.seat);
+    if (driving !== c) return; // the blast already threw us out
     if (player.down?.fixed) player.takeBack();
-    driving.awake = 3;
+    c.awake = 3;
     driving = undefined;
     mounting = 0; mount = 1;
     player.mover.place(at[0], at[2]);
@@ -677,7 +671,7 @@ function driveCamera(camera, dt) {
     if (spec.kind === 'plane')
     {
         // chase behind the nose (horizon level); the mouse looks round off it and springs back
-        planes.mouse(dx, dy); planes.look(dt);
+        planes.mouse(dx, dy, !!player.input?.key('c')); planes.look(dt);
         const f0 = car.toWorld([0, 0, -1], undefined, 0), p = car.body.position;
         yaw = Math.atan2(-f0[0], -f0[2]) + planes.aim.yaw;
         pitch = Math.max(-1.45, Math.min(1.45, Math.asin(Math.max(-1, Math.min(1, f0[1]))) * .8 + planes.aim.pitch));

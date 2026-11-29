@@ -56,6 +56,8 @@ export function planes({ cars, player, shots, nades, range, hit: onhit }) {
     void player.feel.audio.load('double-deuce');
     /** the mouse look: yaw / pitch off the plane's nose, springs back when the mouse rests */
     const aim = { yaw: 0, pitch: 0, rest: 0 };
+    /** mouse flight: a virtual stick (-1..1) the mouse pushes, it centres again when the mouse rests; hold C to look round instead */
+    const mstick = { pitch: 0, roll: 0 };
 
     return {
         list,
@@ -67,12 +69,14 @@ export function planes({ cars, player, shots, nades, range, hit: onhit }) {
         /** look along the nose (on getting in) */
         reset() { aim.yaw = aim.pitch = 0; aim.rest = 0; for (const p of list.values()) { p.lever = 0; p.stick = 0; p.side = 0; p.spool = 0; } },
         /** the mouse looks round */
-        mouse(dx, dy) {
+        mouse(dx, dy, free) {
+            if (!free) { mstick.roll = Math.max(-1, Math.min(1, mstick.roll + dx * .006)); mstick.pitch = Math.max(-1, Math.min(1, mstick.pitch + dy * .006)); return; }
             if (dx || dy) aim.rest = 0;
             aim.yaw = Math.max(-2.6, Math.min(2.6, aim.yaw - dx * .0022)); aim.pitch = Math.max(-1.2, Math.min(1.2, aim.pitch - dy * .0022));
         },
         /** the look a frame: after a second still it eases back behind the plane */
         look(dt) {
+            const c = Math.exp(-dt * 4); mstick.pitch *= c; mstick.roll *= c;
             aim.rest += dt;
             if (aim.rest > 1) { const k = Math.exp(-dt * 3); aim.yaw *= k; aim.pitch *= k; }
         },
@@ -88,10 +92,10 @@ export function planes({ cars, player, shots, nades, range, hit: onhit }) {
                     const grounded = c.car.wheels.some(w => w.grounded), a = p.air;
                     // stick eased in / out (~.3 s), so the nose follows with a slight delay
                     const ease = (from, to, rate) => from + Math.max(-rate * dt, Math.min(rate * dt, to - from));
-                    p.stick = ease(p.stick ?? 0, k('s') - k('w'), p.h.stick); p.side = ease(p.side ?? 0, k('d') - k('a'), p.h.stick * 1.7);
+                    p.stick = ease(p.stick ?? 0, k('arrowdown') - k('arrowup'), p.h.stick); p.side = ease(p.side ?? 0, k('d') - k('a'), p.h.stick * 1.7);
                     const side = p.side, stick = p.stick;
-                    // throttle: a lever (0..1), shift up / ctrl down (phone: a slider sets `planes.throttle`); W on the ground: full gas while held
-                    const lever = k('shift') - k('control');
+                    // throttle: a lever (0..1), W / shift up, S / ctrl down (phone: a slider sets `planes.throttle`); W on the ground: full gas while held
+                    const lever = (k('w') || k('shift')) - (grounded ? k('control') : (k('s') || k('control')));
                     p.lever = Math.max(0, Math.min(1, (p.lever ?? 0) + lever * dt * .6));
                     // the engine spools: the throttle follows (W on the ground winds it up, not a jump)
                     p.spool = ease(p.spool ?? 0, grounded && k('w') ? 1 : p.lever, p.h.spool);
@@ -111,8 +115,8 @@ export function planes({ cars, player, shots, nades, range, hit: onhit }) {
                     }
                     else
                     {
-                        // air: A / D roll, W nose down, S nose up, Q / E rudder
-                        ctl.roll = side; ctl.pitch = stick; ctl.yaw = rudder;
+                        // air: W / S throttle, arrow up nose down, arrow down nose up, A / D or mouse x roll, mouse y pitch (up = nose down), Q / E rudder
+                        ctl.roll = Math.max(-1, Math.min(1, side + mstick.roll)); ctl.pitch = Math.max(-1, Math.min(1, stick + mstick.pitch)); ctl.yaw = rudder;
                         // fast on the ground still: A / D steer (no rolling a wing into the runway)
                         if (grounded) { ctl.yaw = side || rudder; ctl.roll = 0; }
                         ctl.brake = grounded && !!k(' '); p.reverse = false;
