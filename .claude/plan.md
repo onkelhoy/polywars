@@ -3,6 +3,17 @@
 ## Where we are
 Everything is on `main` (farm, smoke, explosion, knockdown, grenades, camp upgrade, gun drop, fx fixes). Smoke 4 done, jeep 7 was already done. Open: arms-grip 5 (grab animation: owner designs). Vehicles round: motorbike + ragdoll + close-dark merged to main (needs check below). Bomber round: needs check, see below.
 
+## Roadmap (confirmed, in order)
+1. [x] Wing lines: faint tip streak at any speed > ~40 m/s, thicker on pulls.
+2. [ ] Bolt / mag parts: script cuts bolt (+ mag) verts out of one mesh guns into bones, rough cycle clip.
+3. [ ] Houses: collision, doors (open / locked), walk in, rooms.
+4. [ ] `@polywar/props`: list (id, kind, pos, rot) + change list (moved / destroyed), network ready; food / crates shot / blown away.
+5. [ ] Houses explode: `@polywar/destruction` hooked into world buildings.
+6. [ ] Health: hit zones, death, respawn; foot off -> hop, fall (ragdoll).
+7. [ ] World: spawn at airbase, take a plane; all parts show (roads, tunnels, rail, bridges, farms, cities, castles, villages, animals); generation in workers.
+8. [ ] Bots: enemy areas, sneak / assault, scouts, jeep chases, allies, capture / raids.
+9. [ ] Lobby: create game, in-game menu, loadout, modes (hunter, ...), online sync.
+
 ## Military: needs check
 1. [x] Camp airstrip grass: no-grass zones over runway, apron, hangar floor, vehicle park (`range.json`).
 2. [x] Models: `tools/blender/packs/military.py` -> `~/Developer/3d/military/military.blend` + `assets/models/military/*.glb` (hill bunker, pillbox, casemate, MG nest, sandbag wall, hedgehog, dragon tooth, AA gun, Nissen hut, hangar, control tower, runway / end / apron tiles, runway light, windsock). Re-export after editing: `blender -b <blend> -P tools/blender/packs/military.py -- --export`.

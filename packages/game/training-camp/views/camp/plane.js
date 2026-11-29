@@ -167,7 +167,9 @@ export function planes({ cars, player, shots, nades, range, hit: onhit }) {
                     p.cut ??= [];
                     // eased so a twitch doesn't flicker
                     p.cut[i] = (p.cut[i] ?? 0) + (cut - (p.cut[i] ?? 0)) * Math.min(1, dt * 8);
-                    p.trails[i].add(w, Math.max(p.air.vapour, p.cut[i]));
+                    // a faint streak whenever the wing cuts the air fast (cruise), thicker on pulls / cuts
+                    const cruise = .25 * Math.min(1, Math.max(0, (p.air.airspeed - 40) / 30));
+                    p.trails[i].add(w, Math.max(cruise, p.air.vapour, p.cut[i]));
                     p.trails[i].update(dt);
                 });
             }
