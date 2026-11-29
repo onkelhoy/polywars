@@ -38,3 +38,12 @@ nav { display: flex; flex-direction: column; gap: .6rem; margin: 1rem 0; }
 .music { display: flex; align-items: center; gap: .6rem; margin-top: 1rem; color: var(--faint); }
 .music .mute { background: none; border: 1px solid var(--line); font: inherit; color: inherit; cursor: pointer; padding: .1rem .5rem; min-width: 4.5em; }
 .music input { flex: 1; accent-color: var(--ink); }
+fieldset { border: 1px solid var(--line); padding: .6rem 1rem; margin: 0 0 .6rem; display: grid; grid-template-columns: 1fr 1fr; gap: .4rem 1.2rem; }
+legend { text-transform: capitalize; color: var(--faint); padding: 0 .3rem; }
+.setup label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.setup label.check { justify-content: flex-start; }
+.setup select, .setup input[type=number] { font: inherit; background: #fffaf0; border: 1px solid var(--line); color: var(--ink); max-width: 9em; }
+.setup .seed, .setup .range { display: flex; align-items: center; gap: .3rem; }
+.setup .seed button { background: none; border: 1px solid var(--line); cursor: pointer; }
+.setup .range input { width: 7em; accent-color: var(--ink); }
+.setup .range output { min-width: 2.5em; text-align: right; }

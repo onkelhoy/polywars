@@ -5,10 +5,29 @@ import type { Game, Net } from "@polywar/net";
 
 // local
 import sheet from "./style.css" with { type: "css" };
+import { FIELDS, SETUP, WORLD_FIELDS, type Setup } from "./setup";
 
 export type Screen = "start" | "mode" | "net" | "setup" | "online" | "room";
 export type Mode = "explore" | "hunt" | "warfare";
-export type PlayDetail = { mode: Mode; online: boolean; settings: Record<string, unknown>; game?: Game };
+export type PlayDetail = { mode: Mode; online: boolean; settings: Setup; game?: Game };
+
+/** label + kind per setup field: options for selects, [min, max, step] for ranges, "check" / "seed" */
+const UI: Record<keyof Setup, [string, string[] | [number, number, number] | "check" | "seed"]> = {
+    size: ["World size", ["small", "medium", "large"]],
+    preset: ["Land", ["grassland", "mountains", "desert", "islands", "forest"]],
+    roads: ["Roads", "check"],
+    towns: ["Towns", ["none", "few", "many"]],
+    rail: ["Rail", "check"],
+    animals: ["Animals", "check"],
+    seed: ["Seed", "seed"],
+    bots: ["Bots", [0, 64, 1]],
+    skill: ["Bot skill", [0, 1, .05]],
+    vehicles: ["Vehicles", "check"],
+    planes: ["Planes", "check"],
+    amount: ["Animal amount", ["few", "normal", "many"]],
+    predators: ["Predators", "check"],
+    hour: ["Time of day (-1 = now)", [-1, 23, 1]],
+};
 
 const MODES: { id: Mode; name: string; text: string }[] = [
     { id: "explore", name: "Explore", text: "Walk, drive and fly the land. Offline." },
@@ -35,6 +54,8 @@ export class Menu extends CustomElement {
     @property({ type: String, rerender: true, after: function (this: Menu) { this.changed(); } }) screen: Screen = "start";
 
     mode: Mode = "warfare";
+    /** the setup screen's values (saved per browser) */
+    setup: Setup = load();
     online = false;
     game: Game | null = null;
     private trail: Screen[] = [];
@@ -63,9 +84,9 @@ export class Menu extends CustomElement {
         this.screen = last;
     }
 
-    /** Settings the setup screen gives (3.5 fills it). */
-    settings(): Record<string, unknown> {
-        return {};
+    /** Settings the setup screen gives. */
+    settings(): Setup {
+        return { ...this.setup };
     }
 
     update(): undefined {
@@ -97,6 +118,24 @@ export class Menu extends CustomElement {
             const main = this.shadowRoot?.querySelector<HTMLElement>("[data-main]");
             main?.click();
         }
+    }
+
+    @bind
+    private handleSetup(event: Event) {
+        const input = event.target as HTMLInputElement;
+        const key = input.name as keyof Setup;
+        if (!(key in SETUP)) return;
+        const base = SETUP[key];
+        (this.setup as any)[key] = typeof base === "boolean" ? input.checked : typeof base === "number" ? Number(input.value) : input.value;
+        save(this.setup);
+        this.requestUpdate();
+    }
+
+    @bind
+    private handleSeed() {
+        this.setup.seed = Math.floor(Math.random() * 1e6);
+        save(this.setup);
+        this.requestUpdate();
     }
 
     @bind
@@ -168,9 +207,25 @@ export class Menu extends CustomElement {
     private renderSetup() {
         return html`
             <h2>Setup · ${this.mode}${this.online ? " · host" : ""}</h2>
-            <form class="setup"><slot name="setup"></slot></form>
+            <form class="setup" @change="${this.handleSetup}" @submit="${(e: Event) => e.preventDefault()}">
+                <fieldset><legend>World</legend>${WORLD_FIELDS.map(key => this.renderField(key))}</fieldset>
+                <fieldset><legend>${this.mode}</legend>${FIELDS[this.mode].map(key => this.renderField(key))}</fieldset>
+                <slot name="setup"></slot>
+            </form>
             <nav><pap-button data-main @click="${() => this.play()}">${this.online ? "Host" : "Play"}</pap-button></nav>
         `;
+    }
+
+    private renderField(key: keyof Setup) {
+        const [label, kind] = UI[key], value = this.setup[key];
+        if (kind === "check") return html`<label class="check"><input type="checkbox" name="${key}" ${value && "checked"} /> ${label}</label>`;
+        if (kind === "seed") return html`<label>${label} <span class="seed"><input type="number" name="seed" value="${String(value)}" /><button type="button" @click="${this.handleSeed}">🎲</button></span></label>`;
+        if (typeof kind[0] === "number")
+        {
+            const [min, max, step] = kind as number[];
+            return html`<label>${label} <span class="range"><input type="range" name="${key}" min="${min}" max="${max}" step="${step}" value="${String(value)}" /><output>${String(value)}</output></span></label>`;
+        }
+        return html`<label>${label} <select name="${key}">${(kind as string[]).map(o => html`<option value="${o}" ${o === value && "selected"}>${o}</option>`)}</select></label>`;
     }
 
     private renderOnline() {
@@ -204,6 +259,15 @@ export class Menu extends CustomElement {
             </section>
         `;
     }
+}
+
+const KEY = "pw-menu-setup";
+function load(): Setup {
+    try { return { ...SETUP, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; }
+    catch { return { ...SETUP }; }
+}
+function save(setup: Setup) {
+    localStorage.setItem(KEY, JSON.stringify(setup));
 }
 
 declare global {

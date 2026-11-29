@@ -17,3 +17,4 @@ define("pw-lobby", Lobby);
 define("pw-room", Room);
 define("pw-menu", Menu);
 export * from "./music.js";
+export * from "./setup.js";

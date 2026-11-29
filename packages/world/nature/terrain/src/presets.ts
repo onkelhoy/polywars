@@ -62,6 +62,24 @@ export const MAPS: Record<string, Partial<TerrainOptions>> = {
         size: 4096, sea: .2, base: { ...DEFAULTS.base, scale: 600, warp: 1 }, edge: { ...DEFAULTS.edge, width: .2 },
         mountains: { ...DEFAULTS.mountains, coverage: .3, scale: 800, ridge: 400 },
     },
+    // menu setup presets (3.5)
+    grassland: {
+        edge: { ...DEFAULTS.edge, type: "fields", shape: "square", width: .25, level: .1 }, sea: .04, height: 240,
+        mountains: { ...DEFAULTS.mountains, coverage: .08 }, plateaus: { ...DEFAULTS.plateaus, coverage: .05 },
+        climate: { ...DEFAULTS.climate, temperature: .55, moisture: .45 }, biomes: { ...DEFAULTS.biomes, forest: .8 },
+    },
+    mountains: {
+        height: 1000, edge: { ...DEFAULTS.edge, type: "fields", shape: "square", width: .2, level: .1 }, sea: .03,
+        mountains: { ...DEFAULTS.mountains, coverage: .65, height: .75 }, climate: { ...DEFAULTS.climate, temperature: .45, moisture: .55 },
+    },
+    forest: {
+        edge: { ...DEFAULTS.edge, type: "fields", shape: "round", width: .25, level: .1 }, sea: .05, height: 320,
+        mountains: { ...DEFAULTS.mountains, coverage: .2 }, climate: { ...DEFAULTS.climate, temperature: .5, moisture: .8 }, biomes: { ...DEFAULTS.biomes, forest: .5 },
+    },
+    islands: {
+        sea: .3, height: 260, base: { ...DEFAULTS.base, scale: 500, warp: 1 }, edge: { ...DEFAULTS.edge, width: .25 },
+        mountains: { ...DEFAULTS.mountains, coverage: .15 }, biomes: { ...DEFAULTS.biomes, beach: { height: 8, width: 90 } },
+    },
 };
 
 

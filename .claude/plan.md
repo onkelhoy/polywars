@@ -85,7 +85,7 @@ Flow: start screen -> pick mode (Explore / Hunt / Warfare) -> Warfare asks Offli
 - **Do**: play shuffled, loop the list, fade out when the game starts; volume slider + mute in the start screen (saved). Start on the first click (browsers block autoplay).
 - **Done when**: music plays after the first click, mute is remembered.
 
-### 3.5 [ ] Setup screen (world + mode tweaks)
+### 3.5 [x] Setup screen (world + mode tweaks)
 - **Do**: world: size (small 1.5 km / medium 3 km / large 6 km), preset (grassland, mountains, desert, beach / islands, forest: add these to `terrain/src/presets.ts` as option sets if missing), roads on / off, towns (none / few / many), rail on / off, animals on / off, seed (random button). Mode tweaks (only what fits the mode): Warfare: bots count, bot skill, vehicles on / off, planes on / off; Hunt: animal amount, predators on / off; Explore: vehicles on / off, time of day. Output = URL params + world code for the game page.
 - **Done when**: "play" opens the mode page with those settings and they take effect.
 
@@ -176,7 +176,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 7.6 Scope / zero: replan (default scope hides iron sights, tilting shoots high, zero steps by key per gun, in-game turret clicks).
 - [x] 7.7 Elbow lag, recoil control from fatigue / wounds, two hand grip steadier, muzzle flash shape (star / cone).
 - [x] 7.8 Third person camera (body + gun in hand), loadout screen (character, attachments, guns) — goes into the menu (phase 3) when done.
-- [ ] 7.9 Stamina / breath (sway, hold breath, out of breath), stances (sit / prone, capsule height).
+- [x] 7.9 Stamina / breath (sway, hold breath, out of breath), stances (sit / prone, capsule height).
 - [ ] 7.10 Gun tuning: scopes floating on P14 (`mount` per gun), aperture sights notch, pistol-grip guns hold by KIND numbers, per gun hip / aim pose, pistol two hand hold, per gun hand frames.
 - [ ] 7.11 Assets: shot shell + 20 mm cases, Ithaca ejects down, `store.mjs` new store layout, downloads to import (~/Downloads Nov 14 list in `facts.md`).
 - [ ] 7.12 Grenades: in-game selector + slots. Eye shield reflex (`@polywar/reflex`): forearm over the eyes on a bright thing (near blast = quick, staring at a lamp / sun ~1.5 s = slow), needs line of sight; do it with 5.6.
@@ -238,3 +238,4 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - 3.2: `node tools/menu-scene.mjs [seed]` bakes `assets/menu/scene.glb` + `scene.json` (props, 5 cameras for start / warfare / hunt / explore). Runtime: `menu/views/menu/scene.js` (`menuScene(viewport)`, `pick(key)`). Rough: soldier idle clip holds arms out (no rifle), trees sparse.
 - 7.8 `ThirdPerson` (`@polywar/player`): camera controller over the player's (M toggles, Z orbits), in the range view. Camp (phase 9) can swap its own dev third person for it. Loadout screen left for phase 3.
 - 8.4: `Explosion.ondebris(at, v, size)` (real clods) is wired only in the explosion view. Camp: hook it to `hamlet.debris` / a clod model in `grenades.js` (phase 9). `Knockdown.hit(..., out, pose)` takes `"stand" | "crouch" | "prone" | "cover"`: player has no crouch / prone yet; pass it once it does (phase 7). Shake through optics: `Optic` offset should add `player` shake (player.ts / viewmodel, phase 7). Ragdoll on big pushes already exists (`player.limp` on knockdown).
+- 3.5: setup -> `<page>?mode=..&<changed fields>#<terrain code>~e1`. Size / preset / seed / town count are in the code and take effect now. Roads, rail, towns off, animals and the mode tweaks (bots, skill, vehicles, planes, amount, predators, hour) are URL params only: **phase 4 mode pages** read them with `readSetup()` + `worldSettings(setup, MAPS, DEFAULTS)` from `@polywar/menu` (roads / settlements go into `World` settings). Menu "play" goes to frontline play (`mode=war|hunter|walk`) until the phase 4 pages exist: `PAGES` in `menu/views/menu/main.js`. Terrain: added `grassland`, `mountains`, `forest`, `islands` to `MAPS` (option sets only).
