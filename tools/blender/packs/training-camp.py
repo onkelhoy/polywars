@@ -1,6 +1,6 @@
 """The shooting range (owner's ~/Developer/3d/shooting-range/camp.blend, made by camp-layout.py) -> @polywar/training-camp asset.
 
-  blender -b --disable-autoexec ~/Developer/3d/shooting-range/camp.blend -P tools/blender/packs/shooting-range.py
+  blender -b --disable-autoexec ~/Developer/3d/shooting-range/camp.blend -P tools/blender/packs/training-camp.py
 
 The .blend is never saved. Writes packages/games/camp/asset/training-camp/model.glb (via export.py) and range.json:
   { ground: [[x,y,z]*3, ...] triangles, props: { <model>: [[x, y, z, yaw, scale], ...] }, solids: [{ min, max, surface, name }], stands: [{ at, yaw }],
@@ -26,7 +26,6 @@ OUT = os.path.join(pw.ROOT, "packages/games/camp/asset/training-camp")
 ROLES = [
     ("Grass.", "grass"),
     ("Ground", "ground"),
-    ("Berm", "ground"),
     ("Bunker earth bank", "ground"),
     ("Bunker roof earth", "decor"),
     ("Stand.", "stand"),
@@ -90,7 +89,10 @@ def role(name):
     if exact:
         return exact
     hits = sorted(((p, r) for p, r in ROLES if name.startswith(p)), key=lambda x: -len(x[0]))
-    return hits[0][1] if hits else "solid"
+    if hits:
+        return hits[0][1]
+    # convention: "earth" in the name = ground (painted like the terrain)
+    return "ground" if "earth" in name.lower() else "solid"
 
 
 def steps(obj):
@@ -391,7 +393,7 @@ def props(owners):
                 print("skipped (asset gone):", o.name, o["asset"])
                 continue
         elif o.type == "MESH" and o.data.polygons and role(o.name) in ("decor", "solid") \
-                and not re.search(r"earth|^berm|^ground", o.name, re.I) and not o.modifiers and t:
+                and not re.search(r"earth|^ground", o.name, re.I) and not o.modifiers and t:
             lib = o.data.library and os.path.splitext(os.path.basename(o.data.library.filepath))[0]
             if lib in LIBRARY_ASSETS and o.data in owners:
                 key = f"assets/models/{LIBRARY_ASSETS[lib]}/{slug(owners[o.data])}"

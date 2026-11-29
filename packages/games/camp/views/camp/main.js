@@ -62,8 +62,8 @@ const range = await TrainingCamp.load();
 const model = await Model.load(gl, range.model), identity = Matrix4.create();
 // the model's `Ground` and its earth (berms, earth banks / roofs) are drawn once, by the terrain material (its grass
 // ground from a cover map), not by the model's own shader
-// convention: a node with "earth" in its name is ground (painted like the terrain); Berm* until they're renamed
-const EARTH = name => name === 'Ground' || /earth/i.test(name) || name.startsWith('Berm');
+// convention: a node with "earth" in its name is ground (painted like the terrain)
+const EARTH = name => name === 'Ground' || /earth/i.test(name);
 const NO_TERRAIN = { skip: model.gltf.nodes.map(n => n.name ?? '').filter(EARTH) };
 window.range = range;
 window.campModel = model;
@@ -121,7 +121,7 @@ const covered = (x, z) => { const y = range.ground(x, z); return range.colliders
 const earth = model.parts.filter(p => EARTH(p.name));
 // ---- craters (@polywar/craters): the ground's earth (range.json `ground`) drawn as tiles, re-meshed where a blast dug ----
 // the model's own ground parts are not drawn (the tiles are them); other earth (a roof's turf as a solid) still is
-const GROUND_PART = n => n === 'Ground' || n.startsWith('Berm') || n.startsWith('Bunker earth bank');
+const GROUND_PART = n => n === 'Ground' || n.startsWith('Berm earth') || n.startsWith('Bunker earth bank');
 const earthKept = earth.filter(p => !GROUND_PART(p.name));
 const craters = new Craters(range.data.ground);
 range.dent = (x, z, y) => craters.dent(x, z, y);
