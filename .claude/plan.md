@@ -9,6 +9,7 @@ Work the phases in order, the tasks in each phase top down. One line status afte
 - Before a task: read the files under Where. Trust the code over this text; if they disagree, follow the code and note it in the status.
 - After editing a package's `src/`: `npm run build` in that package. New package or new dependency: `npm install` at the root, then restart the dev server (`node bin/start.mjs -- --port 4100`).
 - Check headless with playwright (see `facts.md` "Working notes"). Commit on `main` after each task (never a branch).
+- The owner does no asset or Blender work: anything marked "owner" you do yourself (Blender scripts, `-b`). Before saving an owner `.blend`, copy it to `<name>.bak.blend` next to it. Use existing assets (e.g. `assets/models/nature` trees) where the owner would have made new ones.
 - New packages only with `npm run create`. No new runtime deps outside papit without asking. Papit bugs: report to the owner, don't patch papit.
 - When a task is done: tick it `[x]` here. When a whole phase is done: move its useful notes to `facts.md`, delete the phase from this file.
 
@@ -161,6 +162,11 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 9.3 Booth collision as boxes; tents / trees collision; mover with more than one floor per spot. (already in code: checked headless, no change)
 - [ ] 9.4 Surroundings from our packages (terrain patch, mountains, trees by weight paint); proper tree models (owner). Rough terrain ring + mountains done (`views/camp/surroundings.js`); left: trees by weight paint (owner paints in camp.blend), tree models (owner).
 - [ ] 9.5 Leftovers: vehicle empties preview in camp.blend, fence shadow cut-out, berm rename (owner), impacts before tufts while driving, leftover meshes to camp-props.blend (owner), light decor vehicle versions, motorbike stray wheel.
+
+### 9.6 [ ] Owner items done by you (the owner doesn't take part)
+- **Where**: `assets/.../camp.blend`, `camp-props.blend`, `tools/blender/packs/shooting-range.py` / `training-camp.py`, camp `views/camp/`.
+- **Do**: (a) trees round the camp: placed by rules in code (no weight paint): off roads / range lanes / buildings, denser at the edges toward the hills from 9.4, models from `assets/models/nature` trees. (b) Berm rename by script (`Berm*` -> `Berm earth *`), then drop the `Berm` rule (main.js EARTH, shooting-range.py ROLES), re-export. (c) Vehicle empties in camp.blend show the real model (link the asset glb / collection as the empty's instance, script). (d) Leftover Alt+D meshes only in camp.blend (cubes, cylinders, sandbag wall, tent canvas) moved to camp-props.blend by script, re-export so the package keeps only model.glb + range.json. Back up each .blend first (`.bak.blend`).
+- **Done when**: camp loads with trees round it, berms still earth, no cubes for vehicles in the blend, export clean.
 
 ## Phase 10: tech + cleanup
 - [ ] 10.1 Load time: road A* (~4.8 s) on a coarser grid or in a worker (needs a bundled worker: import maps don't reach module workers); generation in workers.
