@@ -25,7 +25,8 @@ export class Mover {
     landed = 0;
 
     readonly radius: number;
-    readonly height: number;
+    /** capsule height, m (a stance changes it) */
+    height: number;
     private setting: Required<Omit<MoverSetting, "colliders">> & Pick<MoverSetting, "colliders">;
     private maxSlope: number;
     private left = 0;

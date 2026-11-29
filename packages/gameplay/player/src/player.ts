@@ -28,6 +28,14 @@ import type { PlayerEvents, PlayerSetting } from "./types";
 type Carried = { gun: Gun; model: Model; hold: Hold; weapon?: WeaponFile; tune: { model: string; key: string }; zero?: number; scope?: Scope; zoom?: [number, number]; scopeModel?: Model; scopeAt?: Matrix4; scopeMesh?: GPUMesh; sid?: string; mount?: Vec3; arms?: ArmsPose; turn?: [[number, number], [number, number]]; hands?: { grip: Vec3; fore?: Vec3 }; pose?: [HandPoseName, HandPoseName]; base: Vec3; paths?: GunHands; pathsKey?: string; baked?: Baked | null };
 
 const LIMIT = Math.PI / 2 - .02;
+export type Stance = "stand" | "crouch" | "prone";
+/** per stance: eye + capsule height (of standing), walk speed, spread / sway (lower = steadier), stamina rest rate */
+const STANCE: Record<Stance, { eye: number; height: number; speed: number; steady: number; rest: number }> = {
+    stand: { eye: 1, height: 1, speed: 1, steady: 1, rest: 1 },
+    crouch: { eye: .64, height: .67, speed: .5, steady: .75, rest: 1.3 },
+    prone: { eye: .2, height: .33, speed: .2, steady: .45, rest: 1.6 },
+};
+
 /** lean: metres the eye goes out, radians the view rolls */
 const LEAN = .32, LEAN_ROLL = .2;
 
@@ -295,6 +303,27 @@ export class Player {
     }
     private gl: WebGL2RenderingContext;
     private eye: number;
+    /** the eye height now (follows the stance) */
+    private eyeNow: number;
+    /** stand / crouch / prone (ctrl, z) */
+    stance: Stance = "stand";
+    /** 0..1 stamina (sprint drains it), 0..1 breath held left, holding it now, out of breath */
+    stamina = 1;
+    breath = 1;
+    holding = false;
+    winded = false;
+
+    /** to a stance: the capsule shrinks / grows (no standing up under something low) */
+    setStance(to: Stance) {
+        const m = this.mover, h = 1.8 * STANCE[to].height;
+        if (h > m.height && this.setting.cast)
+        {
+            const f = m.feet, top: Vec3 = [f[0], f[1] + h, f[2]];
+            if (this.setting.cast([f[0], f[1] + m.height, f[2]], top)) return;
+        }
+        m.height = h;
+        this.stance = to;
+    }
     private bodyTime = 0;
     private move: Move = "idle";
     /** the body's clip per move (character.json `clips`, else the first name the glb has) */
@@ -316,7 +345,7 @@ export class Player {
 
     constructor(readonly layer: Layer3D, readonly renderer: Renderer, readonly setting: PlayerSetting, readonly events: PlayerEvents = {}, at: Vec3 = [0, 0, 0]) {
         this.gl = layer.gl;
-        this.eye = setting.eye ?? 1.65;
+        this.eye = this.eyeNow = setting.eye ?? 1.65;
         this.mover = new Mover({ ground: setting.ground, colliders: setting.colliders, slope: setting.slope ?? 40 }, at);
         this.impacts = new Impacts(layer);
         this.bullets = new Bullets(setting.cast);
@@ -757,13 +786,27 @@ export class Player {
 
         // walking
         const ahead = k("w", "arrowup") - k("s", "arrowdown"), side = k("d", "arrowright") - k("a", "arrowleft");
-        const sprint = !!k("shift") && ahead > 0 && !aiming;
+        // stances (7.9): ctrl crouch, z prone (toggles; standing up again only with room over the head)
+        if (pressed.has("control")) this.setStance(this.stance === "crouch" ? "stand" : "crouch");
+        if (pressed.has("z")) this.setStance(this.stance === "prone" ? "stand" : "prone");
+        if (pressed.has(" ") && this.stance !== "stand") this.setStance("stand");
+        const sv = STANCE[this.stance];
+        this.eyeNow += (this.eye * sv.eye - this.eyeNow) * (1 - Math.exp(-dt * 7));
+        const sprint = !!k("shift") && ahead > 0 && !aiming && this.stance === "stand" && !this.winded;
         if (sprint) this.toggled = false;
+        // stamina: sprinting drains it, rest fills it (faster down low); spent = winded until half back
+        // aimed, shift holds the breath: the sway nearly stops for a few seconds, then out of breath
+        this.holding = !!k("shift") && aiming && !this.winded && this.breath > 0;
+        this.breath = this.holding ? this.breath - dt / 5 : Math.min(1, this.breath + dt / 3);
+        if (this.holding && this.breath <= 0) this.stamina = Math.min(this.stamina, .2);
+        this.stamina = Math.max(0, Math.min(1, this.stamina + (sprint ? -dt / 9 : dt / (this.mover.speed > .3 ? 14 : 8) * sv.rest)));
+        if (this.stamina <= 0) this.winded = true; else if (this.stamina > .5) this.winded = false;
+        this.fatigue = 1 - this.stamina;
         // lean: the eye out to the side and the view rolled (not while running)
         const leanTo = sprint ? 0 : k("e") - k("q");
         this.lean += (leanTo - this.lean) * (1 - Math.exp(-dt * 9));
         const l = Math.max(1, Math.hypot(ahead, side));
-        const v = (this.setting.speed ?? 4.2) * (sprint ? this.setting.run ?? 2 : 1) * (1 - (gun?.aimed ?? 0) * .45);
+        const v = (this.setting.speed ?? 4.2) * sv.speed * (sprint ? this.setting.run ?? 2 : 1) * (1 - (gun?.aimed ?? 0) * .45);
         const y = this.yaw, fx = -Math.sin(y), fz = -Math.cos(y), rx = Math.cos(y), rz = -Math.sin(y);
         let wx = (fx * ahead + rx * side) / l * v, wz = (fz * ahead + rz * side) / l * v;
         // aiming into a wall: no walking into it, the body backs off softly until the barrel fits (up to BACK_OFF);
@@ -820,7 +863,9 @@ export class Player {
         this.handSample = this.held && gun ? this.handPath(this.held, gun) : undefined;
         this.vm.handTilt = this.handSample?.gun ?? { roll: 0, pitch: 0, yaw: 0, lift: [0, 0, 0] };
         if (this.handSample?.dropped && this.held && this.dropped.every(d => d.piece.age > .5)) this.dropMag(this.held, camera);
-        this.vm.update(dt, { yaw: turnYaw, pitch: turnPitch, speed: m.speed, strafe, grounded: m.grounded, landed: m.landed, aimed: gun?.aimed ?? 0, reload: gun && gun.reloading > 0 ? gun.progress : -1, sprint });
+        this.vm.update(dt, { yaw: turnYaw, pitch: turnPitch, speed: m.speed, strafe, grounded: m.grounded, landed: m.landed, aimed: gun?.aimed ?? 0, reload: gun && gun.reloading > 0 ? gun.progress : -1, sprint,
+            // out of breath sways more, a held breath nearly still (lying down steadier)
+            shake: this.holding ? -.17 : Math.max(0, .6 * (1 - this.stamina) - .1) * STANCE[this.stance].steady + (this.winded ? .3 : 0) });
         // the barrel against the world (from last frame's camera)
         if (gun) { const f = this.vm.free, o = this.obstruction.update(camera.worldMatrix, f.grip, f.muzzle, this.pitch); this.vm.obstruct(this.room && o.tuck ? { yaw: 0, back: o.back, tuck: 0 } : o); }
         else this.vm.obstruct({ yaw: 0, back: 0, tuck: 0 });
@@ -829,13 +874,13 @@ export class Player {
             const hands = this.held && (this.held.hands ?? this.held.hold);
             const free = !!this.rigArms && this.bodyHolds && (gun?.aimed ?? 0) < .1 && (!hands?.fore || this.vm.tucked > .5 || this.vm.away > .5);
             // the shoulder joint, a little under the eye: the hand goes on the wall about neck high
-            const shoulder: Vec3 = [m.feet[0] - rx * .18, m.feet[1] + this.eye - .12, m.feet[2] - rz * .18];
+            const shoulder: Vec3 = [m.feet[0] - rx * .18, m.feet[1] + this.eyeNow - .12, m.feet[2] - rz * .18];
             this.brace.update(dt, shoulder, [fx, 0, fz], [-rx, 0, -rz], free);
         }
 
         camera.zoom = 1 + (scoped ? 0 : (gun?.aimed ?? 0) * .25);
         const out = this.lean * LEAN;
-        camera.position.set([m.feet[0] + rx * out, m.feet[1] + this.eye - Math.abs(this.lean) * .06 - (pose?.drop ?? 0), m.feet[2] + rz * out]);
+        camera.position.set([m.feet[0] + rx * out, m.feet[1] + this.eyeNow - Math.abs(this.lean) * .06 - (pose?.drop ?? 0), m.feet[2] + rz * out]);
         if (this.ragdoll)
         {
             // limp: the eye in the head, a little up off the ground (never under it)
@@ -934,7 +979,7 @@ export class Player {
     private fire(camera: Camera, gun: Gun) {
         const { cam, c, from, d, carried, bore } = this.aimShot(camera, gun);
         const up = direction(cam, [0, 1, 0]), right = direction(cam, [1, 0, 0]);
-        const [sx, sy] = gun.scatter(this.mover.speed / 4.2);
+        const [sx, sy] = gun.scatter(this.mover.speed / 4.2, STANCE[this.stance].steady * (this.holding ? .7 : 1));
         const tracer = !gun.spec.auto || this.tracerCount++ % 3 === 0;
         // a shot shell throws `pellets` balls in their own cone round the shot's line (one tracer)
         const balls = c.pellets ?? 1;

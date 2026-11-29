@@ -34,9 +34,9 @@ export class ThirdPerson {
         return {
             start: inner.start,
             update: (camera: Parameters<typeof inner.update>[0], dt: number) => {
-                // hold Z to orbit (the mouse turns the camera, not you)
+                // hold N to orbit (the mouse turns the camera, not you)
                 const input = this.player.input;
-                if (this.on && input?.key("z")) { const { dx, dy } = input.consume(); this.orbit(dx, dy); }
+                if (this.on && input?.key("n")) { const { dx, dy } = input.consume(); this.orbit(dx, dy); }
                 inner.update(camera, dt);
                 this.apply(camera as unknown as CameraLike);
             },
