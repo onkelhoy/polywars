@@ -6,3 +6,4 @@ export * from "./grenade";
 export * from "./armory";
 export * from "./armed";
 export * from "./asset-types";
+export * from "./pouch";
