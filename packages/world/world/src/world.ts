@@ -449,6 +449,7 @@ export class World {
     private laySettlements(d: { n: number; cell: number; size: number; height: Float32Array; water: Uint8Array; surface: Float32Array; rivers?: { points: [number, number, number, number][] }[] }) {
         this.settlements = [];
         this.solidGrid = undefined;
+        this.extraSolids = [];
         const o = this.settlementOptions;
         if (o.off) return;
         const base = d.height.slice(), h0 = d.size / 2;
@@ -600,6 +601,9 @@ export class World {
     }
 
     private solidGrid?: Map<string, PlacedBox[]>;
+    private extraSolids: PlacedBox[] = [];
+    /** more solid boxes (turned, `yaw`) for `colliders` / `cast`: what the game knows the size of (military buildings) */
+    addSolids(boxes: PlacedBox[]) { this.extraSolids.push(...boxes); this.solidGrid = undefined; }
     /**
      * Solid boxes of the settlements' houses / walls / castles near x / z (`@polywar/mover` turned boxes: `yaw`), for
      * walking and rounds. Built on the first call (an 8 m grid). Rough: doorways open, no doors, roofs not solid.
@@ -608,7 +612,7 @@ export class World {
         const C = 8;
         if (!this.solidGrid) {
             this.solidGrid = new Map();
-            for (const b of worldSolids(this.settlements.flatMap(c => c.layout.pieces))) {
+            for (const b of [...worldSolids(this.settlements.flatMap(c => c.layout.pieces)), ...this.extraSolids]) {
                 const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, r = Math.hypot(b.max[0] - b.min[0], b.max[2] - b.min[2]) / 2 + 1;
                 for (let i = Math.floor((cx - r) / C); i <= Math.floor((cx + r) / C); i++)
                     for (let j = Math.floor((cz - r) / C); j <= Math.floor((cz + r) / C); j++) {

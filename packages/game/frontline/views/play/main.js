@@ -19,6 +19,7 @@ import { campHealth } from '../../../training-camp/views/camp/health.js';
 import { war as warSetup } from './war.js';
 import { online } from './sync.js';
 import { wildlife } from './wildlife.js';
+import { militarySolids } from './solids.js';
 
 const $ = s => document.querySelector(s);
 // the game's setup: ?mode=war|flight|walk&guns=a,b,c&quality=..&sense=.. (the menu writes it, a new game reloads)
@@ -67,6 +68,7 @@ window.cars = cars;
 const groundShots = nearest((from, to) => castGround(ground, from, to, 2), fleet.cast, (from, to) => world.cast(from, to));
 // houses / walls / castles of the towns are solid
 const colliders = (x, z) => world.colliders(x, z);
+const solidCount = await militarySolids({ gl, world, base: nature.base.replace(/[^/]+\/$/, '') }).catch(e => { console.warn('solids', e); return 0; });
 let fight, link, fauna;
 const shots = nearest(groundShots, (from, to) => fight?.cast(from, to) ?? null, (from, to) => link?.cast(from, to) ?? null, (from, to) => fauna?.cast(from, to) ?? null);
 const carMatrix = Matrix4.create();
