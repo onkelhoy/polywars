@@ -18,6 +18,7 @@ import { wildlife } from './wildlife.js';
 import { militarySolids } from './solids.js';
 import { townDoors } from './towndoors.js';
 export { soldier } from './soldier.js';
+export { worldMap } from './map.js';
 
 // shared with the camp until they move into packages of their own (runtime url: outside this package's build)
 const CAMP = new URL('../../camp/views/camp/', import.meta.url).href;

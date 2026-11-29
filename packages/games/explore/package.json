@@ -3,8 +3,7 @@
   "description": "Explore mode: free walk / drive / fly, map key",
   "keywords": [
     "papit",
-    "web-component",
-    "typescript",
+    "game",
     "explore"
   ],
   "version": "0.0.1",
@@ -12,12 +11,8 @@
     "build": "npx @papit/build -- --error --ancestors",
     "watch": "tsc -w",
     "start": "npx @papit/server --info --live",
-    "test": "npx playwright test -c tests/playwright.config.ts",
     "preversion": "papit-version",
-    "postversion": "papit-version",
-    "component": "npm create @papit -- --component",
-    "test:update-snapshots": "npx playwright test --update-snapshots -c tests/playwright.config.ts",
-    "test:chrome": "npm test -- --project=chromium"
+    "postversion": "papit-version"
   },
   "main": "./lib/bundle.js",
   "types": "./lib/bundle.d.ts",
@@ -52,7 +47,10 @@
   "engines": {
     "node": ">=18"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@polywar/session": "*",
+    "@polywar/menu": "*"
+  },
   "devDependencies": {
     "@playwright/test": "1.64.1",
     "playwright": "1.64.1",
@@ -70,12 +68,6 @@
     "publish": true,
     "type": "browser",
     "main": "explore",
-    "htmlprefix": "pw",
-    "components": {
-      "explore": {
-        "className": "Explore",
-        "htmlprefix": "pw"
-      }
-    }
+    "htmlprefix": "pw"
   }
 }

@@ -70,7 +70,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - **Do**: move from frontline `views/play/main.js`: world load (from settings), player, health, planes / vehicles, doors, HUD base, pause menu, online sync (`sync.js`), wildlife setup. API: `const s = await session(settings)`; `s.tick(fn)`, `s.hud`, `s.world`, `s.player`.
 - **Done when**: frontline play still works on top of it.
 
-### 4.2 [ ] `@polywar/explore`
+### 4.2 [x] `@polywar/explore`
 - Free walk / drive / fly, no enemies, animals if on. Map key (M) with the world from above.
 
 ### 4.3 [ ] `@polywar/hunt`

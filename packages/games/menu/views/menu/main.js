@@ -14,7 +14,7 @@ const background = window.background = await menuScene($('pw-viewport'));
 window.loaded = performance.now() - t0;
 menu.addEventListener('screen', e => background.pick(e.detail === 'start' ? 'start' : e.detail === 'mode' ? 'explore' : menu.mode));
 // game pages per mode (phase 4 gives each mode its own page; till then frontline play with its own mode names)
-const PAGES = { warfare: '/packages/games/frontline/views/play/?mode=war', hunt: '/packages/games/frontline/views/play/?mode=hunter', explore: '/packages/games/frontline/views/play/?mode=walk' };
+const PAGES = { warfare: '/packages/games/frontline/views/play/?mode=war', hunt: '/packages/games/frontline/views/play/?mode=hunter', explore: '/packages/games/explore/views/explore/' };
 menu.addEventListener('play', async e => {
     window.music.stop();
     const page = PAGES[e.detail.mode] + (e.detail.online ? `&host=${encodeURIComponent(window.net.profile?.name ?? 'host')}` : '');
