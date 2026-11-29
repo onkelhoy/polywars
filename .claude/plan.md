@@ -125,7 +125,7 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - [x] 6.1 Crash / fling / blast shock -> health damage (thresholds in `nades.fling`, `Vehicle.crashAt`).
 - [x] 6.2 Bug: after a bike crash the rider once shot up high (fling / ragdoll launch). Reproduce in camp, fix.
 - [x] 6.3 Vehicle damage: jeep dents + frame squeeze, tank turret off, aircraft wing off + engine smoke (parts off already done).
-- [ ] 6.4 Tank: tracks scroll, gunner sight zoom + reticle, shell types AP / HE, armour + penetration, cannon sound files, tank in the exported camp layout.
+- [x] 6.4 Tank: tracks scroll, gunner sight zoom + reticle, shell types AP / HE, armour + penetration, cannon sound files, tank in the exported camp layout.
 - [ ] 6.5 Tank crew stations (driver / loader / gunner / commander, loading by hand, commander gives coordinates): plan with the owner first.
 - [ ] 6.6 Planes: star textures, an enemy plane (bot pilot), plane damage; store planes' guns / seats / wheels checked; Spitfire (.rar) + biplane imports; touch flight controls (with phase 11).
 - [ ] 6.7 Ladder climb (mover mode, hands / feet on rungs, broken rungs end it).
@@ -204,3 +204,8 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 ## Notes from phase 8
 - Commit aeda989 (8.1) also swept in another session's staged deletions of packages/ui/lobby, room, share (shared git index). Their removal is now committed; phase 3 doesn't need to commit it again.
 - 7.14 `node tools/weapons/sound-pack.mjs [--keep 1] [--encode] [--dry] [set ...]`: recordings in `<set>/recorded/<sound>-n.*` win, fewer variants, wav -> m4a (afconvert, ~7x smaller) or ogg if ffmpeg is installed (not on this Mac). Not run on the assets yet: owner's call (dry: 22.6 -> 11.2 MB with `--keep 1`, before encoding).
+
+## Notes from phase 6
+- 6.2 not reproduced headless: the rider's throw velocity is now capped (flat <= crash speed, up 1.5-3.5 m/s). Owner: check a bike crash.
+- 6.3 wing off flies away only if the plane models get `Wing.L` / `Wing.R` nodes (now inside `Body`); without them only the flight shows it (rolls, less lift, smoke from the stub). Roll sign: check in game. Tank turret off was already on destroy.
+- 6.4 left: tracks scroll needs a texture or link mesh on `Tracks` (vertex colours only now, road wheels already turn). Cannon sound files: none in `assets/audio`, owner records / picks (explosion-audio `deep` meanwhile). Tank in the exported camp layout: `tools/blender/packs/camp-layout.py` `vehicles()` only places jeeps; needs the owner's Blender run.

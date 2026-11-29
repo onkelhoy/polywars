@@ -9,16 +9,42 @@ import { Turret } from '@polywar/vehicle';
 
 /** a WW2 75 mm gun: shell kg, m/s, drag per metre, reload s; blast kg TNT at the muzzle / the hit */
 export const GUN = { shell: 6.8, speed: 790, drag: .00012, reload: 6, muzzle: 1.2, impact: 2.5, recoil: 3 };
+/** shell types (R swaps, the next load): AP solid shot punches armour (`pen` mm at the muzzle, `fall` mm lost per
+ * 100 m), HE a thin shell with a charge (`charge` kg TNT goes off at the hit) that barely scratches a tank */
+export const SHELLS = {
+    AP: { name: 'AP', shell: 6.8, speed: 790, drag: .00012, pen: 95, fall: 2.5, impact: 2.5, charge: 0 },
+    HE: { name: 'HE', shell: 6.3, speed: 560, drag: .00016, pen: 15, fall: .5, impact: .3, charge: 1.6 },
+};
+/** a tank's armour in mm by face (local hit normal): front, sides, rear, top / belly */
+export const ARMOUR = { front: 76, side: 38, rear: 38, top: 19 };
 
-export function tankGun({ gl, renderer, nades, shots, dust, dev = false }) {
+/** the armour a shell meets: the face's thickness over the cosine of the hit angle (sloped / glancing = thicker) */
+export function armourAt(car, dir, normal) {
+    const m = car.matrix(new Float32Array(16)), n = [0, 1, 2].map(k => m[k * 4] * normal[0] + m[k * 4 + 1] * normal[1] + m[k * 4 + 2] * normal[2]);
+    const a = Math.abs(n[0]), b = Math.abs(n[1]), c = Math.abs(n[2]);
+    const face = b > a && b > c ? 'top' : a > c ? 'side' : n[2] < 0 ? 'front' : 'rear';
+    const cos = Math.abs(dir[0] * normal[0] + dir[1] * normal[1] + dir[2] * normal[2]);
+    // past ~70 degrees it bounces off
+    return { face, mm: ARMOUR[face] / Math.max(.34, cos), ricochet: cos < .34 };
+}
+
+export function tankGun({ gl, renderer, nades, shots, dust, dev = false, onarmour }) {
     const turrets = new Map();
     const bullets = new Bullets(shots);
     const tracer = upload(gl, new MeshBuilder().box('#ffd27a', { at: [0, 0, 0], scale: [.12, .12, .12] }).build());
-    let loading = 0;
+    let loading = 0, loaded = SHELLS.AP, next = SHELLS.AP;
 
     bullets.onhit = (b, hit) => {
-        // AP: no charge, but the hit packs ~2 MJ: chunks + dust burst out like a blast
-        nades.explosion.explode(hit.point, { power: GUN.impact, tag: 'tank', normal: hit.normal, incoming: b.velocity });
+        const sh = b.data?.shell ?? SHELLS.AP, car0 = hit.vehicle;
+        // a tank: through the armour or not (AP: by thickness + angle; HE: only thin plates)
+        if (car0 && onarmour) {
+            const v = b.velocity, sp = Math.hypot(v[0], v[1], v[2]) || 1, dir = [v[0] / sp, v[1] / sp, v[2] / sp];
+            const flown = Math.hypot(hit.point[0] - b.data.from[0], hit.point[2] - b.data.from[2]);
+            const pen = sh.pen - sh.fall * flown / 100, armour = armourAt(car0, dir, hit.normal);
+            onarmour?.(car0, { shell: sh.name, pen, ...armour, through: !armour.ricochet && pen > armour.mm });
+        }
+        // AP: no charge, but the hit packs ~2 MJ: chunks + dust burst out like a blast; HE: its charge goes off
+        nades.explosion.explode(hit.point, { power: sh.impact + sh.charge, tag: 'tank', normal: hit.normal, incoming: b.velocity });
         // dev (no explosion fx): just a small puff where it hit
         if (dev) nades.smoke.burst({ layers: [{ count: 10, shape: 'sphere', radius: .3, direction: hit.normal, spread: .6, speed: [1, 3], life: [1, 2], size: [.4, 1], grow: 1.5, drag: 2, lift: .3, colour: [.45, .43, .4], bright: .85, dim: .5 }] }, [...hit.point]);
         const car = hit.vehicle;
@@ -41,6 +67,11 @@ export function tankGun({ gl, renderer, nades, shots, dust, dev = false }) {
     return {
         turretOf,
         get loading() { return loading; },
+        /** the shell in the gun / the next one loaded */
+        get shell() { return loaded; },
+        get next() { return next; },
+        /** R: the next load is the other kind (a full reload if the gun is empty-ish: loading restarts) */
+        swap() { next = next === SHELLS.AP ? SHELLS.HE : SHELLS.AP; if (loading > 0) loaded = next; },
         /** aim the driven tank's turret along `look` (world), age the shots */
         update(dt, driven, look) {
             loading = Math.max(0, loading - dt);
@@ -54,11 +85,12 @@ export function tankGun({ gl, renderer, nades, shots, dust, dev = false }) {
             if (!t || loading > 0) return false;
             // dev: fire as fast as you click
             loading = dev ? .15 : GUN.reload;
-            const from = t.muzzle(), dir = t.direction();
-            bullets.fire({ from: [from[0], from[1], from[2]], direction: [dir[0], dir[1], dir[2]], speed: GUN.speed, drag: GUN.drag, life: 8 });
+            const from = t.muzzle(), dir = t.direction(), sh = loaded;
+            loaded = next;
+            bullets.fire({ from: [from[0], from[1], from[2]], direction: [dir[0], dir[1], dir[2]], speed: sh.speed, drag: sh.drag, life: 8, data: { shell: sh, from: [from[0], from[1], from[2]], mass: sh.shell } });
             t.fire();
             // recoil: the shell's momentum plus the gases (x GUN.recoil), through the trunnion: the hull rocks back
-            const k = GUN.shell * GUN.speed * GUN.recoil, g = c.spec.gun.position;
+            const k = sh.shell * sh.speed * GUN.recoil, g = c.spec.gun.position;
             c.car.kick(g, [-dir[0] * k, -dir[1] * k, -dir[2] * k], .05);
             // dev: no muzzle blast, smoke, shock or dust
             if (dev) return true;

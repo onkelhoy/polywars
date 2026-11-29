@@ -6,6 +6,7 @@ import { Renderer, Model } from '@polywar/renderer';
 import { Matrix4 } from '@papit/matrix';
 import { GUNS } from '@polywar/weapons';
 import { armory } from './armory.js';
+import { surroundings } from './surroundings.js';
 import { Player, WeaponEditor } from '@polywar/player';
 import { Optic } from '@polywar/viewmodel';
 import { CHARACTERS } from '@polywar/characters';
@@ -135,7 +136,11 @@ function retile(list) {
 }
 retile(craters.tiles());
 const IDENTITY = Matrix4.create();
+// land round the camp out to the mountains (views/camp/surroundings.js)
+const around = (() => { const g = range.data.ground.flat(), xs = g.map(p => p[0]), zs = g.map(p => p[2]);
+    return surroundings(gl, [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], (x, z) => range.ground(x, z)); })();
 function drawEarth() {
+    around.draw(ground);
     for (const p of earthKept) ground.drawPart(p.mesh, p.matrix);
     for (const t of tiles.values()) {
         if (t.grass) ground.drawPart(t.grass, IDENTITY);
@@ -282,6 +287,14 @@ addEventListener('keydown', e => {
     if (on) $('#optic').className = 'binoculars';
 });
 
+// the tank gunner's sight: 1.5x .. 6x (wheel), a WW2 style reticle (centre chevron, range ticks, side stadia)
+const sight = { zoom: 3 };
+const reticle = Object.assign(document.createElement('div'), { id: 'reticle' });
+reticle.style.cssText = 'position:fixed;inset:0;pointer-events:none;display:none;background:radial-gradient(circle at 50% 50%, transparent 0 40vh, #000e 46vh)';
+reticle.innerHTML = '<svg viewBox="-100 -100 200 200" style="position:absolute;left:50%;top:50%;width:80vh;height:80vh;transform:translate(-50%,-50%)" fill="none" stroke="#111" stroke-width=".8"><path d="M-6 6 L0 0 L6 6"/><path d="M0 4 V40"/>' + [10, 18, 26, 34].map(y => `<path d="M-3 ${y + 4} H3"/>`).join('') + [-1, 1].map(s => [16, 28, 40, 52].map(x => `<path d="M${s * x - 2} 6 L${s * x} 0 L${s * x + 2} 6"/>`).join('')).join('') + '<path d="M-90 0 H-60 M60 0 H90"/></svg>';
+document.body.appendChild(reticle);
+addEventListener('wheel', e => { if (driving?.spec.kind === 'tank' && seatCam) sight.zoom = Math.max(1.5, Math.min(6, sight.zoom * Math.exp(-e.deltaY * .002))); }, { passive: true });
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'r' && driving?.spec.kind === 'tank') gun?.swap(); });
 // the mouse wheel zooms binoculars / spotting scopes (2x .. 25x)
 let optic;
 const look = player.lookThrough.bind(player);
@@ -678,6 +691,8 @@ function noseAt(at, camera) {
 }
 function driveCamera(camera, dt) {
     const { car, spec } = driving, input = player.input;
+    // the tank gunner's sight (V): zoomed, a reticle over it
+    camera.zoom = spec.kind === 'tank' && seatCam ? sight.zoom : 1;
     const { dx, dy } = input?.consume() ?? { dx: 0, dy: 0 };
     let eye, yaw, pitch;
     if (spec.kind === 'plane')
@@ -866,7 +881,7 @@ nades.explosion.maxMarks = 0;
 { const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); hamlet.blast([...b.position], b.power); }; }
 if (wreck) { const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); wreck.blast([...b.position], b.power); }; }
 // ---- tank gun (left click while in the tank): tank.js ----
-gun = tankGun({ gl, renderer, nades, shots, dev: FAST, dust: (at, v) => { at[1] = range.ground(at[0], at[2]) + .3; puffOut(at, v, { life: 3.5, size: 2.2, grow: 1.2, drag: 1.4, colour: DUST_GROUND.dirt.colour, opacity: .6 }); } });
+gun = tankGun({ gl, renderer, nades, shots, dev: FAST, onarmour: (car, r) => harm?.shell(car, r), dust: (at, v) => { at[1] = range.ground(at[0], at[2]) + .3; puffOut(at, v, { life: 3.5, size: 2.2, grow: 1.2, drag: 1.4, colour: DUST_GROUND.dirt.colour, opacity: .6 }); } });
 window.gun = gun;
 // ---- fighters (hold click fires): plane.js ----
 bombing = bombSetup({ gl, renderer, nades, shots, range, mixer: player.feel.mixer, bombers: cars.filter(c => c.spec.bombs).map(c => c.car), listener: () => { const p = layer.camera.position; return [p[0] ?? p.x, p[1] ?? p.y, p[2] ?? p.z]; } });
@@ -885,7 +900,7 @@ demo.tick = dt => {
     wreck?.update(Math.min(dt, .05));
     harm?.update(Math.min(dt, .05));
     if (!driving) wreck?.touch(player.mover.feet);
-    if (aims) { const t = driving && gun.turretOf(driving); aims.update(t ? { from: [...t.muzzle()], direction: [...t.direction()], speed: GUN.speed, drag: GUN.drag } : driving ? null : player.aimLine()); }
+    if (aims) { const t = driving && gun.turretOf(driving); aims.update(t ? { from: [...t.muzzle()], direction: [...t.direction()], speed: gun.shell.speed, drag: gun.shell.drag } : driving ? null : player.aimLine()); }
     if (driving)
     {
         if (!document.body.classList.contains('playing')) return;
@@ -902,9 +917,10 @@ demo.tick = dt => {
         }
         if (driving.spec.kind === 'tank')
         {
-            $('#prompt').value += ` · click fire · ${gun.loading > 0 ? `loading ${gun.loading.toFixed(1)} s` : 'loaded'}`;
-            $('#cross').style.opacity = '1';
+            $('#prompt').value += ` · click fire · ${gun.shell.name}${gun.next !== gun.shell ? ` (next ${gun.next.name})` : ''} · R swap · V sight${seatCam ? ` ${sight.zoom.toFixed(1)}× wheel` : ''} · ${gun.loading > 0 ? `loading ${gun.loading.toFixed(1)} s` : 'loaded'}`;
+            $('#cross').style.opacity = seatCam ? '0' : '1';
         }
+        reticle.style.display = driving?.spec.kind === 'tank' && seatCam ? 'block' : 'none';
         nades.tick(dt);
         return;
     }

@@ -91,6 +91,16 @@ export function vehicleDamage({ cars, nades, onwreck, fling, air = () => undefin
             }
             dent(c, v.map(x => x / speed), Math.min(.01, mass * speed * .0004));
         },
+        /** a tank shell on a vehicle (tank.js onarmour): through = knocked out-ish (hull + engine), else a dent / ring */
+        shell(car, r) {
+            const c = cars.find(x => x.car === car);
+            if (!c) return;
+            const hp = HP[c.spec.kind] ?? HP.car;
+            if (c.spec.kind !== 'tank') { c.damage.hit(hp * (r.shell === 'AP' ? .5 : .25), .5); return; }
+            if (r.through) c.damage.hit(hp * (.45 + Math.random() * .4), r.face === 'rear' ? .9 : .5);
+            else c.damage.hit(hp * (r.shell === 'HE' ? .01 : .03), 0);
+            c.lastShell = r;
+        },
         /** a crash at `impact` m/s (vehicle oncrash): dents along the way it was going */
         crash(c, impact) {
             if (impact < 5) return;
