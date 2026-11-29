@@ -31,6 +31,7 @@ import { tankGun, GUN } from './tank.js';
 import { planes as planeSetup } from './plane.js';
 import { bombs as bombSetup } from './bombs.js';
 import { houses as houseSetup } from './houses.js';
+import { Debris } from '@polywar/debris';
 import { Shadows } from '@polywar/shadows';
 import { Scatter } from '@polywar/scatter';
 
@@ -208,6 +209,7 @@ const player = new Player(layer, renderer, {
     exit: () => { if (!tuner?.open && !menuOpen) document.body.classList.remove('playing'); },
 }, range.spawn);
 window.player = player;
+hamlet.debris = new Debris({ world: player.feel.world, ground: range.ground, cap: 160, life: 90 });
 // panic slider: below 0 = live stress, else forced (reload fumbles, tremor)
 $('#panic').oninput = e => { const v = +e.target.value; player.stressOverride = v < 0 ? undefined : v; $('#panicOut').value = v < 0 ? 'live' : v.toFixed(2); };
 let tuner, menuOpen = false;

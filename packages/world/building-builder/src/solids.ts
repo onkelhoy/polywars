@@ -3,7 +3,7 @@ import type { Building, Placement } from "./types";
 
 type V3 = [number, number, number];
 /** a box in building space (axis aligned: kit pieces turn in 90° steps); `kind` what it is */
-export type SolidBox = { min: V3; max: V3; kind: "wall" | "floor" | "step" | "prop" };
+export type SolidBox = { min: V3; max: V3; kind: "wall" | "floor" | "step" | "prop"; /** index into `building.pieces` */ piece?: number };
 /** a box placed in the world: unturned extent round its centre, turned by `yaw` (radians, Y rotation) */
 export type PlacedBox = SolidBox & { yaw: number };
 /** a door leaf: `matrix` the kit piece's (building space), hinge + swing width in the piece's own frame */
@@ -42,19 +42,18 @@ function boxOf(p: Placement, lo: V3, hi: V3): [V3, V3] {
  */
 export function solids(b: Building): { boxes: SolidBox[]; doors: DoorLeaf[] } {
     const boxes: SolidBox[] = [], doors: DoorLeaf[] = [];
-    for (const p of b.pieces)
-    {
+    b.pieces.forEach((p, i) => {
         if (p.piece.startsWith("Wall_Prop_Door"))
         {
             // the leaf fills the doorway it sits in (2 cells wide = 1.5 m, a storey tall), hinged on its -Z edge
             const [x0, , z0, x1] = PIECES[p.piece] as readonly number[];
             doors.push({ piece: p.piece, matrix: p.matrix, hinge: [(x0 + x1) / 2, 0, -.75], width: 1.5, height: 2, thick: Math.max(.06, x1 - x0) });
-            continue;
+            return;
         }
         const s = shape(p.piece);
-        if (!s) continue;
-        for (const [lo, hi] of s.boxes) { const [min, max] = boxOf(p, lo, hi); boxes.push({ min, max, kind: s.kind }); }
-    }
+        if (!s) return;
+        for (const [lo, hi] of s.boxes) { const [min, max] = boxOf(p, lo, hi); boxes.push({ min, max, kind: s.kind, piece: i }); }
+    });
     return { boxes, doors };
 }
 
@@ -67,7 +66,7 @@ export function place(boxes: SolidBox[], m: number[]): PlacedBox[] {
     return boxes.map(b => {
         const c = apply(m, (b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
         const hx = (b.max[0] - b.min[0]) / 2, hy = (b.max[1] - b.min[1]) / 2, hz = (b.max[2] - b.min[2]) / 2;
-        return { kind: b.kind, yaw, min: [c[0] - hx, c[1] - hy, c[2] - hz], max: [c[0] + hx, c[1] + hy, c[2] + hz] };
+        return { kind: b.kind, piece: b.piece, yaw, min: [c[0] - hx, c[1] - hy, c[2] - hz], max: [c[0] + hx, c[1] + hy, c[2] + hz] };
     });
 }
 
