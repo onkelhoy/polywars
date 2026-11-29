@@ -125,6 +125,8 @@ def main():
         json.dump(data, f, indent=1)
     print("wrote vehicle.json", data["wing"], data["bombs"], "span scale", scale)
 
+    import wings
+    objs = list(objs) + wings.split(body)  # Wing.L / Wing.R fly off when shot away (camp wrecks.js)
     root = bpy.data.objects.new("Bomber", None)
     bpy.context.scene.collection.objects.link(root)
     for o in objs:

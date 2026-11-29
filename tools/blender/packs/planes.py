@@ -160,7 +160,8 @@ def main():
     print("PLANE", pid, "scale", round(scale, 3), "nose", nose_sign, "prop parts", len(prop), "r", round(radius, 2), "wheels", len(wheels))
     root = bpy.data.objects.new(pid, None)
     bpy.context.scene.collection.objects.link(root)
-    for o in (body, propeller): o.parent = root
+    import wings
+    for o in (body, propeller, *wings.split(body)): o.parent = root  # Wing.L / Wing.R fly off when shot away
     import export
     export.export(os.path.join(out, "model.glb"))
 
