@@ -17,5 +17,18 @@ menu.addEventListener('screen', e => background.pick(e.detail === 'start' ? 'sta
 const PAGES = { warfare: '/packages/games/frontline/views/play/?mode=war', hunt: '/packages/games/frontline/views/play/?mode=hunter', explore: '/packages/games/frontline/views/play/?mode=walk' };
 menu.addEventListener('play', async e => {
     window.music.stop();
-    if (!e.detail.online) { location.href = await playUrl(e.detail.settings, e.detail.mode, PAGES[e.detail.mode]); return; } out.textContent = 'play ' + JSON.stringify({ ...e.detail, game: e.detail.game?.code }); });
+    const page = PAGES[e.detail.mode] + (e.detail.online ? `&host=${encodeURIComponent(window.net.profile?.name ?? 'host')}` : '');
+    // online: the play page hosts once its world stands (players join while it runs)
+    location.href = await playUrl(e.detail.settings, e.detail.mode, page);
+});
+// joined from the online list: drop off (suspend), the play page resumes the game with the host's world
+menu.addEventListener('game', e => {
+    const game = e.detail;
+    if (!game) return;
+    window.music.stop();
+    const meta = game.info?.meta ?? {};
+    if (game.isHost) { game.leave(); menu.go('setup'); return; }   // hosted from the lobby's own form: use the setup screen
+    game.suspend();
+    location.href = `${PAGES.warfare}&game=${game.code}#${meta.world ?? ''}`;
+});
 menu.addEventListener('camp', () => { out.textContent = 'camp'; });

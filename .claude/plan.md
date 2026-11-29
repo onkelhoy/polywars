@@ -89,7 +89,7 @@ Flow: start screen -> pick mode (Explore / Hunt / Warfare) -> Warfare asks Offli
 - **Do**: world: size (small 1.5 km / medium 3 km / large 6 km), preset (grassland, mountains, desert, beach / islands, forest: add these to `terrain/src/presets.ts` as option sets if missing), roads on / off, towns (none / few / many), rail on / off, animals on / off, seed (random button). Mode tweaks (only what fits the mode): Warfare: bots count, bot skill, vehicles on / off, planes on / off; Hunt: animal amount, predators on / off; Explore: vehicles on / off, time of day. Output = URL params + world code for the game page.
 - **Done when**: "play" opens the mode page with those settings and they take effect.
 
-### 3.6 [ ] Online list + create
+### 3.6 [x] Online list + create
 - **Do**: list of open games on the network (game-network, like `pw-lobby` did), join; create = setup screen (3.5) + host. Warfare only.
 - **Done when**: two browsers: one creates, the other sees it in the list and joins into the same world.
 
@@ -241,3 +241,4 @@ Split `packages/game/frontline` (main.js does everything now) into a shared sess
 - 3.5: setup -> `<page>?mode=..&<changed fields>#<terrain code>~e1`. Size / preset / seed / town count are in the code and take effect now. Roads, rail, towns off, animals and the mode tweaks (bots, skill, vehicles, planes, amount, predators, hour) are URL params only: **phase 4 mode pages** read them with `readSetup()` + `worldSettings(setup, MAPS, DEFAULTS)` from `@polywar/menu` (roads / settlements go into `World` settings). Menu "play" goes to frontline play (`mode=war|hunter|walk`) until the phase 4 pages exist: `PAGES` in `menu/views/menu/main.js`. Terrain: added `grassland`, `mountains`, `forest`, `islands` to `MAPS` (option sets only).
 - 7.10 P14 scope height: no code bug found (mount = receiver top); tune it in the weapon editor (T, scope sliders) and export (`mount@<scope>`). Aperture guns: set `points.aperture` (ring middle) in weapon.json.
 - 7.11 done: shot shell + 20 mm cases (`tools/blender/packs/case-gen.py`, rough cylinders), Ithaca ejects down. Not done (no info in code / facts): `store.mjs` "new store layout" and the ~/Downloads Nov 14 list (not in `facts.md`): owner, say what the layout / list is.
+- 3.6: online create = setup + `host=` on the play page (hosts when its world stands); join from the list = suspend + play page with `game=<code>#<host world>`. The room screen is unused in this flow (players join while the game runs); lobby's own Host form sends you to setup.
