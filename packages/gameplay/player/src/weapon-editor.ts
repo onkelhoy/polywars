@@ -2,12 +2,13 @@ import { invertRigid, mat4, point, type Vec3 } from "@polywar/viewmodel";
 import type { AimTune } from "@polywar/weapons";
 import { aimOf, type Player } from "./player";
 import { elbowOf } from "./arms";
+import { HAND_POSES, type HandPoseName } from "./hand-poses";
 
 /**
  * weapon.json `hands`: grip / fore in gun space, shoulders / elbows in camera space ([right, left]),
  * the hip pose (`hip` camera space, `hipAngle` radians) and the hands' own `turn` ([tilt, twist] degrees, [right, left]).
  */
-export type HandsFile = { grip: Vec3; fore?: Vec3; shoulder: [Vec3, Vec3]; elbow: [Vec3, Vec3]; hip?: Vec3; hipAngle?: Vec3; turn?: [[number, number], [number, number]] };
+export type HandsFile = { grip: Vec3; fore?: Vec3; shoulder: [Vec3, Vec3]; elbow: [Vec3, Vec3]; hip?: Vec3; hipAngle?: Vec3; turn?: [[number, number], [number, number]]; /** hand pose clip per hand [right, left] (`hand.<pose>` on the body) */ pose?: [HandPoseName, HandPoseName] };
 /** per gun model: `aim`, `aim@<scope>`, `hands` (the shape of weapon.json) */
 type Kept = Record<string, { hands?: HandsFile } & Record<string, AimTune | HandsFile | Vec3 | undefined>>;
 
@@ -87,6 +88,8 @@ export class WeaponEditor {
             <div class="pose-sliders"></div>
             <label class="zero"><span>zero</span><input name="zero" type="range" min="25" max="500" step="25" value="100" /><output name="zero-v"></output></label>
             <div class="hand-sliders"></div>
+            <label><span>R pose</span><select name="pose-r"></select><output></output></label>
+            <label><span>L pose</span><select name="pose-l"></select><output></output></label>
             <label class="scope-pick"><span>scope</span><select name="scope"></select><output></output></label>
             <div class="scope-sliders"></div>
             <p>Kept in this browser per gun. Export, then <code>npm run aim -- ~/Downloads/weapon.json</code>.</p>
@@ -101,6 +104,18 @@ export class WeaponEditor {
         for (const [id, name] of HANDS) slider(".hand-sliders", id, name, 90, 1);
         // the scope on the gun (O cycles too) and its place on the mount, mm
         for (const [id, name] of SCOPE) slider(".scope-sliders", id, name, 60, .5);
+        // per hand pose clip (empty = by the hold)
+        for (const [side, name] of [[0, "pose-r"], [1, "pose-l"]] as const)
+        {
+            const sel = el.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+            sel.innerHTML = `<option value="">auto</option>` + HAND_POSES.map(p => `<option>${p}</option>`).join("");
+            sel.onchange = () => {
+                const h = this.player.handsOf(this.player.current), pose = h.pose ?? ["" as HandPoseName, "" as HandPoseName];
+                pose[side] = sel.value as HandPoseName;
+                h.pose = pose[0] || pose[1] ? pose : undefined;
+                this.player.setHands(this.player.current, h); this.saveHands();
+            };
+        }
         const pick = el.querySelector<HTMLSelectElement>('select[name="scope"]')!;
         pick.innerHTML = `<option value="">none</option>` + player.scopeIds.map(id => `<option>${id}</option>`).join("");
         pick.onchange = async () => { await this.player.setScope(this.player.current, pick.value || undefined, this.keptMount(pick.value)); this.show(); };
@@ -160,7 +175,8 @@ export class WeaponEditor {
             if (mount) void player.setScope(i, c.sid, mount);
         });
         addEventListener("keydown", e => {
-            if (e.key.toLowerCase() !== this.key || !this.options.active() || (e.target as HTMLElement)?.tagName === "INPUT") return;
+            const k = e.key.toLowerCase();
+            if ((k !== this.key && k !== "h") || !this.options.active() || (e.target as HTMLElement)?.tagName === "INPUT") return;
             this.toggle(!this.open);
         });
         document.addEventListener("pointerlockchange", () => { if (document.pointerLockElement && this.open) this.close(); });
@@ -276,6 +292,9 @@ export class WeaponEditor {
         this.aimed = this.player.toggled || (this.player.gun?.aimed ?? 0) > .5;
         this.element.querySelector(".gun")!.textContent = `${c.gun.spec.name} · ${c.tune.model}${this.aimed ? ` "${c.tune.key}"` : ""}`;
         this.element.querySelector(".pose")!.textContent = this.aimed ? "aimed" : "hip";
+        const hp = this.player.handsOf(this.player.current).pose;
+        this.element.querySelector<HTMLSelectElement>('select[name="pose-r"]')!.value = hp?.[0] ?? "";
+        this.element.querySelector<HTMLSelectElement>('select[name="pose-l"]')!.value = hp?.[1] ?? "";
         (this.element.querySelector(".zero") as HTMLElement).style.display = this.aimed ? "" : "none";
         this.poseValues().forEach((v, i) => { this.input(POSE[i][0]).value = String(v); });
         this.input("zero").value = String(c.zero ?? c.gun.spec.zero);

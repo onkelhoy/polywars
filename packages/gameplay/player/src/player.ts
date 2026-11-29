@@ -25,7 +25,7 @@ import { Input } from "./input";
 import type { PlayerEvents, PlayerSetting } from "./types";
 
 /** `scopeModel` (a scope from the armory) is drawn `scopeAt` off the gun; `scopeMesh` is the stand-in without one */
-type Carried = { gun: Gun; model: Model; hold: Hold; weapon?: WeaponFile; tune: { model: string; key: string }; zero?: number; scope?: Scope; zoom?: [number, number]; scopeModel?: Model; scopeAt?: Matrix4; scopeMesh?: GPUMesh; sid?: string; mount?: Vec3; arms?: ArmsPose; turn?: [[number, number], [number, number]]; hands?: { grip: Vec3; fore?: Vec3 }; base: Vec3; paths?: GunHands; pathsKey?: string; baked?: Baked | null };
+type Carried = { gun: Gun; model: Model; hold: Hold; weapon?: WeaponFile; tune: { model: string; key: string }; zero?: number; scope?: Scope; zoom?: [number, number]; scopeModel?: Model; scopeAt?: Matrix4; scopeMesh?: GPUMesh; sid?: string; mount?: Vec3; arms?: ArmsPose; turn?: [[number, number], [number, number]]; hands?: { grip: Vec3; fore?: Vec3 }; pose?: [HandPoseName, HandPoseName]; base: Vec3; paths?: GunHands; pathsKey?: string; baked?: Baked | null };
 
 const LIMIT = Math.PI / 2 - .02;
 /** lean: metres the eye goes out, radians the view rolls */
@@ -444,7 +444,7 @@ export class Player {
     /** the hand pose of a carried gun (hand editor, weapon.json `hands`) */
     handsOf(index: number): HandsFile {
         const c = this.carried[index], pose = c.arms ?? armsPoseOf(ARMS), h = c.hands ?? c.hold;
-        return { grip: [...h.grip], fore: h.fore && [...h.fore], hip: [...c.hold.hip], hipAngle: [...(c.hold.hipAngle ?? [0, 0, 0])], turn: c.turn && [[...c.turn[0]], [...c.turn[1]]], shoulder: [[...pose.shoulder[0]], [...pose.shoulder[1]]], elbow: [[...pose.elbow[0]], [...pose.elbow[1]]] };
+        return { grip: [...h.grip], fore: h.fore && [...h.fore], hip: [...c.hold.hip], hipAngle: [...(c.hold.hipAngle ?? [0, 0, 0])], turn: c.turn && [[...c.turn[0]], [...c.turn[1]]], shoulder: [[...pose.shoulder[0]], [...pose.shoulder[1]]], elbow: [[...pose.elbow[0]], [...pose.elbow[1]]], pose: c.pose && [...c.pose] };
     }
     setHands(index: number, h: HandsFile) {
         const c = this.carried[index];
@@ -453,6 +453,7 @@ export class Player {
         if (h.hipAngle) c.hold.hipAngle = h.hipAngle;
         if (h.turn) c.turn = h.turn;
         c.arms = { shoulder: h.shoulder, elbow: h.elbow };
+        c.pose = h.pose;
     }
     resetHands(index: number) {
         const c = this.carried[index];
@@ -1080,7 +1081,7 @@ export class Player {
 
     /** which pose clip a hold frame means: weapon.json `hands[i].pose` wins, else by the frame */
     private handPoseOf(i: 0 | 1, frame: HandFrame): HandPoseName {
-        const own = (this.held?.weapon as { hands?: { pose?: HandPoseName }[] } | undefined)?.hands?.[i]?.pose;
+        const own = this.held?.pose?.[i];
         if (own) return own;
         return frame === PISTOL_GRIP ? "grip-pistol" : frame === WRIST_GRIP ? "grip-wrist" : "grip-fore";
     }
