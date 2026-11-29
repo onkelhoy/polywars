@@ -38,6 +38,16 @@ export async function townDoors({ gl, renderer, world }) {
             this.onuse?.(doors.list.indexOf(d), feet[0], feet[2]);
             return true;
         },
+        /** bots open a shut door they walk up to (they have no E): feet positions; on the host / offline */
+        botsAt(feet) {
+            for (const f of feet) for (const d of nearList(f[0], f[2])) {
+                if (d.door.target !== 0 || d.door.locked) continue;
+                const h = d.door.hinge, mx = h[0] + Math.cos(d.door.yaw) * d.door.width / 2, mz = h[2] - Math.sin(d.door.yaw) * d.door.width / 2;
+                if (Math.hypot(f[0] - mx, f[2] - mz) > 1.3 || Math.abs(f[1] - h[1]) > 1.5) continue;
+                doors.use(d.door, f[0], f[2]);
+                this.onuse?.(list.indexOf(d), f[0], f[2]);
+            }
+        },
         /** someone else used door `i` from x / z */
         remote(i, x, z) { const d = list[i]; if (d) doors.use(d.door, x, z); },
         update(dt) { doors.update(dt); },

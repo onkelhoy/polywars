@@ -72,6 +72,7 @@ const colliders = (x, z) => world.colliders(x, z);
 // town doors swing (E), shut ones stop you (bots walk the world without them: they don't open doors yet)
 const doorsT = await townDoors({ gl, renderer, world }).catch(e => { console.warn('doors', e); return undefined; });
 window.townDoors = doorsT;
+let doorTick = 0;
 const playerColliders = (x, z) => { const a = world.colliders(x, z), d = doorsT?.colliders(x, z) ?? []; return d.length ? [...a, ...d] : a; };
 const solidCount = await militarySolids({ gl, world, base: nature.base.replace(/[^/]+\/$/, '') }).catch(e => { console.warn('solids', e); return 0; });
 let fight, link, fauna;
@@ -97,7 +98,7 @@ link = q.get('game') || q.get('host') ? await online({ gl, renderer, player, hur
 window.link = link;
 if (link && doorsT) { doorsT.onuse = (i, x, z) => link.send('door', { i, x, z }); link.game.onMessage('door', d => doorsT.remote(d.i, d.x, d.z)); }
 if (link) $('#info').value += ` · online ${link.game.code}${link.host ? ' (host)' : ''}`;
-fight = MODE !== 'war' ? undefined : await warSetup({ gl, renderer, ground, world, player, hurt, shots: groundShots, colliders, fleet, spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url], link });
+fight = MODE !== 'war' ? undefined : await warSetup({ gl, renderer, ground, world, player, hurt, shots: groundShots, colliders: playerColliders, fleet, spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url], link });
 window.fight = fight;
 // animals: farm herds + wild game everywhere; hunter mode: lots of game, no war
 fauna = MODE === 'flight' ? undefined : await wildlife({ gl, renderer, world, player, hurt,
@@ -165,6 +166,7 @@ const seat = {
         planes.update(dt, driving);
         hurt.update(dt);
         fight?.update(dt);
+        if (fight && !(link && !link.host) && (demo.time * 4 | 0) !== (doorTick | 0)) { doorTick = demo.time * 4; doorsT?.botsAt(fight.bots.list.filter(b => b.state !== "dead" && !b.ride).map(b => b.mover.feet)); }
         doorsT?.update(dt);
         fauna?.update(dt);
         if (driving) { player.impacts.update(dt); flyCamera(c, dt); }
