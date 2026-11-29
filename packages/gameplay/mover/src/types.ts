@@ -37,3 +37,15 @@ export type MoveInput = {
     /** jump this step (only from walkable ground) */
     jump?: boolean;
 };
+
+/** A ladder: rungs from `bottom` (feet height of the first rung) up to `top` (where you step off), `yaw` the way
+ * you face while on it (toward the ladder); `at` the foot of the ladder (x / z of the climber's feet). */
+export type Ladder = {
+    at: [number, number, number];
+    top: number;
+    yaw: number;
+    /** m between rungs (default .3) */
+    spacing?: number;
+    /** broken rungs (index from the bottom): stepping onto one ends the climb (you fall) */
+    broken?: number[];
+};

@@ -1,4 +1,4 @@
-import type { Collider, MoveInput, MoverSetting } from "./types";
+import type { Collider, Ladder, MoveInput, MoverSetting } from "./types";
 
 /** fixed sub steps so a slow frame moves the same as many fast ones */
 const STEP = 1 / 120;
@@ -62,8 +62,67 @@ export class Mover {
         if (y > 0) this.grounded = false;
     }
 
+    /** on a ladder (climb mode): `climb` -1..1 (down / up) moves along it, x / z input is ignored */
+    ladder?: Ladder;
+    climb = 0;
+    /** how far up the ladder the feet are, m (from `ladder.at[1]`) */
+    climbed = 0;
+    /** ended the last climb: "top" | "bottom" | "broken" | "let go" */
+    climbEnd = "";
+
+    /** grab a ladder (climb mode); feet onto the nearest rung */
+    grab(ladder: Ladder) {
+        this.ladder = ladder;
+        this.climbed = Math.max(0, Math.min(ladder.top - ladder.at[1], this.feet[1] - ladder.at[1]));
+        this.velocity.fill(0);
+        this.climbEnd = "";
+    }
+
+    /** off the ladder: `why` ("let go": drop where you are) */
+    release(why = "let go") {
+        const l = this.ladder;
+        if (!l) return;
+        this.ladder = undefined;
+        this.climbEnd = why;
+        if (why === "top") {
+            // step over the top, onto what's there
+            const x = this.feet[0] - Math.sin(l.yaw) * .6, z = this.feet[2] - Math.cos(l.yaw) * .6;
+            this.place(x, z, this.floor(x, z, l.top + this.setting.step));
+        }
+        else { this.grounded = false; if (why === "broken") this.velocity[1] = -1; }
+    }
+
+    /** rung heights (world) of the hands and feet now: feet on the rung under them, hands ~1.5 m up (for IK) */
+    rungs() {
+        const l = this.ladder;
+        if (!l) return undefined;
+        const sp = l.spacing ?? .3, i = Math.floor(this.climbed / sp), odd = i % 2;
+        const y = (k: number) => l.at[1] + k * sp;
+        // left / right alternate: one foot on the rung, the other one up
+        return { feet: odd ? [y(i + 1), y(i)] : [y(i), y(i + 1)], hands: odd ? [y(i + 6), y(i + 5)] : [y(i + 5), y(i + 6)] };
+    }
+
+    private climbStep(dt: number) {
+        const l = this.ladder!, sp = l.spacing ?? .3, h = l.top - l.at[1];
+        const was = Math.floor(this.climbed / sp);
+        this.climbed += Math.max(-1, Math.min(1, this.climb)) * 1.1 * dt;
+        const now = Math.floor(this.climbed / sp);
+        this.feet[0] = l.at[0]; this.feet[2] = l.at[2]; this.feet[1] = l.at[1] + Math.max(0, this.climbed);
+        this.velocity.fill(0);
+        this.velocity[1] = this.climb * 1.1;
+        this.grounded = false; this.airTime = 0;
+        if (now !== was && l.broken?.includes(Math.max(now, was))) { this.release("broken"); return; }
+        if (this.climbed >= h) { this.release("top"); return; }
+        if (this.climbed <= 0 && this.climb < 0) { this.climbed = 0; this.ladder = undefined; this.climbEnd = "bottom"; this.grounded = true; this.feet[1] = this.floor(this.feet[0], this.feet[2]); }
+    }
+
     update(dt: number, input: MoveInput) {
         this.landed = 0;
+        if (this.ladder) {
+            this.left += Math.min(dt, .25);
+            while (this.left >= STEP && this.ladder) { this.left -= STEP; this.climbStep(STEP); }
+            if (this.ladder) return;
+        }
         let jump = !!input.jump;
         this.left += Math.min(dt, .25);
         while (this.left >= STEP)

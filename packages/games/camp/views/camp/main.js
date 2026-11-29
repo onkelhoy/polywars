@@ -32,6 +32,7 @@ import { vehicleDamage } from './wrecks.js';
 import { campDestruction } from './destruction.js';
 import { tankGun, GUN } from './tank.js';
 import { insignia } from './insignia.js';
+import { ladders } from './ladder.js';
 import { planes as planeSetup } from './plane.js';
 import { bombs as bombSetup } from './bombs.js';
 import { houses as houseSetup } from './houses.js';
@@ -478,6 +479,9 @@ let planes;
 let bombing;
 const carMatrix = Matrix4.create();
 const stars = insignia({ gl, renderer });
+// a ladder up a lookout platform, 8 m right of the spawn (6.7)
+const climb = ladders({ gl, renderer, range, player, at: [range.spawn[0] + 8, 0, range.spawn[2] - 4] });
+window.climb = climb;
 const forward = c => { const f = c.toWorld([0, 0, -1], undefined, 0); return Math.atan2(-f[0], -f[2]); };
 // the player stands in the driven car: two cylinders per car for the mover (front / back half)
 const baseColliders = colliders;
@@ -497,6 +501,7 @@ player.mover.setting.colliders = withCars;
 // the glass goes last (after the grass tufts): drawn earlier its depth would hide the grass behind it
 const GLASS = ['Window'];
 function drawCars() {
+    climb?.draw();
     for (const c of cars)
     {
         const { car, spec, model: m } = c;
@@ -815,6 +820,7 @@ const seat = {
         bombing?.update(dt);
         hamlet.update(dt);
         hurt?.update(dt);
+        climb?.update();
         gun?.update(dt, driving, driving?.spec.kind === 'tank' ? chase.lookDir : undefined);
         driving?.hands?.update(dt, driving.car.wheelTurn);
         if (mounting) { mount = Math.max(0, Math.min(1, mount + mounting * dt / MOUNT)); if (mount >= 1 && mounting > 0) mounting = 0; else if (mount <= 0 && mounting < 0) leave(); }
@@ -942,6 +948,7 @@ demo.tick = dt => {
     const f = player.mover.feet;
     nearCar = cars.find(({ car, spec, dead }) => { if (dead) return false; const d = car.toWorld(spec.exit); return Math.hypot(d[0] - f[0], d[2] - f[2]) < 1.6; });
     if (nearCar && document.body.classList.contains('playing') && !$('#prompt').value) $('#prompt').value = nearCar.car.fallen ? 'E  lift the bike' : nearCar.spec.kind === 'bike' ? 'E  ride' : nearCar.spec.kind === 'tank' || nearCar.spec.kind === 'plane' ? 'E  climb in' : 'E  drive';
+    if (!driving && document.body.classList.contains('playing') && !$('#prompt').value) $('#prompt').value = climb.prompt();
 };
 // ---- weather (camp/weather.js): sky, day / night, rain / snow, lightning, sound ----
 const weather = campWeather({ layer, renderer, surfaces: [ground, grass.material], mixer: player.feel.mixer, ground: (x, z) => range.ground(x, z),
