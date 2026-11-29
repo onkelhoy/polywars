@@ -12,7 +12,8 @@ Sections "needs in-game check" are listed as owner checks in `plan.md` (phase 0b
 - Mover colliders: `kind: "box"` (min / max with heights, optional `yaw`) or `"cylinder"`. Any other kind has no height: it blocks at every height.
 - World: `world.colliders(x, z)` (8 m grid, settlement kit pieces + `addSolids`), `world.cast(from, to)`, `World` option `swingDoors` (doors drawn by the game, `world.doorPieces`).
 - Character models face +z: draw with rotationY(yaw + pi). Bots / player: forward = (-sin yaw, -cos yaw).
-- Frontline (`packages/games/frontline/views/play`): main.js (world, player, planes, hud), war.js (bots, areas, raids), soldier.js (bot / remote body + rifle + crouch pose), jeeps.js, wildlife.js, sync.js (online), solids.js (military boxes), towndoors.js.
+- Game modes (phase 4): `@polywar/session` `session(settings)` -> `s` (world, player, hurt, fleet, cars, planes, fauna, link, hud { goal, prompt, ammo, line() }, `add(part)` { cast, hit, draw, update, control, others, feet }, `tick(fn)`, `key(k, fn)`); src: session.js, sync.js (online), soldier.js (bot / remote body), wildlife.js (`onkill`), solids.js, towndoors.js, map.js (`worldMap(s, { marks })`). Session's src is JS (allowJs); camp plane.js / health.js load at runtime by URL (outside the build). Mode pages `views/<mode>/` call `explore` / `hunt` / `warfare(readSetup())`. Warfare: war.js (areas, tickets, orders, `frontSnap` online), jeeps.js. Headless: `node tools/mode-check.mjs <page> [secs] [eval]`.
+- Phase 4 not done: world settings (roads / rail / towns off from `worldSettings`) are not passed to `World` yet (only the hash code); `hour` (explore) and `skill` (warfare, Bots has none) unused; binoculars have no model drawn (hunt); the site (`bin/site.mjs`) doesn't ship the mode pages yet.
 
 ## Military: needs check
 1. [x] Camp airstrip grass: no-grass zones over runway, apron, hangar floor, vehicle park (`range.json`).

@@ -24,7 +24,7 @@ One rule per folder; put a new package where its role says.
 
 | folder | holds |
 | --- | --- |
-| `packages/games/` | playable content: camp (`@polywar/training-camp`), frontline (later menu, modes) |
+| `packages/games/` | playable content: camp (`@polywar/training-camp`), menu, session (shared), modes: explore, hunt, warfare |
 | `packages/gameplay/` | gameplay systems: player, mover, viewmodel, weapons, ballistics, health, stress, bots, animal, vehicle, aircraft, doors |
 | `packages/world/` | map generation: world (composer), sites, ways, bridges, rail, settlement, city, castle, building-builder, backyard, farm, fence, military, props |
 | `packages/world/nature/` | terrain, hydrology, water, ecosystem, grass, weather (headless) |

@@ -1,7 +1,7 @@
 // Game mode headless: `node tools/mode-check.mjs <page path + query> [seconds] [js to eval after]` loads the page, waits for
 // window.session, clicks play, runs `seconds` of game, prints the HUD + errors (+ the eval result). PORT (default 4100), SHOT=file.
 import { chromium } from "playwright";
-const [path = "/packages/games/frontline/views/play/?mode=war", secs = "5", js] = process.argv.slice(2), port = process.env.PORT ?? 4100;
+const [path = "/packages/games/warfare/views/warfare/", secs = "5", js] = process.argv.slice(2), port = process.env.PORT ?? 4100;
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
 page.on("pageerror", e => console.log("pageerror:", e.message));

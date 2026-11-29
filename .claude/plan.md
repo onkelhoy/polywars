@@ -64,28 +64,6 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 
 ---
 
-## Phase 4: game modes as packages
-Split `packages/game/frontline` (main.js does everything now) into a shared session + one package per mode. All via `npm run create`.
-
-### 4.1 [x] `@polywar/session` (games/session)
-- **Do**: move from frontline `views/play/main.js`: world load (from settings), player, health, planes / vehicles, doors, HUD base, pause menu, online sync (`sync.js`), wildlife setup. API: `const s = await session(settings)`; `s.tick(fn)`, `s.hud`, `s.world`, `s.player`.
-- **Done when**: frontline play still works on top of it.
-
-### 4.2 [x] `@polywar/explore`
-- Free walk / drive / fly, no enemies, animals if on. Map key (M) with the world from above.
-
-### 4.3 [x] `@polywar/hunt`
-- Wildlife on, rifle + binoculars, kill tally + trophy list, animals flee / predators attack (from `wildlife.js`). Goal text: "hunt 3 deer" etc. (simple goals list).
-
-### 4.4 [x] `@polywar/warfare`
-- From `war.js` / `jeeps.js` / `soldier.js`. Clear goal: capture areas (outpost, airfield, towns as more areas), a score per side (tickets), win when the other side has no tickets or no areas. HUD: goal line + area owners + score. Bots get orders from the areas (no wandering: scouts patrol near their area, max 120 m). Online warfare = this with `session` sync.
-- **Done when**: a full round can be won or lost offline; online two players in one round.
-
-### 4.5 [ ] Delete `packages/game/frontline`
-- After 4.1-4.4 work; links in the menu point at the new mode pages.
-
----
-
 ## Phase 5: bots look alive
 ### 5.1 [ ] No gliding
 - **Where**: `war.js` (clip time), `soldier.js` (clip pick).

@@ -49,7 +49,10 @@ One line per package: name, folder, headless or client, what it does.
 - `@polywar/weapons` `packages/gameplay/weapons` (headless): Gun specs and state: magazine, fire rate, reload, spread (hip, aimed, moving, bloom), recoil, zeroing.
 
 ## packages/games/
-- `@polywar/frontline` `packages/games/frontline` (client): Playable generated world: spawn at the airfield, walk, take a plane and fly
+- `@polywar/session` `packages/games/session` (client): shared game session: world, player, planes, doors, HUD, pause menu, online sync, wildlife, map
+- `@polywar/explore` `packages/games/explore` (client): explore mode: free walk / fly, M map
+- `@polywar/hunt` `packages/games/hunt` (client): hunt mode: goals, tally, trophies, binoculars
+- `@polywar/warfare` `packages/games/warfare` (client): warfare mode: capture areas, tickets, bots with orders
 - `@polywar/training-camp` `packages/games/camp` (client): Shooting range: the model (glb + range.json points), ground, colliders, bullet hits and gun stands.
 
 ## packages/network/
