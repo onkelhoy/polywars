@@ -68,6 +68,8 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - **Farm herds**: `wildlife.js` (games/session or the mode that has it) reads `pasture.herd` and fills every pasture incl. chicken runs.
 - **Breakable bunkers**: military pieces are tagged with what they break as; wire them into `@polywar/destruction` on the game side (session), copy the camp's `destruction.js` way. Rough first pass.
 - **Village prop lods**: bake them (command in "Notes from phase 2").
+- **Rail grade**: ~150 rail sections > 3% because `ways` lifts the track onto ground raised by town / farm presses (pulling the ground back down made cliffs worse). Fix in `ways`: rail keeps its graded bed (cut / bank the ground to the bed near the track instead of lifting the track). See "Notes from phase 2".
+- **Rail in the session view**: screenshot a mode page (explore) near a station, rail + station must show.
 - **Done when**: each checked headless once, committed.
 
 ---
