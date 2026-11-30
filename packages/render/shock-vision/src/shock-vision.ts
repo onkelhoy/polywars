@@ -11,16 +11,18 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 vUv;
 uniform sampler2D frame;
-uniform float grey, expose, vignette, white, top, aspect;
+uniform float grey, expose, vignette, white, top, aspect, blur;
 out vec4 outColor;
 float luma(vec3 c) { return dot(c, vec3(.299, .587, .114)); }
 void main() {
     vec3 c = texture(frame, vUv).rgb;
     // the scene's average light (smallest mips): a dark scene hardly over-exposes, bright things in it still bloom
-    float avg = luma(textureLod(frame, vec2(.5), 10.0).rgb);
+    float avg = luma(textureLod(frame, vec2(.5), 10.0).rgb), day = smoothstep(.1, .35, avg);
     vec3 soft = textureLod(frame, vUv, 4.0).rgb;
+    // groggy: the view goes soft (blood loss, waking), more in the dark
+    c = mix(c, textureLod(frame, vUv, 2.5).rgb, min(1.0, blur * (1.4 - .6 * day)));
     vec3 bloom = max(soft - .55, 0.0) * 2.5;
-    float lift = expose * (.25 + 1.6 * avg);
+    float lift = expose * (.08 + 1.8 * avg);
     c = c * (1.0 + lift) + bloom * expose * 1.5 + lift * .25 * (1.0 - c) * min(1.0, avg * 3.0);
     // blood loss: the colour drains
     c = mix(c, vec3(luma(c)), grey);
@@ -31,8 +33,8 @@ void main() {
     // the arm over the eyes: a dark warm band from the top (the reflex)
     float arm = smoothstep(1.02 - top * .75, .92 - top * .75, 1.0 - vUv.y + sin(vUv.x * 3.0) * .03);
     c = mix(c, vec3(.09, .06, .05), arm * top);
-    // death: to white
-    c = mix(c, vec3(1.0, .98, .95), white);
+    // death: to white by day, to a dim grey dark at night
+    c = mix(c, mix(vec3(.05, .05, .06), vec3(1.0, .98, .95), day), white);
     outColor = vec4(c, 1.0);
 }`;
 
@@ -60,7 +62,7 @@ export class ShockVision {
     private tex?: { texture: WebGLTexture; w: number; h: number };
     private state: Required<ShockState> = { blood: 0, dead: false, shield: 0 };
     /** eased values now */
-    grey = 0; expose = 0; vignette = 0; white = 0;
+    grey = 0; expose = 0; vignette = 0; white = 0; blur = 0;
     /** s since waking (eye light adaptation), Infinity = settled */
     private woke = Infinity;
     /** how long the eyes take to settle, s */
@@ -71,7 +73,7 @@ export class ShockVision {
         this.vao = gl.createVertexArray()!;
         layer.createProgram(`pw-shock-${Math.random().toString(36).slice(2)}`, VERTEX, FRAGMENT).then(p => {
             this.program = p;
-            for (const n of ["frame", "grey", "expose", "vignette", "white", "top", "aspect"]) this.u[n] = gl.getUniformLocation(p, n);
+            for (const n of ["frame", "grey", "expose", "vignette", "white", "top", "aspect", "blur"]) this.u[n] = gl.getUniformLocation(p, n);
         });
     }
 
@@ -88,10 +90,11 @@ export class ShockVision {
         this.grey = ease(this.grey, s.dead ? 1 : Math.pow(b, 1.2) * .95, 1.5);
         this.expose = ease(this.expose, Math.max(Math.pow(b, 2.5) * 2.2, w * 3), w > 0 ? 20 : 1.5);
         this.vignette = ease(this.vignette, s.dead ? 0 : Math.min(1, b * 1.2), 1.5);
+        this.blur = ease(this.blur, s.dead ? 1 : Math.max(Math.pow(b, 1.5) * .7, w), w > 0 ? 20 : 1.5);
         this.white = ease(this.white, s.dead ? 1 : 0, s.dead ? .6 : 3);
     }
 
-    get active() { return this.grey > .01 || this.expose > .01 || this.vignette > .01 || this.white > .01 || this.state.shield > .01; }
+    get active() { return this.grey > .01 || this.expose > .01 || this.vignette > .01 || this.white > .01 || this.blur > .01 || this.state.shield > .01; }
 
     draw() {
         const gl = this.gl;
@@ -118,6 +121,7 @@ export class ShockVision {
         gl.uniform1f(this.u.expose, this.expose);
         gl.uniform1f(this.u.vignette, this.vignette);
         gl.uniform1f(this.u.white, this.white);
+        gl.uniform1f(this.u.blur, this.blur);
         gl.uniform1f(this.u.top, this.state.shield);
         gl.uniform1f(this.u.aspect, vp[2] / Math.max(1, vp[3]));
         gl.disable(gl.DEPTH_TEST);

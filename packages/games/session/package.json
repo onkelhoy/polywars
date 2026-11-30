@@ -51,6 +51,7 @@
     "@polywar/viewport": "*",
     "@papit/game-engine": "*",
     "@polywar/renderer": "*",
+    "@polywar/sky": "*",
     "@papit/matrix": "*",
     "@polywar/nature-assets": "*",
     "@polywar/world": "*",

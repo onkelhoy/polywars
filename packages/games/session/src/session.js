@@ -4,6 +4,7 @@
 import '@polywar/viewport';
 import { Camera } from '@papit/game-engine';
 import { Renderer, Model } from '@polywar/renderer';
+import { Sky } from '@polywar/sky';
 import { Matrix4 } from '@papit/matrix';
 import { loadNature } from '@polywar/nature-assets';
 import { World } from '@polywar/world';
@@ -68,6 +69,10 @@ export async function session(settings = {}) {
     renderer.light.fogColor = linear('#a9bfd3');
     renderer.light.sunDirection = [.45, .64, .62];
     const SKY = [...renderer.light.fogColor.map(c => Math.pow(c, 1 / 2.2)), 1];
+    // time of day (?hour=22 / settings.hour): the sky draws and lights the world (night = dark, moon); none: the fixed day look
+    const HOUR = settings.hour ?? (q.has('hour') ? +q.get('hour') : undefined);
+    const sky = HOUR !== undefined ? new Sky(layer) : undefined;
+    if (sky) { const clear = { ...renderer.light }; sky.state.cover = .2; sky.setTime(HOUR); sky.light(clear, renderer.light); }
 
     // ---- the world: generated, then wait until it stands ----
     const t0 = performance.now();
@@ -126,8 +131,8 @@ export async function session(settings = {}) {
     await player.ready;
     const planes = planeSetup({ cars, player, shots, nades: undefined, range: { ground }, hit: () => {} });
     window.planes = planes;
-    const hurt = campHealth({ player, range: { cast: shots }, spawn, dev: false, renderer });
-    window.health = hurt.health;
+    const hurt = campHealth({ player, range: { cast: shots }, spawn, dev: false, renderer, sky });
+    window.health = hurt.health; window.hurt = hurt;
     let driving, seatCam = false;
     planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
     // online: ?game=<code> resumes the game here, ?host=<name> hosts it once the world stands
@@ -250,6 +255,7 @@ export async function session(settings = {}) {
     };
     demo.draw = camera => {
         renderer.begin(camera, SKY);
+        if (sky) { sky.draw(camera); renderer.reset(); }
         drawAll(camera);
         if (!document.body.classList.contains('playing')) { renderer.reset(); return; }
         if (driving) { player.impacts.draw(camera); renderer.reset(); }
