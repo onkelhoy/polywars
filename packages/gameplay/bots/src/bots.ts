@@ -14,6 +14,8 @@ export type BotSpec = {
     route?: [number, number][]; home?: [number, number]; radius?: number;
     /** sight (m), reaction (s before the first shot), aim spread (rad), shots per burst, interval (s) */
     sight?: number; reaction?: number; spread?: number; burst?: number; interval?: number;
+    /** 0 (green) .. 1 (veteran): scales reaction, aim spread, cover use (default: the setting's, else .5) */
+    skill?: number;
 };
 
 export type Bot = Required<Pick<BotSpec, "team" | "role">> & {
@@ -30,6 +32,8 @@ export type Bot = Required<Pick<BotSpec, "team" | "role">> & {
     ride?: () => V3;
     /** assault: detours taken round what it got stuck on */
     detours?: number;
+    /** 0..1 (see BotSpec.skill) */
+    skill: number;
     /** speed now (m/s) for the walk / run clip */
     readonly speed: number;
 };
@@ -45,6 +49,8 @@ export type BotsSetting = {
     fire: (bot: Bot, from: V3, direction: V3) => void;
     /** who allies follow */
     leader?: () => Body | undefined;
+    /** default skill 0..1 for every bot (spec.skill wins) */
+    skill?: number;
 };
 
 const WALK = 1.6, RUN = 4.2;
@@ -71,6 +77,11 @@ export class Bots {
             lost: 0, aimed: 0, left: 0, cool: 0, leg: 0, think: Math.random(), hide: 0, ducked: false, nextCover: 0,
             get speed() { return mover.speed; },
         } as Bot;
+        // skill: reaction 1.3 s (0) .. .35 s (1), spread x2 .. x.5, cover chance 30% .. 100%
+        const k = Math.max(0, Math.min(1, spec.skill ?? this.setting.skill ?? .5));
+        bot.skill = k;
+        spec.reaction ??= 1.3 - k * .95;
+        spec.spread ??= .012 * (2 - k * 1.5);
         bot.health.ondeath = () => { bot.state = "dead"; this.ondeath?.(bot); };
         this.list.push(bot);
         return bot;
@@ -190,7 +201,7 @@ export class Bots {
                     // cover: now and then (and when shot at) find a spot near that hides it from the target,
                     // run there, duck, then come up to shoot a burst, duck again
                     b.nextCover -= dt;
-                    if (!b.ride && !b.cover && b.nextCover <= 0 && d > 10) { b.nextCover = 6 + Math.random() * 6; b.cover = this.findCover(b, t); }
+                    if (!b.ride && !b.cover && b.nextCover <= 0 && d > 10) { b.nextCover = 6 + Math.random() * 6; b.cover = Math.random() < .3 + b.skill * .7 ? this.findCover(b, t) : undefined; }
                     if (b.cover) {
                         const away = Math.hypot(b.cover[0] - f[0], b.cover[1] - f[2]);
                         if (away > .8) {

@@ -26,7 +26,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     const guest = link && !link.host;
     const bullets = new Bullets((from, to) => shots(from, to), 2);
     const bots = new Bots({
-        ground, colliders, clear: (from, to) => !shots(from, to),
+        ground, colliders, clear: (from, to) => !shots(from, to), skill: setup.skill ?? .5,
         others: () => [me, ...mates()], leader: () => me,
         fire: (bot, from, dir) => {
             const b = bullets.fire({ from, direction: dir, speed: ROUND.speed, drag: ROUND.drag, life: ROUND.life, tracer: Math.random() < .3, data: { mass: ROUND.mass, bot } });
