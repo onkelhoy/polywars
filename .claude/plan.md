@@ -35,7 +35,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - **Do**: widths by class: track 2.5 m, lane 3.5 m, road 5.5 m, main 7 m (find where `width` is set per road and cap it). Junctions: one joined patch where roads meet (no overlapping strips, no spikes: drop strip triangles whose normal flips). Cut / fill: banks at max 35° slope over 3-12 m beside the road, never vertical; very deep cut (> 12 m) = tunnel (2.5), very high fill (> 10 m) = bridge.
 - **Done when**: checker road width / spike counts are 0; screenshot of a town crossing looks like a street, not a car park.
 
-### 2.4 [ ] Landmarks on their own pad
+### 2.4 [x] Landmarks on their own pad
 - **Where**: `@polywar/city` / `@polywar/settlement` landmark placement (church, hall, ...), `maxSlope`.
 - **Do**: each landmark gets a flat pad (its footprint + 4 m), pressed like lots (2.2 blend). If the pad needs > 4 m cut / fill, move the landmark to another lot or skip it.
 - **Done when**: checker buried / floating building count is 0 for landmarks.

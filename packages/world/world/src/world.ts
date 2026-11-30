@@ -623,7 +623,7 @@ export class World {
             const solid = s.layout.cities.flatMap(c => [...c.lots.map(l => ({ poly: rect(l), y: l.y })), ...c.landmarks.filter(m => BUILT.has(m.kind)).map(m => ({ poly: m.poly as [number, number][], y: m.y }))]);
             for (const b of solid) { const [a, bb, c, f] = bounds(b.poly, cell); box(a, bb, c, f, (k, x, z) => { if (edgeDist(b.poly, x, z) <= cell || inside(b.poly, x, z)) low[k] = Math.min(low[k], b.y); }); }
         }
-        for (let k = 0; k < N; k++) if (Number.isNaN(pin[k]) && low[k] < Infinity) pin[k] = low[k];
+        for (let k = 0; k < N; k++) if (low[k] < Infinity) pin[k] = low[k]; // building floors win over other flats (a square under a church)
         if (this.v.check) (this as { pins?: Float32Array }).pins = pin;
         // cones round the pads: the ground stays within BANK per metre of every pad (two chamfer passes each way)
         const a = BANK * cell, b = a * Math.SQRT2;
