@@ -139,7 +139,7 @@ export async function session(settings = {}) {
     planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
     // online: ?game=<code> resumes the game here, ?host=<name> hosts it once the world stands
     const host = settings.host ?? q.get('host'), code = settings.game ?? q.get('game');
-    link = code || host ? await online({ gl, renderer, player, hurt, character, host, meta: { world: world.code, mode: MODE } }).catch(e => { console.warn('online', e); return undefined; }) : undefined;
+    link = code || host ? await online({ gl, renderer, player, hurt, character, host, code, meta: { world: world.code, mode: MODE } }).catch(e => { console.warn('online', e); return undefined; }) : undefined;
     window.link = link;
     if (link && doorsT) { doorsT.onuse = (i, x, z) => link.send('door', { i, x, z }); link.game.onMessage('door', d => doorsT.remote(d.i, d.x, d.z)); }
     if (link) $('#info').value += ` · online ${link.game.code}${link.host ? ' (host)' : ''}`;

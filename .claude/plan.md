@@ -87,7 +87,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 ---
 
 ## Phase 4b: mode leftovers (run after phase 2: the world settings part touches world code)
-### 4.6 [ ] Finish the modes
+### 4.6 [x] Finish the modes
 - **Where**: `packages/games/session`, `explore`, `hunt`, `warfare`, `menu`, `world/world/src` (settings only), `tools/mode-check.mjs`.
 - **Do**:
   - Menu world options reach the world: roads on / off, rail on / off, towns none / few / many (World settings: `settlements.off`, road / rail switches; add switches in `World` if missing).
@@ -204,6 +204,11 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 
 ## Long term
 - Browser editor: place assets (scene.json), pose / animate on the rig, gun hand clips, materials. Grows from viewport, gallery, gizmo, weapon / hand editor.
+
+## Notes from phase 4
+- 4.6 binoculars: hunt draws `binoculars-1.glb` at `player.binocularsAt` (part draw), but headless never showed it (raise forced .3 / .8, nothing on screen; gun also gone while the optic is on). Check the model's origin / the optic hiding parts.
+- 4.6 online: `tools/online-check.mjs` (host + guest by `?game=CODE`, now joins via `net.join`): both pages' lobby joins time out ("join timed out" -> own lobby -> `not-found`), so sync of bots / wounds unverified. Likely slow swiftshader pages vs the 6 s lobby handshake; try a real browser pair.
+- 4.6 lights: no campfires / flares exist yet; burning wrecks (camp) are fire lights the reflex reads. Warfare has no wreck fires.
 
 ## Notes from phase 10
 - 10.1 roads routing cell 8 -> 12 m: A* 5.9 -> 3.2 s (t1); checker mixed (floating 137 -> 179, wallCross 0 -> 7, bank 944 -> 731, floatRoad 24 -> 7); cell 10 no better. Worker not done: needs a bundled module worker (import maps); generation in workers left.

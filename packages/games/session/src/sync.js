@@ -7,9 +7,10 @@ import { soldier } from './soldier.js';
 
 const RATE = .1;
 
-export async function online({ gl, renderer, player, hurt, character, host, meta }) {
+export async function online({ gl, renderer, player, hurt, character, host, code, meta }) {
     const net = connect();
     await net.start();
+    if (code && !net.game && !host) await net.join(code);
     if (host && !net.game) await net.host({ name: `${host}'s war`, public: true, max: 8, meta });
     const game = net.game ?? await new Promise(done => net.on('game', g => g && done(g)));
     if (!game) return undefined;
