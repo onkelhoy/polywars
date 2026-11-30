@@ -11,6 +11,7 @@ import { soldier } from '@polywar/session';
 /** a bot's round: 7.92 mm ball, ~3500 J at the muzzle */
 const ROUND = { speed: 760, drag: .0011, life: 2.5, mass: .0128 };
 /** tickets per side at the start; one area up bleeds the other side 1 ticket every BLEED s */
+const MAX_BODIES = 30;
 const TICKETS = 150, BLEED = 6, TAKE = 8, SCOUT = 120;
 
 /** setup: the menu's (readSetup): bots (per side, roughly), vehicles */
@@ -76,7 +77,12 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     // deaths cost tickets (bots here, the player's own death below; guests: the host's count arrives in the snapshot)
     const clock = () => performance.now() / 1000;
     bots.onhurt = b => { b.hurtAt = clock(); };
-    bots.ondeath = b => { b.diedAt = clock(); b.fallFront = Math.random() < .4; if (!guest) tickets[b.team] = Math.max(0, tickets[b.team] - 1); };
+    // deaths: the body goes limp (a ragdoll from its pose + the hit's push); the host tells the guests the push
+    const look = b => sides[b.team === 'axis' ? 0 : 1];
+    const fall = (b, push = [0, 0, 0]) => { if (!b.doll) look(b)?.fall(b, b.mover.feet, b.yaw, { push, ground, cast: (x, y) => shots(x, y) }); };
+    // a round's push on a body: its direction, ~1.5 m/s + more for big rounds (3500 J ~ 3.8 m/s)
+    const shove = (b, v, joules) => { const L = Math.hypot(...v) || 1, k = 1.5 + joules / 1500; b.push = [v[0] / L * k, v[1] / L * k + .4, v[2] / L * k]; };
+    bots.ondeath = b => { b.diedAt = clock(); b.fallFront = Math.random() < .4; fall(b, b.push); if (link?.host) link.send('botdeath', { bot: b.id, push: b.push ?? [0, 0, 0] }); if (!guest) tickets[b.team] = Math.max(0, tickets[b.team] - 1); };
     let wasDead = false;
 
     // a jeep with a crew (driver + gunner) on a loop round the outpost: chases you when it spots you
@@ -145,7 +151,8 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
             if (!p?.bot) return;
             const v = bullet.velocity, sp = Math.hypot(...v), mass = bullet.data?.mass ?? .0115;
             const damage = .5 * mass * sp * sp / 30;
-            if (guest) link.toHost('bothit', { bot: p.bot.id, zone: p.zone, damage });
+            shove(p.bot, v, damage * 30);
+            if (guest) link.toHost('bothit', { bot: p.bot.id, zone: p.zone, damage, push: p.bot.push });
             else bots.hit(p.bot, p.zone, damage);
         },
         /** host: bot states for the guests */
@@ -167,7 +174,20 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         /** guest: a round the host's bot fired (flies here too, hurts me) */
         shot({ from, dir, tracer, bot }) { bullets.fire({ from, direction: dir, speed: ROUND.speed, drag: ROUND.drag, life: ROUND.life, tracer, data: { mass: ROUND.mass, bot: bots.list.find(b => b.id === bot) } }); },
         /** host: a guest's round on a bot */
-        remoteHit({ bot, zone, damage }) { const b = bots.list.find(x => x.id === bot); if (b) bots.hit(b, zone, damage); },
+        remoteHit({ bot, zone, damage, push }) { const b = bots.list.find(x => x.id === bot); if (b) { if (push) b.push = push; bots.hit(b, zone, damage); } },
+        /** guest: a bot died on the host, with the push that killed it */
+        remoteDeath({ bot, push }) { const b = bots.list.find(x => x.id === bot); if (b) { b.state = 'dead'; fall(b, push); } },
+        /** a blast at `at` (joules-ish power): pushes bodies near it (and the dead fly) */
+        blast(at, power = 2e5) {
+            for (const b of bots.list) {
+                const f = b.mover.feet, d = [f[0] - at[0], f[1] + 1 - at[1], f[2] - at[2]], r = Math.hypot(...d) || 1;
+                if (r > 12) continue;
+                const k = Math.min(14, Math.sqrt(power) / 40 / r);
+                b.push = [d[0] / r * k, d[1] / r * k + k * .6, d[2] / r * k];
+                if (b.doll) { b.doll.doll.moving(b.push); b.dollAge = 0; }
+                else if (!guest) bots.hit(b, 'torso', power / 2000 / (r * r));
+            }
+        },
         update(dt) {
             // your shots are heard
             if ((player.shots ?? 0) > lastShots) { lastShots = player.shots; bots.heard([...player.mover.feet], 150, 'allies'); }
@@ -180,15 +200,19 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
                 const from = before[i] ?? b.position, sp = Math.hypot(...b.velocity), j = .5 * ROUND.mass * sp * sp;
                 if (b.data?.bot?.team !== 'allies' && hurt.round(from, b.position, j)) { b.through = true; return; }
                 const p = bots.pierce(from, b.position);
-                if (p && p.bot !== b.data?.bot) { b.through = true; if (!guest) bots.hit(p.bot, p.zone, j / 30); }
+                if (p && p.bot !== b.data?.bot) { b.through = true; if (!guest) { shove(p.bot, b.velocity, j); bots.hit(p.bot, p.zone, j / 30); } }
             });
+            // bodies: settle ~20 s then sleep; past MAX_BODIES the oldest freeze
+            const dolls = bots.list.filter(b => b.doll).sort((a, b) => a.dollAge - b.dollAge);
+            dolls.forEach((b, i) => { b.dollAge += dt; if (i < MAX_BODIES && b.dollAge < 20) b.doll.update(dt); });
+            if (guest) for (const b of bots.list) if (b.state === 'dead' && !b.doll && (b.deadFor = (b.deadFor ?? 0) + dt) > .6) fall(b);
             for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].step(b.gait ??= {}, guest ? b.netSpeed ?? 0 : b.speed, b.yaw, dt);
             if (bullets.list.length) player.impacts.tracers([...(player.bullets?.list ?? []), ...bullets.list].filter(b => b.tracer));
         },
         draw() {
             motor?.draw();
             const now = performance.now() / 1000;
-            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, gait: b.gait, hurt: b.hurtAt !== undefined ? now - b.hurtAt : undefined, died: b.diedAt !== undefined ? now - b.diedAt : undefined, front: b.fallFront, aim: b.state === 'fight' ? 1 : 0, dead: b.state === 'dead', ducked: b.ducked });
+            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, gait: b.gait, hurt: b.hurtAt !== undefined ? now - b.hurtAt : undefined, died: b.diedAt !== undefined ? now - b.diedAt : undefined, front: b.fallFront, doll: b.doll, ground, aim: b.state === 'fight' ? 1 : 0, dead: b.state === 'dead', ducked: b.ducked });
         },
         /** alive per side */
         get count() { const n = t => bots.list.filter(b => b.team === t && b.state !== 'dead').length; return { axis: n('axis'), allies: n('allies') }; },

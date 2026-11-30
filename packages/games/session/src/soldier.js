@@ -5,6 +5,7 @@ import { Character } from '@polywar/characters';
 import { Model } from '@polywar/renderer';
 import { Matrix4 } from '@papit/matrix';
 import { Quaternion } from '@papit/quaternion';
+import { HumanRagdoll } from '@polywar/ragdoll';
 import { bodyArm, holdRotation, reach, grip, release, WRIST_GRIP, FORE_HAND } from '@polywar/player';
 
 // soldier-clips.py names first, the store packs' after
@@ -91,6 +92,27 @@ export async function soldier(gl, characterUrl, gunId) {
             g.idle = (g.idle ?? Math.random() * 3) + dt;
             return g;
         },
+        /**
+         * the body goes limp: a HumanRagdoll from the pose it has now (`o` = the body's draw options; its gait), stored on `o.doll`.
+         * push: m/s the whole body gets (the hit's direction / a blast), `at`: 'chest' | 'pelvis' | 'head' | ... gets it double
+         */
+        fall(o, f, yaw, { push = [0, 0, 0], at = 'chest', ground, cast } = {}) {
+            if (!skin) return;
+            const g = o.gait ?? {};
+            skin.reset();
+            const still = o.ducked && A.crouchIdle || A.idle;
+            if (still) skin.sample(still, g.idle ?? 0, true);
+            if (A.walk && (o.speed ?? 0) > .3) skin.mix(A.walk, (g.phase ?? 0) * A.walk.duration, Math.min(1, o.speed / .8), true);
+            if (hands) for (const h of hands) release(skin, h.arm);
+            skin.update();
+            const c = Math.cos(yaw), s = Math.sin(yaw);
+            const body = [-c, 0, s, 0, 0, 1, 0, 0, -s, 0, -c, 0, f[0], f[1], f[2], 1];
+            const doll = HumanRagdoll.from(skin, body, m.skeletonMatrix, ground, cast ? { cast } : {});
+            doll.doll.moving(push);
+            if (doll.doll.points[at]) doll.doll.push(at, push);
+            o.doll = doll; o.dollAge = 0;
+            return doll;
+        },
         /** has the clip (soldier-clips.py) */
         has: k => !!A[k],
         /**
@@ -98,6 +120,20 @@ export async function soldier(gl, characterUrl, gunId) {
          * hurt: s since the last hit (flinch), limp 0..1, died: s since death (fall clip), front: falls forward, aim: 0..1 steady
          */
         draw(renderer, f, yaw, { speed = 0, gait, time = 0, dead = false, ducked = false, hurt, limp = 0, died, front = false, aim = 0 } = {}) {
+            const c0 = Math.cos(yaw), s0 = Math.sin(yaw);
+            if (skin && arguments[3]?.doll) {
+                // limp: the bones follow the ragdoll's points, drawn by its torso; the rifle lies by the right hand
+                const doll = arguments[3].doll;
+                skin.reset();
+                if (A.idle) skin.sample(A.idle, 0, true);
+                if (hands) for (const h of hands) release(skin, h.arm);
+                skin.update();
+                doll.pose(skin);
+                m.draw(renderer, Matrix4.create(Array.from(doll.body)));
+                const h = doll.doll.at('rHand'), gy = arguments[3].ground?.(h[0], h[2]) ?? h[1];
+                gun?.draw(renderer, Matrix4.create([c0, 0, -s0, 0, 0, 1, 0, 0, s0, 0, c0, 0, h[0], gy, h[2], 1]).multiply(Matrix4.create(DROPPED)));
+                return;
+            }
             const fall = dead && (front ? A.deathFront : A.deathBack);
             const low = ducked && !dead && A.crouchIdle;
             if (skin && fall) {

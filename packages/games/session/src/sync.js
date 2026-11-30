@@ -29,6 +29,7 @@ export async function online({ gl, renderer, player, hurt, character, host, meta
     game.onMessage('jeeps', data => fight?.applyJeeps(data));
     game.onMessage('front', data => fight?.applyFront?.(data));
     game.onMessage('bothit', data => fight?.remoteHit(data));
+    game.onMessage('botdeath', data => fight?.remoteDeath?.(data));
     game.on('left', p => others.delete(p?.id ?? p));
     const me = () => ({ at: [...player.mover.feet], yaw: player.yaw, dead: hurt.health.dead });
     return {
@@ -61,14 +62,21 @@ export async function online({ gl, renderer, player, hurt, character, host, meta
             return true;
         },
         update(dt) {
-            for (const o of others.values()) look?.step?.(o.gait ??= {}, o.speed ?? 0, o.yaw ?? 0, dt);
+            const ground = player.setting?.ground;
+            for (const o of others.values()) {
+                look?.step?.(o.gait ??= {}, o.speed ?? 0, o.yaw ?? 0, dt);
+                // dead: limp (own ragdoll here, no sync after), up again: drop it
+                if (o.dead && !o.doll && o.at[1] > -900 && ground) look.fall(o, o.at, o.yaw, { ground });
+                if (!o.dead) o.doll = undefined;
+                if (o.doll && (o.dollAge += dt) < 20) o.doll.update(dt);
+            }
             if ((send -= dt) > 0) return;
             send = RATE;
             game.broadcast('me', me());
             if (game.isHost && fight) { game.broadcast('bots', fight.snapshot()); if (fight.motor) game.broadcast('jeeps', fight.jeepSnap()); if (fight.frontSnap) game.broadcast('front', fight.frontSnap()); }
         },
         draw() {
-            for (const o of others.values()) if (o.at[1] > -900) look.draw(renderer, o.at, o.yaw, { speed: o.speed, gait: o.gait, dead: o.dead });
+            for (const o of others.values()) if (o.at[1] > -900) look.draw(renderer, o.at, o.yaw, { speed: o.speed, gait: o.gait, dead: o.dead, doll: o.doll, ground: player.setting?.ground });
         },
     };
 }

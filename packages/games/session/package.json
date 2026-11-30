@@ -63,6 +63,7 @@
     "@polywar/vehicle-audio": "*",
     "@polywar/impacts": "*",
     "@polywar/health": "*",
+    "@polywar/ragdoll": "*",
     "@polywar/weapons": "*",
     "@polywar/net": "*",
     "@polywar/animal": "*",
