@@ -2,7 +2,7 @@ import { bounds } from "@polywar/sweep";
 import type { ClassStyle, Mesh, Way, WayJunction } from "./types";
 
 /** corner radius per class (metres): bigger roads sweep wider */
-export const CORNER: Record<string, number> = { highway: 14, road: 8, lane: 4, path: 1.5 };
+export const CORNER: Record<string, number> = { highway: 9, road: 6, lane: 4, path: 1.5 };
 const RANK: Record<string, number> = { path: 1, lane: 2, road: 3, highway: 4 };
 
 /**
@@ -88,13 +88,17 @@ export function junctionPads(junctions: WayJunction[], roads: Way[], ground: (x:
             {
                 const t = ((B0[0] - A0[0]) * ub[1] - (B0[1] - A0[1]) * ub[0]) / den;
                 // narrow gap: the two arms overlap out to where their edges cross; the pad ends there (no wedge over the ground)
-                if (t >= e && t < 60) { ring.push([A0[0] + ua[0] * t, A0[1] + ua[1] * t]); continue; }
+                if (t >= e && t < e * 1.6) { ring.push([A0[0] + ua[0] * t, A0[1] + ua[1] * t]); continue; }
                 if (t > 0 && t < e) C = [A0[0] + ua[0] * t, A0[1] + ua[1] * t];
             }
             ring.push(Ea);
             for (let q = 1; q < 6; q++) { const s = q / 6, k0 = (1 - s) * (1 - s), k1 = 2 * s * (1 - s), k2 = s * s; ring.push([Ea[0] * k0 + C[0] * k1 + Eb[0] * k2, Ea[1] * k0 + C[1] * k1 + Eb[1] * k2]); }
             ring.push(Eb);
         }
+        // no point further out than the pad's reach (long thin wedges = spikes), and in angle order round the centre (no folds)
+        const far = e * 1.6;
+        for (const q of ring) { const dx = q[0] - j.x, dz = q[1] - j.z, l = Math.hypot(dx, dz); if (l > far) { q[0] = j.x + dx / l * far; q[1] = j.z + dz / l * far; } }
+        ring.sort((a, b) => Math.atan2(a[1] - j.z, a[0] - j.x) - Math.atan2(b[1] - j.z, b[0] - j.x));
         // pad height = the road surface under it: bed of the nearest arm (first 40 m of each), like the strips
         const near: [number, number, number][][] = arms.map(a => {
             const r = byId.get(a.road)!, p = r.points, atStart = Math.hypot(p[0][0] - j.x, p[0][2] - j.z) < Math.hypot(p[p.length - 1][0] - j.x, p[p.length - 1][2] - j.z);

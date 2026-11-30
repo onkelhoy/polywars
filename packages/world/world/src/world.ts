@@ -150,7 +150,7 @@ export class World {
         this.hydrology = hydrologyHooks(s.hydrology ?? {});
         // `check` view: the ground before the roads are carved and before the towns / farms / camps are pressed in (the checker compares)
         const keep = (k: "natural" | "unpressed" | "unsealed") => ({ key: "", fix: (d: { height: Float32Array }) => { if (this.v.check) this[k] = d.height.slice(); } });
-        this.terrain = new Terrain(layer, s.terrain ?? {}, combine(this.hydrology, keep("natural"), this.roads, keep("unpressed"), { key: "farms", fix: d => this.layFarms(d) }, keep("unsealed"), { key: "seal", fix: d => this.hydrology.seal(d as any) }));
+        this.terrain = new Terrain(layer, s.terrain ?? {}, combine(this.hydrology, keep("natural"), this.roads, keep("unpressed"), { key: "farms", fix: d => this.layFarms(d) }, keep("unsealed"), { key: "seal", fix: d => this.hydrology.seal(d as any) }, this.roads.follow));
         this.terrain.onchange = data => this.grow(data);
     }
 

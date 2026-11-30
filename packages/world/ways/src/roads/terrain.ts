@@ -1,17 +1,22 @@
 import { Roads, TUNNEL_HEIGHT } from "./roads";
 import type { Ground, Network, RoadsOptions, Site, Span } from "./types";
 
+/** bank slope beside a road (rise / run, tan 35°) and how far out a bank may reach (metres past the road edge) */
+export const BANK = { slope: .7, reach: 30 };
+
 /**
  * Lays the network into a ground grid (in place): across each road (not on bridges / in tunnels) the ground goes to
- * the bed height, full under half the width, blended back over the shoulder (cut / fill banks).
- * Returns `hard` (n², 0..1): where erosion should leave the ground alone.
+ * the bed height under half the width + a cell, beside it banks: the ground stays within `BANK.slope` of the bed per
+ * metre out (cut / fill banks at most 35°, never vertical; up to `BANK.reach` m out). Where two roads' banks disagree
+ * the middle. Returns `hard` (n², 0..1): where erosion should leave the ground alone.
  */
 export function carve(roads: Roads, g: Ground): Float32Array {
     const water = g.water;
-    const { n, size, height } = g, cell = size / (n - 1), weight = new Float32Array(n * n), target = new Float32Array(n * n);
+    const { n, size, height } = g, cell = size / (n - 1), weight = new Float32Array(n * n);
+    const lo = new Float32Array(n * n).fill(-Infinity), hi = new Float32Array(n * n).fill(Infinity), nd = new Float32Array(n * n).fill(Infinity), nb = new Float32Array(n * n), nr = new Float32Array(n * n);
     for (const r of roads.network.roads)
     {
-        const c = roads.o.classes[r.class], inner = c.width / 2 + cell * .5, outer = inner + c.shoulder + cell * 1.5;
+        const c = roads.o.classes[r.class], inner = c.width / 2 + cell * .5, soft = inner + c.shoulder + cell * 1.5, outer = inner + BANK.reach;
         const ground = (s: number) => r.spans.some(p => p.kind === "ground" && s >= p.from && s < p.to);
         for (let s = 0; s < r.points.length - 1; s++)
         {
@@ -24,8 +29,11 @@ export function carve(roads: Roads, g: Ground): Float32Array {
                 const x = i * cell - size / 2, z = j * cell - size / 2, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
                 const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
                 if (d >= outer) continue;
-                const f = d <= inner ? 1 : 1 - (d - inner) / (outer - inner), w = f * f * (3 - 2 * f), k = j * n + i;
-                if (w > weight[k]) { weight[k] = w; target[k] = ay + (by - ay) * t; }
+                const k = j * n + i, bed = ay + (by - ay) * t, room = Math.max(0, d - inner) * BANK.slope;
+                if (bed - room > lo[k]) lo[k] = bed - room;
+                if (bed + room < hi[k]) hi[k] = bed + room;
+                if (d < nd[k]) { nd[k] = d; nb[k] = bed; nr[k] = room; }
+                if (d < soft) { const f = d <= inner ? 1 : 1 - (d - inner) / (soft - inner), w = f * f * (3 - 2 * f); if (w > weight[k]) weight[k] = w; }
             }
         }
     }
@@ -36,7 +44,15 @@ export function carve(roads: Roads, g: Ground): Float32Array {
         for (let b = Math.max(0, j - 1); b <= Math.min(n - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(n - 1, i + 1); a++) if (water[b * n + a] === 2) return true;
         return false;
     };
-    for (let k = 0; k < n * n; k++) if (weight[k] > 0 && !water?.[k] && !(target[k] < height[k] && rim(k))) height[k] += (target[k] - height[k]) * weight[k];
+    for (let k = 0; k < n * n; k++)
+    {
+        if (lo[k] === -Infinity || water?.[k]) continue;
+        // banks of two ways disagree (one passes over / beside the other at another height): the nearer way's bank holds
+        const h = height[k];
+        const want = lo[k] > hi[k] ? Math.min(nb[k] + nr[k], Math.max(nb[k] - nr[k], h)) : Math.min(hi[k], Math.max(lo[k], h));
+        if (want < h && rim(k)) continue;
+        height[k] = want;
+    }
     return weight;
 }
 
@@ -91,7 +107,31 @@ export type RoadHooks = {
     /** the latest built roads and the sites they connect */
     roads?: Roads;
     sites: Site[];
+    /** a later hook (after towns / farms press the ground): ground way beds follow what the press moved (`regrade`) */
+    follow: { key: string; fix: (data: { n: number; size: number; height: Float32Array }) => void };
+    /** the ground right after carving (what `follow` compares with) */
+    carved?: Float32Array;
 };
+
+/**
+ * Ground way beds follow later edits of the ground (towns, farms pressed in after the roads): each point off bridges /
+ * tunnels moves by what the ground under it moved since `before` (bilinear), so no slab floats over a lowered town.
+ */
+export function regrade(network: Network, g: { n: number; size: number; height: Float32Array }, before: Float32Array) {
+    const { n, size, height } = g, cell = size / (n - 1);
+    const moved = (x: number, z: number) => {
+        const fx = Math.max(0, Math.min(n - 1.001, (x + size / 2) / cell)), fz = Math.max(0, Math.min(n - 1.001, (z + size / 2) / cell));
+        const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * n + i, d = (q: number) => height[q] - before[q];
+        return (d(k) * (1 - u) + d(k + 1) * u) * (1 - v) + (d(k + n) * (1 - u) + d(k + n + 1) * u) * v;
+    };
+    for (const r of network.roads)
+    {
+        if (r.class === "rail") continue;
+        const fixed = new Set<number>();
+        for (const s of r.spans) if (s.kind !== "ground") for (let i = s.from; i <= s.to; i++) fixed.add(i);
+        for (let i = 0; i < r.points.length; i++) if (!fixed.has(i)) { const p = r.points[i], m = moved(p[0], p[2]); if (Math.abs(m) > .05) p[1] += m; }
+    }
+}
 
 /**
  * Terrain hooks (`@polywar/terrain` `TerrainHooks`): on the raw map pick sites (`sitesOf`); after erosion, lakes and
@@ -102,6 +142,7 @@ export function roadHooks(sitesOf: (raw: Ground & { cities: any[] }) => Site[], 
     const h: RoadHooks = {
         key: JSON.stringify(options) + extraKey,
         sites: [],
+        follow: { key: "", fix: data => { if (h.roads && h.carved && h.carved.length === data.height.length) { regrade(h.roads.network, data, h.carved); h.roads.load(h.roads.network); } } },
         features: raw => { h.sites = sitesOf(raw); },
         fix: data => {
             const g = { ...data, water: data.water.map(w => w === 2 || w === 3 || w === 1 ? w : 0) };
@@ -111,6 +152,7 @@ export function roadHooks(sitesOf: (raw: Ground & { cities: any[] }) => Site[], 
             bridgeWater(h.roads.network, data);
             tunnelHoles(h.roads.network, data);
             h.roads.load(h.roads.network);
+            h.carved = data.height.slice();
         },
     };
     return h;

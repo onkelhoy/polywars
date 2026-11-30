@@ -231,7 +231,7 @@ function run() {
             {
                 const j = net.junctions.find(j => j.id === part.id);
                 // a pad reaches its widest arm + a corner radius out (`@polywar/ways` junctionPads)
-                J = j && { x: j.x, z: j.z, reach: Math.max(...j.roads.map(a => (net.roads[a.road]?.width ?? 4) / 2)) + ({ highway: 14, road: 8, lane: 4, path: 1.5 }[j.roads.reduce((b, a) => (RANK[a.class] ?? 0) > (RANK[b.class] ?? 0) ? a : b).class] ?? 6) * .8 + 1 };
+                J = j && { x: j.x, z: j.z, reach: Math.max(...j.roads.map(a => (net.roads[a.road]?.width ?? 4) / 2)) + ({ highway: 9, road: 6, lane: 4, path: 1.5 }[j.roads.reduce((b, a) => (RANK[a.class] ?? 0) > (RANK[b.class] ?? 0) ? a : b).class] ?? 6) * .8 + 1 };
             }
             const p = part.mesh.positions;
             for (let t = 0; t + 9 <= p.length; t += 9)
