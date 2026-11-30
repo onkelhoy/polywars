@@ -1,5 +1,5 @@
 import { merge, resample, sweep, type Profile } from "@polywar/sweep";
-import type { RailOptions, Sleepers, Track, Vec3 } from "./types";
+import type { RailOptions, Sleepers, Track, Point3 } from "./types";
 
 /** the sleeper cut from `RailwayTrack_Straight` (`tools/blender/cut_rail.py`) */
 export const SLEEPER_MODEL = "transport/train/rail-sleeper";
@@ -32,7 +32,7 @@ function railProfile(o: RailOptions): Profile {
 }
 
 /** sleeper instances every `spacing` m, yaw along the path, standing on the ballast top */
-export function sleepers(path: Vec3[], options: Partial<RailOptions> = {}): Sleepers {
+export function sleepers(path: Point3[], options: Partial<RailOptions> = {}): Sleepers {
     const o = { ...DEFAULTS, ...options };
     const pts = resample(path, o.spacing).points, n = pts.length, data = new Float32Array(n * 8);
     for (let i = 0; i < n; i++)
@@ -44,7 +44,7 @@ export function sleepers(path: Vec3[], options: Partial<RailOptions> = {}): Slee
 }
 
 /** a track along `path` (x y z = bed height): sleepers + 3 LOD meshes */
-export function track(path: Vec3[], options: Partial<RailOptions> = {}): Track {
+export function track(path: Point3[], options: Partial<RailOptions> = {}): Track {
     const o = { ...DEFAULTS, ...options };
     const bank = { max: .03, gain: 3 };
     const bed = (step: number, bands?: { every: number; shade: number }) => sweep(path, { width: o.ballast.width, profile: ballastProfile(o), bank, step, bands });
@@ -59,9 +59,9 @@ export function track(path: Vec3[], options: Partial<RailOptions> = {}): Track {
 export function railTop(options: Partial<RailOptions> = {}) { const o = { ...DEFAULTS, ...options }; return o.ballast.height + o.sleeperTop + o.rail.height; }
 
 /** rails only, set into a road surface (level crossings): `path` y = the rail tops; no ballast, no sleepers */
-export function inlaid(path: Vec3[], options: Partial<RailOptions> = {}) {
+export function inlaid(path: Point3[], options: Partial<RailOptions> = {}) {
     const o = { ...DEFAULTS, ...options }, down = railTop(o);
-    return sweep(path.map(([x, y, z]) => [x, y - down, z] as Vec3), { width: o.gauge, profile: railProfile(o), bank: { max: .03, gain: 3 }, step: o.step });
+    return sweep(path.map(([x, y, z]) => [x, y - down, z] as Point3), { width: o.gauge, profile: railProfile(o), bank: { max: .03, gain: 3 }, step: o.step });
 }
 
 /** instances baked into one mesh (views, short tracks): `mesh` turned by yaw, scaled, moved (8 float instances) */

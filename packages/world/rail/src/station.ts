@@ -1,6 +1,6 @@
 import { merge, type Mesh } from "@polywar/sweep";
 import { DEFAULTS, railTop } from "./rail";
-import type { RailOptions, Vec3 } from "./types";
+import type { RailOptions, Point3 } from "./types";
 
 /** a station beside a track: centre on the track, yaw along it (atan2(dx, dz)), `side` ±1 = platform side */
 export type Station = { x: number; y: number; z: number; yaw: number; side: number; length: number };
@@ -20,11 +20,11 @@ export const STATION: StationOptions = { length: 36, width: 4, inset: 22, search
  * leaves it, from `inset` m in up to `search` m, at the first spot where the ground along the platform stays within
  * `fit` m of the bed (not in a cut / tunnel / on a bank). `lines` = rail point lists (x y z, y = bed). Pure.
  */
-export function stations(lines: Vec3[][], ends: { x: number; z: number }[], ground?: (x: number, z: number) => number, options: Partial<StationOptions> = {}): Station[] {
+export function stations(lines: Point3[][], ends: { x: number; z: number }[], ground?: (x: number, z: number) => number, options: Partial<StationOptions> = {}): Station[] {
     const o = { ...STATION, ...options }, out: Station[] = [];
     for (const e of ends)
     {
-        let best: Vec3[] | undefined, bd = Infinity;
+        let best: Point3[] | undefined, bd = Infinity;
         for (const l of lines) for (const p of [l[0], l[l.length - 1]]) { const d = Math.hypot(p[0] - e.x, p[2] - e.z); if (d < bd) { bd = d; best = p === l[0] ? l : l.slice().reverse(); } }
         if (!best || bd > 30) continue;
         const at = [0];

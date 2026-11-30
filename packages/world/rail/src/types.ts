@@ -1,5 +1,5 @@
 import type { Mesh } from "@papit/game-mesh";
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 export type RailOptions = {
     /** track scale: the asset's sleepers are ~1.26 m long, real ones ~2.6 m */
