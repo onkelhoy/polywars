@@ -50,7 +50,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - **Do**: trails only between real places: village <-> farm, town <-> viewpoint / peak, road <-> bridge / ford, along rivers. Drop trails that end in nothing. Steps where steep (already `logSteps`), boardwalks over wet ground (already).
 - **Done when**: checker "trail dead ends" = 0.
 
-### 2.7 [ ] Placement rules overall
+### 2.7 [x] Placement rules overall
 - **Do**: military camps away from towns (> 300 m), farms round villages, airfield on the flattest open land, nothing on > 30° slopes, nothing in rivers. Put the numbers in one `PLACEMENT` table in `world.ts` (settings) so the owner can tune.
 - **Done when**: checker all zeros on 3 codes; owner looks.
 

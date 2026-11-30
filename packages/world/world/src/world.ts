@@ -40,8 +40,27 @@ type Tile = { c: [number, number, number]; r: number; lods: (Uploaded | undefine
 type Uploaded = ReturnType<typeof upload> & { indices?: ArrayLike<number> };
 const put = (gl: WebGL2RenderingContext, m: Mesh): Uploaded => Object.assign(upload(gl, m), { indices: m.indices });
 
-/** farm area radius at most, metres (the farm site is only its yard) */
-const FARM_RADIUS = 220, FARM_MIN = 70;
+/**
+ * Placement rules in one place (owner tunes these). Metres unless said.
+ * - farm: area radius at most / at least (the farm site is only its yard)
+ * - town: per kind, `rough` = max rise over the site, `span` = width measured, `smallest` = room at least (`fitSite`)
+ * - military: airfield / camp / hill radius, `rough` = max rise over the area, `townGap` = camps at least this far off a town's edge
+ * (slopes: `@polywar/city` `maxSlope` .28 rise / run for lots, `@polywar/sites` presets for village / farm sites)
+ */
+export const PLACEMENT = {
+    farm: { radius: 220, min: 70 },
+    town: {
+        rough: { hamlet: 15, village: 18, town: 40, city: 40, castle: 40, hill: 60 },
+        span: { hamlet: 38, village: 70, town: 125, city: 200, castle: 110, hill: 120 },
+        smallest: { hamlet: 25, village: 35, town: 60, city: 90, castle: 170, hill: 170 },
+    },
+    military: {
+        airfield: { radius: 220, rough: 40 },
+        camp: { radius: 60, rough: 18, townGap: 300 },
+        hill: { radius: 70 },
+    },
+};
+const FARM_RADIUS = PLACEMENT.farm.radius, FARM_MIN = PLACEMENT.farm.min;
 /** crop rows: [between rows, along a row] metres, and the nature models drawn */
 const CROP_SPACING: Record<string, [number, number]> = { wheat: [.9, .6], corn: [1.1, .8] };
 const CROPS: Record<string, { models: string[]; scale: number; sway: number }> = { wheat: { models: ["Wheat"], scale: 1.4, sway: .7 }, corn: { models: ["Corn_1", "Corn_2"], scale: 1, sway: .5 } };
@@ -556,9 +575,9 @@ export class World {
     }
 
     /** metres between the lowest and highest dry ground within each kind's span: above the limit the town doesn't sit on the land */
-    private static readonly ROUGH = { hamlet: 15, village: 18, town: 40, city: 40, castle: 40, hill: 60 } as const;
-    private static readonly SPAN = { hamlet: 38, village: 70, town: 125, city: 200, castle: 110, hill: 120 } as const;
-    private static readonly SMALLEST = { hamlet: 25, village: 35, town: 60, city: 90, castle: 170, hill: 170 } as const;
+    private static readonly ROUGH = PLACEMENT.town.rough;
+    private static readonly SPAN = PLACEMENT.town.span;
+    private static readonly SMALLEST = PLACEMENT.town.smallest;
 
     /**
      * A settlement spot on gentle land: the site or the flattest spot within a third of its room (hill towns stay on
@@ -718,6 +737,7 @@ export class World {
         };
         const add = (kind: MilitaryKind, x: number, z: number, radius: number, seed: number) => {
             if (!free(x, z, kind === "airfield" ? radius * .7 : radius)) return false;
+            if (kind === "camp" && this.settlements.some(c => Math.hypot(c.x - x, c.z - z) - c.radius * 1.3 < PLACEMENT.military.camp.townGap)) return false;
             const layout = military({ x, z, radius, entry: roadNear(x, z, radius * 3) }, ground, { seed, kind });
             const g = militaryGround(ground, layout);
             // its banks (wider where it cuts / fills deep) stay off the towns
@@ -735,28 +755,29 @@ export class World {
         if (chance(o.airfield)) {
             // a 400 m strip: the round area may brush a town's edge, the strip itself picks the flattest bearing; the
             // flattest spots first, until one fits (no building on water); up to 70 m of rise is pressed flat (cut / bank)
-            const R = 220, spots: { x: number; z: number; s: number }[] = [];
+            const R = PLACEMENT.military.airfield.radius, spots: { x: number; z: number; s: number }[] = [];
             for (let z = -h0 + R + 60; z < h0 - R - 60; z += 100) for (let x = -h0 + R + 60; x < h0 - R - 60; x += 100)
                 if (free(x, z, R * .7)) spots.push({ x, z, s: rough(x, z, R) });
             spots.sort((a, b) => a.s - b.s);
             const s0 = seed++;
             // (a few seeds each: the apron goes on either side)
-            find: for (const p of spots.slice(0, 12)) for (let k = 0; k < 4; k++) if (p.s < 40 && add("airfield", p.x, p.z, R, s0 + k * 101)) break find;
+            find: for (const p of spots.slice(0, 12)) for (let k = 0; k < 4; k++) if (p.s < PLACEMENT.military.airfield.rough && add("airfield", p.x, p.z, R, s0 + k * 101)) break find;
         }
-        // a camp beside a town: the flattest of 8 spots round it
+        // a camp out from a town (`townGap` past its edge): the flattest of 8 spots round it
+        const CAMP = PLACEMENT.military.camp;
         for (const c of this.settlements) {
             if (!chance(o.camp)) continue;
-            const R = 60, ring = c.radius * 1.3 + 20 + R + 10;
+            const R = CAMP.radius, ring = c.radius * 1.3 + CAMP.townGap + R + 10;
             const spots = Array.from({ length: 8 }, (_, k) => ({ x: c.x + Math.cos(k / 8 * 6.283) * ring, z: c.z + Math.sin(k / 8 * 6.283) * ring })).filter(p => free(p.x, p.z, R));
             spots.sort((a, b) => rough(a.x, a.z, R) - rough(b.x, b.z, R));
             // only on gentle land (the whole camp is one flat pad: no 20 m cliffs)
-            if (spots[0] && rough(spots[0].x, spots[0].z, R) < 18) add("camp", spots[0].x, spots[0].z, R, seed++);
+            if (spots[0] && rough(spots[0].x, spots[0].z, R) < CAMP.rough) add("camp", spots[0].x, spots[0].z, R, seed++);
         }
         // remote camps: up to two on the flattest free land anywhere
         {
-            const R = 60, spots: { x: number; z: number; s: number }[] = [];
+            const R = CAMP.radius, spots: { x: number; z: number; s: number }[] = [];
             for (let z = -h0 + 200; z < h0 - 200; z += 120) for (let x = -h0 + 200; x < h0 - 200; x += 120)
-                if (free(x, z, R)) { const s = rough(x, z, R); if (s < 18) spots.push({ x, z, s }); }
+                if (free(x, z, R)) { const s = rough(x, z, R); if (s < CAMP.rough) spots.push({ x, z, s }); }
             spots.sort((a, b) => a.s - b.s);
             let n = 0;
             for (const p of spots) { if (n >= 2) break; if (chance(o.camp) && add("camp", p.x, p.z, R, seed++)) n++; }
@@ -765,7 +786,7 @@ export class World {
         for (const s of this.roads.sites.filter(s => s.kind === "peak" || s.kind === "pass")) {
             if (!chance(o.hill)) continue;
             const e = 25, gx = height(s.x + e, s.z) - height(s.x - e, s.z), gz = height(s.x, s.z + e) - height(s.x, s.z - e), l = Math.hypot(gx, gz) || 1;
-            add("hill", s.x - gx / l * 40, s.z - gz / l * 40, 70, seed++);
+            add("hill", s.x - gx / l * 40, s.z - gz / l * 40, PLACEMENT.military.hill.radius, seed++);
         }
         // coast batteries on beach sites, set back from the water
         for (const s of this.roads.sites.filter(s => s.kind === "beach")) {
