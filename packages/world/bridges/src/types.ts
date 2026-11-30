@@ -1,5 +1,5 @@
 import type { Mesh } from "@papit/game-mesh";
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 export type RGB = [number, number, number];
 
 export type BridgeType = "foot-wood" | "slab-stone" | "arch-stone" | "arch-concrete" | "trestle-wood" | "girder";

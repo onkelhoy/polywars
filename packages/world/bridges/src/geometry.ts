@@ -1,10 +1,10 @@
-import type { Mesh, RGB, Vec3 } from "./types";
+import type { Mesh, RGB, Point3 } from "./types";
 
 /** flat shaded triangle soup builder */
 export class Soup {
     p: number[] = []; n: number[] = []; c: number[] = [];
 
-    tri(a: Vec3, b: Vec3, d: Vec3, col: RGB) {
+    tri(a: Point3, b: Point3, d: Point3, col: RGB) {
         const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
         let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
         const l = Math.hypot(nx, ny, nz);
@@ -14,22 +14,22 @@ export class Soup {
     }
 
     /** quad a b c d (counter clockwise seen from the front) */
-    quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, col: RGB) { this.tri(a, b, c, col); this.tri(a, c, d, col); }
+    quad(a: Point3, b: Point3, c: Point3, d: Point3, col: RGB) { this.tri(a, b, c, col); this.tri(a, c, d, col); }
 
     /** both sides */
-    quad2(a: Vec3, b: Vec3, c: Vec3, d: Vec3, col: RGB) { this.quad(a, b, c, d, col); this.quad(d, c, b, a, col); }
+    quad2(a: Point3, b: Point3, c: Point3, d: Point3, col: RGB) { this.quad(a, b, c, d, col); this.quad(d, c, b, a, col); }
 
     /** box between two points (centre line), `w` across (horizontal), `h` up (or across when the beam is vertical) */
-    beam(a: Vec3, b: Vec3, w: number, h: number, col: RGB) {
+    beam(a: Point3, b: Point3, w: number, h: number, col: RGB) {
         const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1;
-        const f: Vec3 = [dx / l, dy / l, dz / l];
+        const f: Point3 = [dx / l, dy / l, dz / l];
         // side: horizontal, perpendicular to the beam (vertical beams: x)
-        let s: Vec3 = [-f[2], 0, f[0]];
+        let s: Point3 = [-f[2], 0, f[0]];
         const sl = Math.hypot(s[0], s[2]);
         s = sl < 1e-4 ? [1, 0, 0] : [s[0] / sl, 0, s[2] / sl];
-        const u: Vec3 = [f[1] * s[2] - f[2] * s[1], f[2] * s[0] - f[0] * s[2], f[0] * s[1] - f[1] * s[0]];
-        const up: Vec3 = u[1] < 0 ? [-u[0], -u[1], -u[2]] : u;
-        const corner = (p: Vec3, i: number, j: number): Vec3 => [p[0] + s[0] * w / 2 * i + up[0] * h / 2 * j, p[1] + s[1] * w / 2 * i + up[1] * h / 2 * j, p[2] + s[2] * w / 2 * i + up[2] * h / 2 * j];
+        const u: Point3 = [f[1] * s[2] - f[2] * s[1], f[2] * s[0] - f[0] * s[2], f[0] * s[1] - f[1] * s[0]];
+        const up: Point3 = u[1] < 0 ? [-u[0], -u[1], -u[2]] : u;
+        const corner = (p: Point3, i: number, j: number): Point3 => [p[0] + s[0] * w / 2 * i + up[0] * h / 2 * j, p[1] + s[1] * w / 2 * i + up[1] * h / 2 * j, p[2] + s[2] * w / 2 * i + up[2] * h / 2 * j];
         const A = [corner(a, -1, -1), corner(a, 1, -1), corner(a, 1, 1), corner(a, -1, 1)];
         const B = [corner(b, -1, -1), corner(b, 1, -1), corner(b, 1, 1), corner(b, -1, 1)];
         for (let k = 0; k < 4; k++) { const k1 = (k + 1) % 4; this.quad2(A[k], A[k1], B[k1], B[k], col); }
@@ -38,9 +38,9 @@ export class Soup {
     }
 
     /** upright box: centre bottom `at`, size, turned by `yaw` (x along `dir`) */
-    block(at: Vec3, dir: [number, number], size: Vec3, col: RGB) {
+    block(at: Point3, dir: [number, number], size: Point3, col: RGB) {
         const [fx, fz] = dir, sx = -fz, sz = fx, [L, H, W] = size;
-        const p = (i: number, j: number, k: number): Vec3 => [at[0] + fx * L / 2 * i + sx * W / 2 * k, at[1] + H * j, at[2] + fz * L / 2 * i + sz * W / 2 * k];
+        const p = (i: number, j: number, k: number): Point3 => [at[0] + fx * L / 2 * i + sx * W / 2 * k, at[1] + H * j, at[2] + fz * L / 2 * i + sz * W / 2 * k];
         const c = [p(-1, 0, -1), p(1, 0, -1), p(1, 0, 1), p(-1, 0, 1)], t = [p(-1, 1, -1), p(1, 1, -1), p(1, 1, 1), p(-1, 1, 1)];
         for (let k = 0; k < 4; k++) { const k1 = (k + 1) % 4; this.quad2(c[k], c[k1], t[k1], t[k], col); }
         this.quad2(t[0], t[1], t[2], t[3], col);
@@ -55,8 +55,8 @@ export class Soup {
 }
 
 /** point + unit direction (horizontal) + side every `step` m along a polyline */
-export function along(path: Vec3[], step: number, offset = 0): { p: Vec3; dir: [number, number]; side: [number, number]; d: number }[] {
-    const out: { p: Vec3; dir: [number, number]; side: [number, number]; d: number }[] = [];
+export function along(path: Point3[], step: number, offset = 0): { p: Point3; dir: [number, number]; side: [number, number]; d: number }[] {
+    const out: { p: Point3; dir: [number, number]; side: [number, number]; d: number }[] = [];
     let total = 0, next = offset;
     for (let i = 0; i < path.length - 1; i++)
     {
@@ -74,4 +74,4 @@ export function along(path: Vec3[], step: number, offset = 0): { p: Vec3; dir: [
     return out;
 }
 
-export const length = (path: Vec3[]) => path.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - path[i][0], p[2] - path[i][2]), 0);
+export const length = (path: Point3[]) => path.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - path[i][0], p[2] - path[i][2]), 0);

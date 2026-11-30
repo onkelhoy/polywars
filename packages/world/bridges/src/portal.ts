@@ -1,5 +1,5 @@
 import { Soup } from "./geometry";
-import type { Mesh, PortalOptions, RGB, Vec3 } from "./types";
+import type { Mesh, PortalOptions, RGB, Point3 } from "./types";
 
 export const PORTAL: Record<"rail" | "road" | "lane", PortalOptions> = {
     rail: { width: 6, height: 7, wall: 2.5, wings: 7, depth: 13, stone: [.5, .48, .44] },
@@ -13,17 +13,17 @@ const DARK: RGB = [.05, .05, .05];
  * Tunnel mouth at `at` (road level, centre), `dir` (x z) pointing into the hill: face wall with a round arch,
  * keystone, cornice, wing walls stepping down, lining into the hill and a dark plug at the back.
  */
-export function portal(at: Vec3, dir: [number, number], options: Partial<PortalOptions> = {}): Mesh {
+export function portal(at: Point3, dir: [number, number], options: Partial<PortalOptions> = {}): Mesh {
     const o = { ...PORTAL.road, ...options }, s = new Soup();
     const l = Math.hypot(dir[0], dir[1]) || 1, fx = dir[0] / l, fz = dir[1] / l, sx = -fz, sz = fx;
     const r = o.width / 2, spring = o.height - r, W = r + o.wall, H = Math.max(o.height + o.wall * .6, o.top ?? 0), N = 12;
     const stone = o.stone, dark: RGB = [stone[0] * .75, stone[1] * .75, stone[2] * .75];
     // local (x across, y up, d into the hill) to world
-    const P = (x: number, y: number, d = 0): Vec3 => [at[0] + sx * x + fx * d, at[1] + y, at[2] + sz * x + fz * d];
+    const P = (x: number, y: number, d = 0): Point3 => [at[0] + sx * x + fx * d, at[1] + y, at[2] + sz * x + fz * d];
     const arch = Array.from({ length: N + 1 }, (_, i) => { const t = Math.PI - i / N * Math.PI; return [Math.cos(t) * r, spring + Math.sin(t) * r] as [number, number]; });
     const below = -2;
     // face (front = towards -dir): jambs, then arch columns up to the top
-    const face = (a: Vec3, b: Vec3, c: Vec3, d: Vec3) => s.quad(a, b, c, d, stone);
+    const face = (a: Point3, b: Point3, c: Point3, d: Point3) => s.quad(a, b, c, d, stone);
     face(P(-W, below), P(-r, below), P(-r, spring), P(-W, spring));
     face(P(r, below), P(W, below), P(W, spring), P(r, spring));
     face(P(-W, spring), P(-r, spring), P(-r, H), P(-W, H));
