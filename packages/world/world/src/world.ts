@@ -809,6 +809,41 @@ export class World {
     get doorPieces() { return this.settlements.flatMap(c => c.layout.pieces.filter(p => p.piece.includes("Wall_Prop_Door"))); }
     private solidGrid?: Map<string, PlacedBox[]>;
     private extraSolids: PlacedBox[] = [];
+    /**
+     * Walkable ground at x / z: the terrain, or a bridge deck / tunnel floor (road spans off the ground) when that is the
+     * highest at or under `below` (feet + step). For movers and vehicles.
+     */
+    groundAt(x: number, z: number, below = Infinity): number {
+        const t = this.terrain.groundAt(x, z), C = 16, r = this.roads.roads;
+        if (!r) return t;
+        if (this.deckFor !== r) {
+            this.deckFor = r; this.deckGrid = new Map();
+            for (const w of r.network.roads) for (const sp of w.spans) {
+                if (sp.kind === "ground") continue;
+                for (let i = Math.max(0, sp.from - 1); i < Math.min(w.points.length - 1, sp.to + 1); i++) {
+                    const a = w.points[i], b = w.points[i + 1], h = w.width / 2 + .5, seg = { a, b, h };
+                    for (let gx = Math.floor((Math.min(a[0], b[0]) - h) / C); gx <= Math.floor((Math.max(a[0], b[0]) + h) / C); gx++)
+                        for (let gz = Math.floor((Math.min(a[2], b[2]) - h) / C); gz <= Math.floor((Math.max(a[2], b[2]) + h) / C); gz++) {
+                            const k = gx + "," + gz;
+                            (this.deckGrid.get(k) ?? this.deckGrid.set(k, []).get(k)!).push(seg);
+                        }
+                }
+            }
+        }
+        const segs = this.deckGrid!.get(Math.floor(x / C) + "," + Math.floor(z / C));
+        if (!segs) return t;
+        let best = t <= below ? t : -Infinity;
+        for (const { a, b, h } of segs) {
+            const dx = b[0] - a[0], dz = b[2] - a[2], L = dx * dx + dz * dz || 1, f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / L));
+            if (Math.hypot(a[0] + dx * f - x, a[2] + dz * f - z) > h) continue;
+            const y = a[1] + (b[1] - a[1]) * f;
+            if (y <= below && y > best) best = y;
+        }
+        return best === -Infinity ? t : best;
+    }
+    private deckFor?: unknown;
+    private deckGrid?: Map<string, { a: Point3; b: Point3; h: number }[]>;
+
     /** more solid boxes (turned, `yaw`) for `colliders` / `cast`: what the game knows the size of (military buildings) */
     addSolids(boxes: PlacedBox[]) { this.extraSolids.push(...boxes); this.solidGrid = undefined; }
     /**

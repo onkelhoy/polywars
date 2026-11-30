@@ -35,7 +35,7 @@ Sessions (4 in parallel): A = 12.1-12.3, B = 12.4-12.6, C = 12.7-12.9, D = 12.10
 - **Do**: find why the owner sees no animals (spawn count, distance, which modes spawn them: explore + hunt + warfare all should, warfare fewer). Herds / flocks near the player within ~150 m, deer / foxes / birds on the ground, farm animals in pens; each makes its sounds (`animal-audio`), flees from shots.
 - **Done when**: screenshot in explore with animals in view within the first minute; counts logged per mode.
 
-### 12.4 [ ] Walk on roads (B)
+### 12.4 [x] Walk on roads (B)
 - **Where**: session player colliders (`solids.js`), `@polywar/mover`, `@polywar/ways` road beds, world `colliders()` / `cast`.
 - **Do**: reproduce headless: put the player on a road, walk along it and across it, log feet y vs road surface; find what blocks (road slabs as walls? kerb step > `step` .45? bed above ground). Fix so roads are walkable and drivable (ground under the feet = road surface).
 - **Done when**: headless walk along + across 3 roads (town street, highway, bridge) without getting stuck.
