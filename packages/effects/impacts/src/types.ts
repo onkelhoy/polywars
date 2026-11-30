@@ -1,4 +1,4 @@
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 /** linear 0..1 */
 export type Colour = [number, number, number];
 

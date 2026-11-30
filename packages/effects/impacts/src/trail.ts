@@ -1,4 +1,4 @@
-import type { Vec3 } from "./types";
+import type { Point3 } from "./types";
 
 /**
  * A ribbon's history: points dropped behind a moving thing (a wing tip) each `gap` metres, each fading over `life`
@@ -7,14 +7,14 @@ import type { Vec3 } from "./types";
  */
 export class Trail {
     /** `start`: a new strip begins here (not joined to the one before) */
-    readonly points: { p: Vec3; age: number; strength: number; start?: boolean }[] = [];
+    readonly points: { p: Point3; age: number; strength: number; start?: boolean }[] = [];
     constructor(public life = 1.5, public gap = 1.5, public max = 160) {}
 
     /** the head this frame: it slides with the tip, every `gap` metres it's left behind and a new head starts */
-    add(at: Vec3, strength: number) {
+    add(at: Point3, strength: number) {
         const list = this.points, head = list[list.length - 1], live = head && head.age === 0;
         if (strength <= 0) { if (live) head.age = 1e-6; return; }
-        const p: Vec3 = [at[0], at[1], at[2]];
+        const p: Point3 = [at[0], at[1], at[2]];
         if (live)
         {
             const prev = list[list.length - 2];
@@ -23,7 +23,7 @@ export class Trail {
             head.age = 1e-6;
         }
         // a new strip starts with two points (its tail fixed here, the head sliding)
-        if (!live) list.push({ p: [...p] as Vec3, age: 1e-6, strength, start: true });
+        if (!live) list.push({ p: [...p] as Point3, age: 1e-6, strength, start: true });
         list.push({ p, age: 0, strength });
         while (list.length > this.max) list.shift();
     }
