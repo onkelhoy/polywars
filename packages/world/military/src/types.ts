@@ -32,7 +32,7 @@ export type MilitaryAssets = {
  * one model placed. `yaw` radians, farm convention: local (a, b) -> world (x + a cos - b sin, z + a sin + b cos);
  * the models' front is local -z, so it faces (sin yaw, -cos yaw). `y`: set when it isn't simply on the ground
  */
-export type MilitaryPiece = { asset: string; x: number; z: number; y?: number; yaw: number; scale: number; kind: "building" | "prop" | "pad" };
+export type MilitaryPiece = { asset: string; x: number; z: number; y?: number; yaw: number; scale: number; kind: "building" | "prop" | "pad"; /** what it breaks as (`@polywar/destruction` material), for the game to wire: none = not breakable */ breakable?: "concrete" | "sandbag" | "steel" | "wood" };
 
 /** ground made flat: an oriented rectangle at height `y`, blended out over `blend` m; painted, no grass */
 export type MilitaryPad = { x: number; z: number; w: number; d: number; yaw: number; y: number; blend: number; paint: "gravel" | "dirt" | null };

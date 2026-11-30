@@ -35,10 +35,12 @@ export function military(area: MilitaryArea, ground: MilitaryGround, options: Pa
     const r = rng(o.seed * 7919 + 17);
     const out: MilitaryLayout = { kind: o.kind, area, facing: 0, pieces: [], pads: [], fences: [], clear: [] };
     const A = o.assets;
+    const BREAKS: Record<string, MilitaryPiece["breakable"]> = { [A.hillBunker]: "concrete", [A.pillbox]: "concrete", [A.casemate]: "concrete", [A.tooth]: "concrete", [A.nest]: "sandbag", [A.sandbags]: "sandbag", [A.hedgehog]: "steel", [A.watchtower]: "wood", [A.hut]: "steel" };
     const put = (asset: string, x: number, z: number, yaw: number, kind: MilitaryPiece["kind"] = "prop", scale = 1, y?: number) => {
         // paved tiles sit a bit over the pressed ground (its mesh is coarser than the pad): their slab reaches .2 m down
         if (kind === "pad" && y !== undefined) y += .12;
-        out.pieces.push({ asset, x, z, yaw, scale, kind, ...(y === undefined ? {} : { y }) });
+        const breakable = BREAKS[asset];
+        out.pieces.push({ asset, x, z, yaw, scale, kind, ...(y === undefined ? {} : { y }), ...(breakable ? { breakable } : {}) });
     };
     /** a flat pad at the mean ground height of its corners + centre */
     const pad = (x: number, z: number, w: number, d: number, yaw: number, paint: MilitaryPad["paint"], blend = 6, y?: number) => {
@@ -179,10 +181,10 @@ export function military(area: MilitaryArea, ground: MilitaryGround, options: Pa
     function hill() {
         // bunkers along the contour, dug in (their floor a bit under the ground at the front), facing downhill
         const yaw = out.facing = downhill(), f = frame(area.x, area.z, yaw);
-        const n = Math.max(2, Math.min(5, Math.floor(area.radius / 22)));
-        const span = (n - 1) * 26;
+        const gap = 20, n = Math.max(3, Math.min(7, Math.floor(area.radius / 12)));
+        const span = (n - 1) * gap;
         for (let i = 0; i < n; i++) {
-            const a = -span / 2 + i * 26 + (r() - .5) * 6;
+            const a = -span / 2 + i * gap + (r() - .5) * 5;
             // along the contour: walk the bunker up or down so it sits on about the centre's height
             let b = 0;
             const want = ground.height(area.x, area.z);
@@ -195,9 +197,9 @@ export function military(area: MilitaryArea, ground: MilitaryGround, options: Pa
             put(i % 2 || n === 2 ? A.hillBunker : A.pillbox, px, pz, yaw, "building", 1, floor);
             // between bunkers: an MG nest and sandbags
             if (i + 1 < n) {
-                const [nx, nz] = f.at(a + 13, b - 2);
+                const [nx, nz] = f.at(a + gap / 2, b - 2);
                 put(A.nest, nx, nz, yaw, "prop");
-                put(A.sandbags, ...f.at(a + 7, b - 3), yaw, "prop");
+                put(A.sandbags, ...f.at(a + gap / 4, b - 3), yaw, "prop");
             }
         }
     }
@@ -232,7 +234,8 @@ export function military(area: MilitaryArea, ground: MilitaryGround, options: Pa
             for (let row = 0; row < 3; row++) {
                 if (r() < .25) continue;
                 const [hx, hz] = f.at(a + (row % 2) * 3 + (r() - .5) * 2, wet + 6 + row * 5);
-                put(A.hedgehog, hx, hz, r() * 6.28);
+                // sunk a little: the three tips bite into sloped sand instead of one floating
+                put(A.hedgehog, hx, hz, r() * 6.28, "prop", 1, ground.height(hx, hz) - .15);
             }
         }
     }
