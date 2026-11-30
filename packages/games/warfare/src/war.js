@@ -249,7 +249,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
             rifles.update(dt);
             // bodies: settle ~20 s then sleep; past MAX_BODIES the oldest freeze
             const dolls = bots.list.filter(b => b.doll).sort((a, b) => a.dollAge - b.dollAge);
-            dolls.forEach((b, i) => { b.dollAge += dt; if (i < MAX_BODIES && b.dollAge < 20) b.doll.update(dt); });
+            dolls.forEach((b, i) => { b.dollAge += dt; if (i < MAX_BODIES && b.dollAge < 20) { b.doll.update(dt); look(b)?.settle(b, ground, dt); } });
             if (guest) for (const b of bots.list) if (b.state === 'dead' && !b.doll && (b.deadFor = (b.deadFor ?? 0) + dt) > .6) fall(b);
             for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].step(b.gait ??= {}, guest ? b.netSpeed ?? 0 : b.speed, b.yaw, dt);
             if (bullets.list.length) player.impacts.tracers([...(player.bullets?.list ?? []), ...bullets.list].filter(b => b.tracer));

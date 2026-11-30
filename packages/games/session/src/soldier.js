@@ -150,6 +150,28 @@ export async function soldier(gl, characterUrl, gunId) {
          * the body goes limp: a HumanRagdoll from the pose it has now (`o` = the body's draw options; its gait), stored on `o.doll`.
          * push: m/s the whole body gets (the hit's direction / a blast), `at`: 'chest' | 'pelvis' | 'head' | ... gets it double
          */
+        /**
+         * a limp body that came to rest kneeling / sitting / leaning (head > .5 m up) gets toppled: woken and pushed
+         * over (the way the head leans), a few tries. Call every frame after `o.doll.update`; returns true while it works on it
+         */
+        settle(o, ground, dt) {
+            const d = o.doll;
+            if (!d || (o.toppled ?? 0) >= 6) return false;
+            const h = d.head, up = h[1] - ground(h[0], h[2]);
+            if (up < .5) return false;
+            o.settleWait = (o.settleWait ?? 0) + dt;
+            if (!d.resting && o.settleWait < 2.5) return true;
+            o.settleWait = 0; o.toppled = (o.toppled ?? 0) + 1;
+            const p = d.doll.at('pelvis');
+            let dx = h[0] - p[0], dz = h[2] - p[2], l = Math.hypot(dx, dz);
+            if (l < .05) { const a = Math.random() * Math.PI * 2; dx = Math.cos(a); dz = Math.sin(a); l = 1; }
+            const k = 1.6 + o.toppled * .5;
+            d.doll.wake();
+            d.doll.push('head', [dx / l * k, -.5, dz / l * k]);
+            if (d.doll.points.chest) d.doll.push('chest', [dx / l * k * .7, -.3, dz / l * k * .7]);
+            o.dollAge = Math.min(o.dollAge ?? 0, 15);
+            return true;
+        },
         fall(o, f, yaw, { push = [0, 0, 0], at = 'chest', ground, cast } = {}) {
             if (!skin) return;
             const g = o.gait ?? {};
