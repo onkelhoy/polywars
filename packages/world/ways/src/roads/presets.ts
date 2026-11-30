@@ -19,7 +19,7 @@ export const CLASSES: RoadClass[] = ["highway", "rail", "road", "lane", "path"];
 export const RANK: Record<RoadClass, number> = { path: 1, lane: 2, road: 3, highway: 4, rail: 1 };
 
 export const ROAD_DEFAULTS: RoadsOptions = {
-    seed: 1, era: "ww2", cell: 8, step: 4, greed: 1.3,
+    seed: 1, era: "ww2", cell: 12, step: 4, greed: 1.3,
     classes: ERAS.ww2,
     build: { highway: true, road: true, lane: true, path: true, rail: true },
     extra: .3, rail: { count: 4 }, penalty: 2, overlap: .7,
