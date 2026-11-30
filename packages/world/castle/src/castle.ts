@@ -260,6 +260,9 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         const b = building({ ...HOUSE, width: [w, w], depth: [d, d], floors: [2, 3], windmill: "off", waterwheel: "off", tunnel: "off", props: "off", ground: "off" }, r.uint() >>> 0);
         const m = mul(place(x, y, z, deg), place(-(w - 1) / 2, 0, -(d - 1) / 2));
         for (const p of b.pieces) pieces.push({ piece: villagePiece(p.piece), matrix: mul(m, p.matrix) });
+        // its pad (footprint + 1 m): the house stands on the ground, the land round it keeps its shape
+        { const r = deg * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), hw = w / 2 + 1, hd = d / 2 + 1;
+          flatPoly([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([a, e]) => [x + c * a + sn * e, z - sn * a + c * e] as [number, number]), y, 2); }
     }
     /** a row of houses along v at `u`, fronts toward faceU */
     function houseRow(u: number, v0: number, v1: number, faceU: number, d: number, r: Random) {

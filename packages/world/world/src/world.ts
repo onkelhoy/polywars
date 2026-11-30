@@ -11,7 +11,7 @@ import { fencePieces, fenceGeometry, fenceModel, fenceUrl, type FenceModel } fro
 import { bounds } from "@polywar/sweep";
 import { roadEdge, roadHooks, type RoadHooks } from "@polywar/ways";
 import { generateSites } from "@polywar/sites";
-import { pressCastle } from "@polywar/castle";
+import { castleGround, pressCastle } from "@polywar/castle";
 import { military, militaryGround, pressMilitary, type MilitaryKind, type MilitaryLayout } from "@polywar/military";
 import { kitKind, kitLodUrl, worldSolids, type PlacedBox } from "@polywar/building-builder";
 import { KitDraw } from "@polywar/kit-draw";
@@ -636,17 +636,23 @@ export class World {
             return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [l.x + c * a * l.w / 2 + s * b * l.d / 2, l.z - s * a * l.w / 2 + c * b * l.d / 2]);
         };
         const BUILT = new Set(["church", "hall", "library", "university"]);
+        const sample = (x: number, z: number) => {
+            const fx = Math.max(0, Math.min(n - 1.001, (x + h0) / cell)), fz = Math.max(0, Math.min(n - 1.001, (z + h0) / cell));
+            const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * n + i;
+            return (base[k] * (1 - u) + base[k + 1] * u) * (1 - v) + (base[k + n] * (1 - u) + base[k + n + 1] * u) * v;
+        };
         for (const s of this.settlements)
         {
-            const R = s.layout.radius * 1.3 + 10, F = R + REACH;
+            const R = s.layout.radius * 1.3 + 10, F = R + REACH, castle = s.layout.castle ? castleGround({ height: sample }, s.layout.castle.edits) : undefined;
             box(s.x - F, s.z - F, s.x + F, s.z + F, (k, x, z) => {
                 const r = Math.hypot(x - s.x, z - s.z);
                 if (r > F) return;
                 beyond[k] = Math.min(beyond[k], Math.max(0, r - R));
-                if (r <= R) add[k] += s.ground.height(x, z) - base[k];
+                // owner rule: only the castle's own ground (yards, moat) moves the land; towns keep its shape between houses
+                if (r <= R && castle) add[k] += castle.height(x, z) - base[k];
             });
-            // pads: the later city's win inside (as `settlementGround`), then the castle's
-            const flats = [...[...s.layout.cities].reverse().flatMap(c => c.edits), ...(s.layout.castle?.edits ?? [])].filter(e => e.kind === "flatten") as { poly: [number, number][]; y: number }[];
+            // pads: the castle's yards (town squares / yards keep the natural ground)
+            const flats = (s.layout.castle?.edits ?? []).filter(e => e.kind === "flatten") as { poly: [number, number][]; y: number }[];
             for (const e of flats) { const [a, b, c, f] = bounds(e.poly); box(a, b, c, f, (k, x, z) => { if (Number.isNaN(pin[k]) && inside(e.poly, x, z)) pin[k] = e.y; }); }
             // building pads a cell wider (the lowest floor where two meet)
             const solid = s.layout.cities.flatMap(c => [...c.lots.map(l => ({ poly: rect(l), y: l.y })), ...c.landmarks.filter(m => BUILT.has(m.kind)).map(m => ({ poly: m.poly as [number, number][], y: m.y }))]);
@@ -701,13 +707,26 @@ export class World {
         // the near mesh keeps the pads and a cell round them (else its triangles cut across them: houses float / sink)
         const sharp = (d as { sharp?: Uint8Array }).sharp;
         if (sharp) for (let k = 0; k < N; k++) if (!Number.isNaN(pin[k])) { const i = k % n, j = (k / n) | 0; for (let b = Math.max(0, j - 1); b <= Math.min(n - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(n - 1, i + 1); a++) sharp[b * n + a] = 1; }
+        // metres to the nearest pad (chamfer, two passes)
+        const REACH_PAD = 16, dist = new Float32Array(N);
+        for (let k = 0; k < N; k++) dist[k] = Number.isNaN(pin[k]) ? 1e9 : 0;
+        for (const pass of [1, -1]) for (let j = pass > 0 ? 0 : n - 1; j >= 0 && j < n; j += pass) for (let i = pass > 0 ? 0 : n - 1; i >= 0 && i < n; i += pass)
+        {
+            const k = j * n + i, pi = i - pass, pj = j - pass;
+            let v = dist[k];
+            if (pi >= 0 && pi < n) v = Math.min(v, dist[k - pass] + cell);
+            if (pj >= 0 && pj < n) v = Math.min(v, dist[k - pass * n] + cell);
+            dist[k] = v;
+        }
         for (let k = 0; k < N; k++)
         {
             const out = beyond[k];
             if (out === Infinity) continue;
             const v0 = d.height[k] + add[k];
             if (!Number.isNaN(pin[k])) { d.height[k] = pin[k]; continue; }
-            const v = dn[k] > up[k] ? (dn[k] + up[k]) / 2 : Math.min(up[k], Math.max(dn[k], v0)), c = v - v0;
+            // owner rule: the banks round a pad reach ~REACH_PAD m, past that the land keeps its shape
+            const near = Math.max(0, 1 - Math.max(0, dist[k] - 2) / (REACH_PAD - 2));
+            const v = dn[k] > up[k] ? (dn[k] + up[k]) / 2 : Math.min(up[k], Math.max(dn[k], v0)), c = (v - v0) * (beyond[k] > 0 ? 1 : near);
             d.height[k] = Math.max(v0 + Math.sign(c) * Math.max(0, Math.abs(c) - FADE * out), Math.min(v0, shore[k]));
         }
     }

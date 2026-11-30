@@ -9,7 +9,7 @@ import type { CityArea, CityEdit, CityKind, CityLayout, CityOptions, CitySize, G
 
 export const CITY_SIZES = ["hamlet", "village", "town", "city"] as const;
 export const CITY_KINDS = ["whole", "centre", "oldtown", "village"] as const;
-export const CITY_DEFAULTS: CityOptions = { seed: 1, size: "town", kind: "whole", farms: true, skip: [], walls: "auto", wallStep: 13, wallGate: 24.6, avoid: [], streets: [], maxSlope: .28 };
+export const CITY_DEFAULTS: CityOptions = { seed: 1, size: "town", kind: "whole", farms: true, skip: [], walls: "auto", wallStep: 13, wallGate: 24.6, avoid: [], streets: [], maxSlope: .28, maxCut: 2 };
 /** walls per size when "auto": villages open, towns one ring, cities an old inner ring + an outer one */
 const AUTO_WALLS: Record<CitySize, number> = { hamlet: 0, village: 0, town: 1, city: 2 };
 
@@ -391,7 +391,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
             }
             if (!placed) { u += 1.5; continue; }
             // too steep for a house: leave it green
-            { const ys = placed.poly.map(([x, z]) => h(x, z)); if (Math.max(...ys) - Math.min(...ys) > o.maxSlope * Math.max(w, d) + .4) { u += 2; continue; } }
+            { const ys = placed.poly.map(([x, z]) => h(x, z)); if (Math.max(...ys) - Math.min(...ys) > Math.min(o.maxSlope * Math.max(w, d) + .4, o.maxCut)) { u += 2; continue; } }
             const floors = clamp(Math.round(.6 + dens * 2.2 + rich * 1.1 + (gable ? .5 : 0) + hr.float(-.6, .6)), 1, o.size === "hamlet" ? 2 : 4);
             const main = s.kind === "main" || s.kind === "ring";
             const big = o.size !== "hamlet";

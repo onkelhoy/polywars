@@ -25,6 +25,9 @@ const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 /** [id, label, marker colour] */
 const CHECKS = [
     ['floating', 'buildings floating (> .3 m under a wall)', [1, .15, .15]],
+    ['castleFloat', 'castle pieces floating (lowest piece in a 3 m cell > .5 m over the ground)', [1, .4, .4]],
+    ['towns', 'settlements (a count, not a problem)', [.3, .3, 1]],
+    ['pressed', 'ground in towns moved > .5 m (one per 400 m²)', [.5, .5, .5]],
     ['buried', 'buildings buried (> .3 m over the floor)', [.85, .1, .55]],
     ['steepLot', 'lots / landmarks on ground > maxSlope', [1, .55, .1]],
     ['townCliff', 'cliffs round towns (> 3 m in 6 m, pressed)', [1, 0, 0]],
@@ -136,6 +139,15 @@ function run() {
             if (hi - lo > b.slope * span / Math.SQRT2 + .4) add('steepLot', cx, cz, `${b.what}: ${(hi - lo).toFixed(1)} m rise over ${(span / Math.SQRT2).toFixed(0)} m`, (hi - lo) / span);
         }
     }
+    for (const s of world.settlements) add('towns', s.x, s.z, s.layout.kind);
+    // castle pieces: the lowest piece per 3 m cell stands on the ground
+    for (const s of world.settlements) if (s.layout.castle)
+    {
+        const low = new Map();
+        for (const p of s.layout.castle.pieces) { const x = p.matrix[12], y = p.matrix[13], z = p.matrix[14], k = `${Math.floor(x / 3)},${Math.floor(z / 3)}`, o = low.get(k); if (!o || y < o[1]) low.set(k, [x, y, z, p.piece]); }
+        for (const [x, y, z, piece] of low.values()) { const gap = y - H(x, z); if (gap > .5) add('castleFloat', x, z, `${piece}: ${gap.toFixed(1)} m gap`, gap); }
+    }
+    if (world.unpressed) { const u = world.unpressed, g = d.height, step = Math.max(1, Math.round(20 / cell)); for (let j = 0; j < n; j += step) for (let i = 0; i < n; i += step) { const k = j * n + i; const px = i * cell - d.size / 2, pz = j * cell - d.size / 2; if (Math.abs(g[k] - u[k]) > .5 && world.settlements.some(s => Math.hypot(s.x - px, s.z - pz) < s.radius * 1.3 + 10)) add('pressed', i * cell - d.size / 2, j * cell - d.size / 2, `${(g[k] - u[k]).toFixed(1)} m`, Math.abs(g[k] - u[k])); } }
     for (const m of world.military) for (const p of m.layout.pieces) if (p.kind !== 'prop' && wet(p.x, p.z)) add('inWater', p.x, p.z, `military ${p.asset.split('/').pop()}`);
 
     // ---- cliffs the towns pressed in: > 3 m between nodes 6 m apart, where the press moved the ground ----

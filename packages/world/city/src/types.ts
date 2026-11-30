@@ -37,6 +37,8 @@ export type CityOptions = {
     streets: Street[];
     /** steepest ground a house goes on (rise / run over its lot) */
     maxSlope: number;
+    /** most ground a house lot cuts / fills, m (steeper lots stay green) */
+    maxCut: number;
 };
 
 export type Landmark = "square" | "church" | "hall" | "market" | "library" | "university" | "monument" | "stage" | "park";
