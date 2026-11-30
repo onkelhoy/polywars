@@ -50,7 +50,9 @@
   "dependencies": {
     "@polywar/session": "*",
     "@polywar/menu": "*",
-    "@polywar/viewmodel": "*"
+    "@polywar/viewmodel": "*",
+    "@polywar/renderer": "*",
+    "@papit/matrix": "*"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

@@ -2,6 +2,11 @@
 // Animals flee shots, predators attack (session wildlife). M map.
 import { session, worldMap } from '@polywar/session';
 import { Optic } from '@polywar/viewmodel';
+import { Model } from '@polywar/renderer';
+import { Matrix4 } from '@papit/matrix';
+
+/** the binoculars drawn in the hands (camp desk model), moved so the eyepieces sit at the origin */
+const GLASS = '/assets/models/props/camp/binoculars-1.glb', GLASS_AT = Matrix4.create([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -.033, 0, 1]);
 
 /** wild groups per kind at "normal" (setup.amount scales it) */
 const WILD = { deer: 30, wolf: 8, fox: 12, goose: 10, goat: 8 };
@@ -24,6 +29,8 @@ export async function hunt(setup = {}, goals = GOALS) {
     // binoculars: B raises / lowers
     let glass = false;
     s.key('b', () => { glass = !glass; player.lookThrough(glass ? new Optic({ zoom: 7, handheld: true }) : undefined); });
+    const glassModel = await Model.load(s.gl, GLASS).catch(e => console.warn('binoculars', e));
+    if (glassModel) s.add({ draw(camera) { const m = player.binocularsAt(camera); if (m) glassModel.draw(s.renderer, m.multiply(GLASS_AT)); } });
     // tally + trophies
     const tally = {}, trophies = [];
     let goal = 0, news = '', newsTime = 0;
