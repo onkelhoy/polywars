@@ -34,6 +34,20 @@ export function ladders({ gl, renderer, range, player, at }) {
         m.grab(ladder);
         if (n === 'top') { m.climbed = H - .4; }
     });
+    // hands on the rungs above, feet on the ones below while climbing (player body IK, `limbs`); index 0 = right (+x, facing -z)
+    const rz = at[2] + lz;
+    const before = player.setting.limbs;
+    player.setting.limbs = () => {
+        const r = m.ladder === ladder && m.rungs();
+        if (!r) return before?.();
+        const side = [.2, -.2];
+        return {
+            hands: side.map((x, i) => ({ at: [at[0] + x, r.hands[i] + .02, rz + .05], axis: [1, 0, 0], palm: [0, 0, -1] })),
+            elbows: side.map(x => [Math.sign(x) * .7, -.6, .3]),
+            feet: side.map((x, i) => [at[0] + x * .7, r.feet[i] + .03, rz + .1]),
+            knees: side.map((x, i) => [at[0] + x, r.feet[i] + .5, rz - .4]),
+        };
+    };
     return {
         ladder,
         prompt: () => m.ladder ? `W / S climb · E let go${m.rungs() ? '' : ''}` : near() ? 'E  climb the ladder' : '',

@@ -1237,6 +1237,8 @@ export class Player {
                 return;
             }
             if (skin && this.rigArms) { if (carried && !this.down && !this.stowed) this.reachGun(skin, eye, carried); else { this.rigArms.forEach(a => release(skin, a)); if (this.picking >= 0) this.reachDown(skin, this.bodyMatrix(), this.focus.amount); this.handsDown(skin, this.setting.pose?.()?.hands ?? 0); skin.update(); } }
+            const limbs = skin && this.setting.limbs?.();
+            if (skin && limbs) this.holdLimbs(skin, this.bodyMatrix(), limbs);
             this.posed = skin ? skin.matrices.slice() : undefined;
             if (skin && !third) collapse(skin, this.hidden);
             this.body.draw(r, this.bodyMatrix());
@@ -1351,6 +1353,28 @@ export class Player {
      * targets (`hands` [right, left]: rim point, tangent, palm direction). `firstPerson` hides the head.
      * Draw after the world (same `renderer.begin`).
      */
+    /** hands / feet onto world points (setting `limbs`): the body drawn with `m` */
+    private holdLimbs(skin: SkinLike, m: Matrix4, pose: NonNullable<ReturnType<NonNullable<PlayerSetting["limbs"]>>>) {
+        const body = this.body;
+        if (!body) return;
+        const toSkin = m.clone.multiply(body.skeletonMatrix).inverse();
+        const local = (p: Vec3): Vec3 => { const q = toSkin.clone.multiply([p[0], p[1], p[2], 1]) as unknown as number[]; return [q[0], q[1], q[2]]; };
+        const along = (d: Vec3): Vec3 => { const a = local([0, 0, 0]), b = local(d); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
+        if (pose.feet && pose.knees) (["R", "L"] as const).forEach((side, i) => {
+            const foot = skin.armature.find(`foot.ik.${side}`), knee = skin.armature.find(`knee.pole.${side}`);
+            if (!foot || !knee || !skin.ik.has(`shin.${side}`)) return;
+            foot.moveTo(local(pose.feet![i]));
+            knee.moveTo(local(pose.knees![i]));
+            skin.setIK(`shin.${side}`, 1);
+        });
+        if (this.rigArms && pose.hands && pose.elbows) pose.hands.forEach((h, i) => {
+            const arm = this.rigArms![i as 0 | 1];
+            reach(skin, arm, local(h.at), holdRotation(arm, along(h.axis), along(h.palm)), along(pose.elbows![i]));
+            grip(skin, arm, .016);
+        });
+        skin.update();
+    }
+
     drawSeated(camera: Camera, seat: Matrix4, pose: { feet: [Vec3, Vec3]; knees: [Vec3, Vec3]; hands: [Hand, Hand]; elbows: [Vec3, Vec3]; take?: number }, firstPerson: boolean, late = false) {
         const body = this.body, c = this.character;
         if (!body || !c) return;
