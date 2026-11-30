@@ -1,0 +1,26 @@
+{
+  "sounds": {
+    "idle": [
+      "chirp-1.wav",
+      "chirp-2.wav",
+      "chirp-3.wav",
+      "trill-1.wav",
+      "trill-2.wav",
+      "trill-3.wav",
+      "whistle-1.wav",
+      "whistle-2.wav",
+      "whistle-3.wav",
+      "warble-1.wav",
+      "warble-2.wav",
+      "warble-3.wav",
+      "cascade-1.wav",
+      "cascade-2.wav",
+      "cascade-3.wav"
+    ],
+    "alarm": [
+      "chips-1.wav",
+      "chips-2.wav",
+      "chips-3.wav"
+    ]
+  }
+}

@@ -25,7 +25,7 @@ Sessions (4 in parallel): A = 12.1-12.3, B = 12.4-12.6, C = 12.7-12.9, D = 12.10
 - **Do**: move what camp `weather.js` does into the session (a `sessionWeather` part, or better a small shared part in `@polywar/weather` that camp and session both use): sky + sun / moon, clouds, rain / snow, thunder + lightning, wet ground, weather audio (rain, wind, under roofs). Settings: `hour`, `timeSpeed` (0 = frozen, 1 = real, 60 = a day in 24 min), `weather` (clear / cloudy / rain / storm / auto). Read them from the URL / menu options; in the pause menu add sliders / selects to change them live. Online: host's time + weather sent to guests.
 - **Done when**: explore screenshot by day with clouds, by night, in a storm with rain + lightning; pause menu changes hour / speed / weather live.
 
-### 12.2 [ ] Sound of a living world (A)
+### 12.2 [x] Sound of a living world (A)
 - **Where**: session, camp `views/camp/ambience.js` (footsteps, crickets, frogs, fireflies), `@polywar/footstep-audio`, `ambience-audio`, `animal-audio`, `assets/audio/animals/crow`, `@polywar/sfx-gen`.
 - **Do**: footsteps for the player in the modes (surface: grass / road / wood / wet; also other players' and bots' steps, 3D). Crickets / frogs / fireflies like the camp. Birds, a LOT by day: crows (have recordings) cawing from trees and flying over in flocks, songbird twitter in trees / bushes (make twitter calls with `sfx-gen` if no recording: several call shapes, random pitch), dawn chorus loudest, quiet at night (owls if easy). Wind in trees. Gunshots scare birds up (flock flies off cawing).
 - **Done when**: a 30 s headless run in explore logs the sounds started (footsteps, birds, crows, crickets at night) and the counts look rich (birds every few seconds by day).
