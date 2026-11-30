@@ -49,14 +49,15 @@
     "node": ">=18"
   },
   "dependencies": {
-    "@papit/rigidbody": "*"
+    "@papit/rigidbody": "*",
+    "@polywar/renderer": "*",
+    "@papit/game-mesh": "*",
+    "@polywar/cloth": "*"
   },
   "devDependencies": {
     "typescript": "5.9.3",
     "@papit/theme": "*",
     "@polywar/viewport": "*",
-    "@polywar/renderer": "*",
-    "@papit/game-mesh": "*",
     "@papit/matrix": "*",
     "@polywar/debris": "*"
   },

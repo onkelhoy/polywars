@@ -7,3 +7,4 @@ export * from "./trunk";
 export * from "./fracture";
 export * from "./split";
 export * from "./destructible";
+export * from "./breakables";
