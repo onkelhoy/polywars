@@ -7,7 +7,9 @@ import { Reflex } from '@polywar/reflex';
 
 /** `armour()`: share of a blast that gets through to you (a tank's crew: .15), squared for the damage */
 /** `lights()`: bright things in the scene for the eye reflex ([{ at | direction, brightness }]) */
-export function campHealth({ player, range, spawn, dev, armour = () => 1, lights = () => [] }) {
+/** `sky` (@polywar/sky) + `renderer` (its `lights`): sun, moon and lamps go to the reflex by themselves */
+export function campHealth(o) {
+    const { player, range, spawn, dev, armour = () => 1, renderer, lights = () => [] } = o;
     const health = new Health();
     // shock vision (bleeding, death, waking) + the eye shield reflex (5.6 / 7.12)
     const shock = new ShockVision(player.layer), reflex = new Reflex();
@@ -16,7 +18,16 @@ export function campHealth({ player, range, spawn, dev, armour = () => 1, lights
         const w = player.layer.camera?.worldMatrix;
         if (!w) return;
         const eye = [w[12], w[13], w[14]];
-        return { eye, look: [-w[8], -w[9], -w[10]], lights: lights(), sensitivity: 1 + shock.expose, clear: (a, b) => !range.cast?.(a, b) };
+        return { eye, look: [-w[8], -w[9], -w[10]], lights: [...lights(), ...seen()], sensitivity: 1 + shock.expose, clear: (a, b) => { const h = range.cast?.(a, b); return !h || Math.hypot(h.point[0] - b[0], h.point[1] - b[1], h.point[2] - b[2]) < .4; } };
+    };
+    // the sun (bright, less under cloud), the moon (only for dazed / just woken eyes), lamps / fires (point lights: strength x range)
+    const seen = () => {
+        const out = [], st = o.sky?.state;
+        if (st?.sun?.[1] > -.02) out.push({ direction: st.sun, brightness: 4 * (1 - .85 * (st.cover ?? 0)) * Math.min(1, (st.sun[1] + .02) * 8) });
+        else if (!st && renderer?.light?.sunDirection?.[1] > 0) { const d = renderer.light.sunDirection, l = Math.hypot(...d); out.push({ direction: d.map(x => x / l), brightness: 4 }); }
+        if (st?.moon?.[1] > 0) out.push({ direction: st.moon, brightness: .6 * (1 - (st.cover ?? 0)) });
+        for (const l of renderer?.lights?.list ?? []) if (l.on !== false && l.strength > 0) out.push({ at: l.position, brightness: l.strength * l.range * 3 });
+        return out;
     };
     const hud = Object.assign(document.createElement('div'), { id: 'health' });
     hud.style.cssText = 'position:fixed;left:16px;bottom:44px;width:180px;font:12px monospace;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none';
@@ -51,7 +62,7 @@ export function campHealth({ player, range, spawn, dev, armour = () => 1, lights
         },
         /** a flash / blast seen: the arm may snap up over the eyes */
         flash(at, power) { const v = view(); if (v) reflex.flash(at, power, v); },
-        shock, reflex,
+        shock, reflex, view,
         /** last thing in the frame (after the daze): grey / bright / white / waking */
         drawShock() { shock.draw(); },
         /** thrown off / out of a vehicle at `speed` m/s: hurts past 8 m/s (bruises), 12+ breaks bones, 25+ likely dead */

@@ -880,8 +880,8 @@ const nades = await grenades({ dev: FAST, layer, gl, renderer, range, player, pl
     // in the tank the hull takes a blast: the crew gets 15% of the shock
     armour: () => driving?.spec.kind === 'tank' ? .15 : 1 });
 window.nades = nades;
-hurt = campHealth({ player, range, spawn: range.spawn, dev: FAST, armour: () => driving?.spec.kind === 'tank' ? .15 : 1 });
-window.health = hurt.health;
+hurt = campHealth({ player, range, spawn: range.spawn, dev: FAST, renderer, get sky() { return window.weather?.sky; }, armour: () => driving?.spec.kind === 'tank' ? .15 : 1 });
+window.health = hurt.health; window.hurt = hurt;
 { const heard = nades.explosion.onexplode; nades.explosion.onexplode = b => { heard?.(b); hurt.blast([...b.position], b.power); }; }
 var aims = FAST ? aimLines({ gl, renderer, cast: shots, eye: () => { const c = layer.camera.position; return [c[0] ?? c.x, c[1] ?? c.y, c[2] ?? c.z]; } }) : null;
 if (FAST) nades.explosion.explode = (at, o = {}) => { const b = { position: [at[0], at[1], at[2]], power: Math.max(.01, o.power ?? 5), tag: o.tag }; nades.explosion.onexplode?.(b); return b; };

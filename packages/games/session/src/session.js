@@ -126,7 +126,7 @@ export async function session(settings = {}) {
     await player.ready;
     const planes = planeSetup({ cars, player, shots, nades: undefined, range: { ground }, hit: () => {} });
     window.planes = planes;
-    const hurt = campHealth({ player, range: { cast: shots }, spawn, dev: false });
+    const hurt = campHealth({ player, range: { cast: shots }, spawn, dev: false, renderer });
     window.health = hurt.health;
     let driving, seatCam = false;
     planes.body = (from, to, joules) => !driving && hurt.round(from, to, joules);
