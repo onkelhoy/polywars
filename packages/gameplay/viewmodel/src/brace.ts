@@ -1,5 +1,5 @@
 import { Vector3 } from "@papit/vector";
-import type { Vec3 } from "./math";
+import type { Point3 } from "./math";
 import type { ObstructionCast } from "./obstruction";
 
 export type BraceSetting = {
@@ -20,7 +20,7 @@ export type BraceSetting = {
 export type Braced = { weight: number; point: Vector3; normal: Vector3; bar: boolean };
 
 const UP = new Vector3(0, 1, 0);
-const tuple = (v: Vector3): Vec3 => [v[0], v[1], v[2]];
+const tuple = (v: Vector3): Point3 => [v[0], v[1], v[2]];
 
 /**
  * The free hand against the world: casts forward, to the side and between from the shoulder at a few heights.

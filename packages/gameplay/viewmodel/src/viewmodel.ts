@@ -1,4 +1,4 @@
-import { compose, direction, mat4, mix, multiply, point, smooth, type Mat4, type Vec3 } from "./math";
+import { compose, direction, mat4, mix, multiply, point, smooth, type Mat4, type Point3 } from "./math";
 import { Spring } from "./spring";
 import type { Hold, Motion } from "./types";
 
@@ -116,10 +116,10 @@ export class ViewModel {
         // hip: grip at `hip`, the bore at the middle `converge` ahead; aimed: the sight on the eye line
         const converge = h.converge ?? 30;
         const hipYaw = Math.atan2(h.hip[0], converge), hipPitch = Math.atan2(-h.hip[1], converge);
-        const tune = h.aim ?? { offset: [0, 0, 0] as Vec3, angle: [0, 0, 0] as Vec3 };
-        const aimAt: Vec3 = [tune.offset[0], tune.offset[1], -h.eye + tune.offset[2]];
-        const P: Vec3 = [mix(h.hip[0], aimAt[0], a), mix(h.hip[1], aimAt[1], a), mix(h.hip[2], aimAt[2], a)];
-        const pivot: Vec3 = [mix(h.grip[0], h.sight[0], a), mix(h.grip[1], h.sight[1], a), mix(h.grip[2], h.sight[2], a)];
+        const tune = h.aim ?? { offset: [0, 0, 0] as Point3, angle: [0, 0, 0] as Point3 };
+        const aimAt: Point3 = [tune.offset[0], tune.offset[1], -h.eye + tune.offset[2]];
+        const P: Point3 = [mix(h.hip[0], aimAt[0], a), mix(h.hip[1], aimAt[1], a), mix(h.hip[2], aimAt[2], a)];
+        const pivot: Point3 = [mix(h.grip[0], h.sight[0], a), mix(h.grip[1], h.sight[1], a), mix(h.grip[2], h.sight[2], a)];
         // aimed: the sight line (not the bore) down the middle of the view, rear and front sight both on it
         const [lineYaw, linePitch] = h.front ? sightLine(h.sight, h.front) : [0, 0];
         const ha = h.hipAngle ?? [0, 0, 0];
@@ -157,12 +157,12 @@ export class ViewModel {
         }
     }
     /** extra turn (rad) + shift (m, gun space) round the grip from the hands (`@polywar/gun-hands` tilt) */
-    handTilt: { roll: number; pitch: number; yaw: number; lift: Vec3 } = { roll: 0, pitch: 0, yaw: 0, lift: [0, 0, 0] };
+    handTilt: { roll: number; pitch: number; yaw: number; lift: Point3 } = { roll: 0, pitch: 0, yaw: 0, lift: [0, 0, 0] };
     /** 0..1 the gun in the off hand only (dipped low left): the host eases it */
     offhand = 0;
     /** where the fore hand holds it then (camera space) and the turn round it (yaw, pitch, roll rad) */
-    offhandAt: Vec3 = [-.2, -.19, -.42];
-    offhandTurn: Vec3 = [.45, .25, .6];
+    offhandAt: Point3 = [-.2, -.19, -.42];
+    offhandTurn: Point3 = [.45, .25, .6];
     /** the pose before the world pushed it (for `Obstruction`) */
     readonly base: Mat4 = mat4();
     /** yaw aside, back (m), tuck (+1 up, -1 down) */
@@ -176,7 +176,7 @@ export class ViewModel {
     /** 0..1 how tucked (no aiming) */
     get tucked() { return Math.min(1, Math.abs(this.blocked.value[2])); }
     /** camera space grip / muzzle of the unpushed pose */
-    get free(): { grip: Vec3; muzzle: Vec3 } {
+    get free(): { grip: Point3; muzzle: Point3 } {
         return { grip: point(this.base, this.hold.grip), muzzle: point(this.base, this.hold.muzzle) };
     }
     private sprinting = 0;
@@ -186,7 +186,7 @@ export class ViewModel {
     private lowered = 0;
 
     /** camera space: where the bullet leaves and the way the bore points (unit) */
-    get muzzle(): { from: Vec3; direction: Vec3 } {
+    get muzzle(): { from: Point3; direction: Point3 } {
         const d = direction(this.matrix, [0, 0, -1]), l = Math.hypot(...d);
         return { from: point(this.matrix, this.hold.muzzle), direction: [d[0] / l, d[1] / l, d[2] / l] };
     }
@@ -195,7 +195,7 @@ export class ViewModel {
     get lag(): [number, number] { return [this.turn.value[0], this.turn.value[1]]; }
 
     /** camera space: where the hands go (fore: none for one handed) */
-    get hands(): { grip: Vec3; fore?: Vec3 } {
+    get hands(): { grip: Point3; fore?: Point3 } {
         return { grip: point(this.matrix, this.hold.grip), fore: this.hold.fore ? point(this.matrix, this.hold.fore) : undefined };
     }
 
@@ -206,7 +206,7 @@ export class ViewModel {
 }
 
 /** yaw (left +) and pitch (up +) of the line from `a` to `b` in item space (-z ahead) */
-export function sightLine(a: Vec3, b: Vec3): [number, number] {
+export function sightLine(a: Point3, b: Point3): [number, number] {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], ahead = Math.max(1e-6, -dz);
     return [Math.atan2(-dx, ahead), Math.atan2(dy, Math.hypot(ahead, dx))];
 }

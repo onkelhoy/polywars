@@ -1,18 +1,18 @@
 import type { Layer3D } from "@papit/game-engine";
 import { MeshBuilder, type Mesh } from "@papit/game-mesh";
-import { compose, direction, invertRigid, mat4, multiply, perspective, point, type Mat4, type Vec3 } from "./math";
+import { compose, direction, invertRigid, mat4, multiply, perspective, point, type Mat4, type Point3 } from "./math";
 import type { Hold } from "./types";
 
 /** Where a scope sits on a gun (item space) and its glass. */
 export type ScopeMount = {
     /** eyepiece centre (the eye end), item space */
-    eyepiece: Vec3;
+    eyepiece: Point3;
     /** tube length ahead of the eyepiece, m */
     length: number;
     /** eyepiece glass radius, m */
     lens: number;
     /** objective centre (the far end of the tube axis), item space; default `length` straight ahead */
-    objective?: Vec3;
+    objective?: Point3;
 };
 
 const VERTEX = `#version 300 es

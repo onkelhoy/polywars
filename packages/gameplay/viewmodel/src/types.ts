@@ -1,22 +1,22 @@
-import type { Vec3 } from "./math";
+import type { Point3 } from "./math";
 
 /**
  * How something is held, in its own model space (metres, -z ahead, y up) and camera space (eye at 0, -z ahead).
  */
 export type Hold = {
     /** the trigger hand's point on the item */
-    grip: Vec3;
+    grip: Point3;
     /** the support hand's point (fore end), none = one handed */
-    fore?: Vec3;
+    fore?: Point3;
     /** where the bullet leaves */
-    muzzle: Vec3;
+    muzzle: Point3;
     /** a point on the sight line (rear sight notch / scope eyepiece): aimed, the eye looks down it along -z */
-    sight: Vec3;
+    sight: Point3;
     /** the far end of the sight line (front sight tip / scope objective): aimed, the gun turns so that
      * `sight` -> `front` runs straight down the view (none = the bore is the sight line) */
-    front?: Vec3;
+    front?: Point3;
     /** camera space: where the grip sits at the hip */
-    hip: Vec3;
+    hip: Point3;
     /** aimed: how far ahead of the eye the `sight` point is, m */
     eye: number;
     /** how hard it sways (heavier = slower, wider), default 1 */
@@ -24,9 +24,9 @@ export type Hold = {
     /** hip fire points the bore at the view's middle this far ahead, m (default 30) */
     converge?: number;
     /** hand tuning of the aimed pose, on top of the sight line: camera space `offset` (m, x right, y up, z back) and `angle` [pitch up, yaw left, roll] (radians) */
-    aim?: { offset: Vec3; angle: Vec3 };
+    aim?: { offset: Point3; angle: Point3 };
     /** hand tuning of the hip pose's angle: [pitch up, yaw left, roll] (radians) */
-    hipAngle?: Vec3;
+    hipAngle?: Point3;
 };
 
 /** What the holder did this frame. */

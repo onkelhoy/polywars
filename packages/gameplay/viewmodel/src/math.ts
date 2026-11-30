@@ -1,5 +1,5 @@
 /** Small column major 4x4 helpers (Float32Array / number[] of 16). */
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 export type Mat4 = Float32Array;
 
 export const mat4 = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -28,11 +28,11 @@ export function multiply(out: Mat4, a: ArrayLike<number>, b: ArrayLike<number>) 
     return out;
 }
 
-export function point(m: ArrayLike<number>, p: ArrayLike<number>): Vec3 {
+export function point(m: ArrayLike<number>, p: ArrayLike<number>): Point3 {
     return [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
 }
 
-export function direction(m: ArrayLike<number>, d: ArrayLike<number>): Vec3 {
+export function direction(m: ArrayLike<number>, d: ArrayLike<number>): Point3 {
     return [m[0] * d[0] + m[4] * d[1] + m[8] * d[2], m[1] * d[0] + m[5] * d[1] + m[9] * d[2], m[2] * d[0] + m[6] * d[1] + m[10] * d[2]];
 }
 

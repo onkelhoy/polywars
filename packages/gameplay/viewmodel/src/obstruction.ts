@@ -1,8 +1,8 @@
 import { Vector3 } from "@papit/vector";
-import { point, type Vec3 } from "./math";
+import { point, type Point3 } from "./math";
 
 /** first hit on the segment from -> to (world), or null (same shape as `@polywar/ballistics` Cast) */
-export type ObstructionCast = (from: Vec3, to: Vec3) => { t: number; normal: Vec3 } | null;
+export type ObstructionCast = (from: Point3, to: Point3) => { t: number; normal: Point3 } | null;
 
 export type ObstructionSetting = {
     cast: ObstructionCast;
@@ -36,7 +36,7 @@ export class Obstruction {
     }
 
     /** `camera` world matrix; `grip` / `muzzle` camera space (the unobstructed pose); `pitch` view pitch (up +) */
-    update(camera: ArrayLike<number>, grip: Vec3, muzzle: Vec3, pitch: number): Obstructed {
+    update(camera: ArrayLike<number>, grip: Point3, muzzle: Point3, pitch: number): Obstructed {
         const s = this.s, v = this.value;
         const d = new Vector3(muzzle[0], muzzle[1], muzzle[2]).subtract(grip);
         const L = (d.magnitude || 1) + s.margin, u = d.normalize();

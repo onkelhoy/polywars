@@ -1,13 +1,13 @@
-import { mix, smooth, type Vec3 } from "./math";
+import { mix, smooth, type Point3 } from "./math";
 
 /** a camera pose: eye position + view angles (radians, yaw 0 = -z, + turns left) */
-export type FocusPose = { position: Vec3; pitch: number; yaw: number };
+export type FocusPose = { position: Point3; pitch: number; yaw: number };
 
 export type FocusTarget = {
     /** where the eye goes (world) */
-    eye: Vec3;
+    eye: Point3;
     /** what it looks at (world); omit to keep the current view direction */
-    look?: Vec3;
+    look?: Point3;
     /** seconds to ease in / out, default .6 */
     time?: number;
     /** radians the mouse may nudge the view off the target (springs back), default .12 */
@@ -56,7 +56,7 @@ export class Focus {
         }
         const s = smooth(this.amount);
         return {
-            position: [0, 1, 2].map(k => mix(normal.position[k], t.eye[k], s)) as Vec3,
+            position: [0, 1, 2].map(k => mix(normal.position[k], t.eye[k], s)) as Point3,
             pitch: mix(normal.pitch, pitch + this.offset[0], s),
             yaw: normal.yaw + wrap(yaw + this.offset[1] - normal.yaw) * s,
         };
