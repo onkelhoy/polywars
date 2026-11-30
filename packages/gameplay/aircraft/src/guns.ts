@@ -1,5 +1,5 @@
 import type { Vehicle } from "@polywar/vehicle";
-import type { GunsSetting, Shot, Vec3 } from "./types";
+import type { GunsSetting, Shot, Point3 } from "./types";
 
 /**
  * Fixed wing guns: each fires at `rate` while the trigger is held and it has rounds, aimed to meet the others
@@ -47,7 +47,7 @@ export class Guns {
                 this.fired[i]++;
                 const m = s.muzzles[i];
                 const from = car.toWorld(m), aim = car.toWorld([0, m[1], m[2] - s.convergence]);
-                const d: Vec3 = [aim[0] - from[0], aim[1] - from[1], aim[2] - from[2]];
+                const d: Point3 = [aim[0] - from[0], aim[1] - from[1], aim[2] - from[2]];
                 const l = Math.hypot(d[0], d[1], d[2]);
                 for (let k = 0; k < 3; k++) d[k] = d[k] / l + (Math.random() - .5) * 2 * s.spread;
                 const v = car.body.velocity;

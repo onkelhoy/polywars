@@ -1,12 +1,12 @@
 import type { Aircraft } from "./aircraft";
-import type { Vec3 } from "./types";
+import type { Point3 } from "./types";
 
 /**
  * Mouse aim: flies the plane toward a world direction (`aim`, unit) by setting its stick and rudder, the way a
  * pilot would: far off the nose it banks so the aim is "above" and pulls; close to it the wings level and the rudder
  * + elevator fine tune. Pulls ease off near the stall. `roll` (-1..1, manual) overrides the bank while held.
  */
-export function instruct(air: Aircraft, aim: Vec3, roll = 0) {
+export function instruct(air: Aircraft, aim: Point3, roll = 0) {
     const v = air.vehicle, c = air.controls, b = v.body, q = b.rotation;
     const f = v.toWorld([0, 0, -1], undefined, 0), u = v.toWorld([0, 1, 0], undefined, 0), r = v.toWorld([1, 0, 0], undefined, 0);
     void q;

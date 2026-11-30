@@ -1,6 +1,6 @@
 import { Vector3 } from "@papit/vector";
 import type { DriveInput, Vehicle } from "@polywar/vehicle";
-import type { AircraftSetting, Controls, Vec3 } from "./types";
+import type { AircraftSetting, Controls, Point3 } from "./types";
 
 const G = 9.81;
 /** dynamic pressure at 100 m/s, sea level: the control authorities are given there */

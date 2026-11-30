@@ -1,4 +1,4 @@
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 /** the pilot's hands and feet, each step */
 export type Controls = {
@@ -23,7 +23,7 @@ export type WingSpec = {
     /** m² */
     area: number;
     /** wing tips, model space (vapour trails) */
-    tips: Vec3[];
+    tips: Point3[];
 };
 
 export type AircraftSetting = {
@@ -54,7 +54,7 @@ export type AircraftSetting = {
     /** with `assist`: how fast the flight path swings onto the nose, 1/s. Default 2.5 */
     grip?: number;
     /** steady wind, m/s (world) */
-    wind?: Vec3;
+    wind?: Point3;
     /** gusts, m/s: turbulence on top of the wind (light planes get bumped). Default 2 */
     gust?: number;
     /** engine rev / min idle .. full. Defaults 700 / 3000 */
@@ -64,7 +64,7 @@ export type AircraftSetting = {
 
 /** fixed forward guns: muzzles (model space), rate per gun, rounds per gun */
 export type GunsSetting = {
-    muzzles: Vec3[];
+    muzzles: Point3[];
     /** rounds / min, each gun. Default 800 (M2 .50 in a wing) */
     rate?: number;
     /** rounds each gun carries (default 400 inboard .. 270 outboard: P-51D, 1880 in all) */
@@ -81,4 +81,4 @@ export type GunsSetting = {
     tracer?: number;
 };
 
-export type Shot = { from: Vec3; direction: Vec3; speed: number; tracer: boolean; gun: number };
+export type Shot = { from: Point3; direction: Point3; speed: number; tracer: boolean; gun: number };
