@@ -1,4 +1,4 @@
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 /** All lengths in metres. Colours sRGB hex. */
 export type WaterLook = {
@@ -41,13 +41,13 @@ export type WaterLook = {
 
 /** Same shape as the polywar `Renderer.light`, so that one can be passed in. Colours linear. */
 export type Light = {
-    sunDirection: Vec3;
-    sunColor: Vec3;
+    sunDirection: Point3;
+    sunColor: Point3;
     sunStrength: number;
-    sky: Vec3;
-    ground: Vec3;
+    sky: Point3;
+    ground: Point3;
     ambient: number;
-    fogColor: Vec3;
+    fogColor: Point3;
     fogDensity: number;
     /** height fog (`@polywar/fog`), optional */
     fogFalloff?: number;
