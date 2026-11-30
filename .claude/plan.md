@@ -77,6 +77,13 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - **Town count in the checker**: add `towns` per code to `tools/world-check.mjs` output.
 - **Done when**: each checked headless once, committed.
 
+### 2.11 [ ] World polish (later, low priority: phase 2 is good enough to move on)
+- **Floating landmarks** (~30, churches): not the pad size; check the church model offset (-1.4 s, y - .1) vs the RTIN / `sharp` mask at church 413,990 (t1).
+- **Buildings in water**: 9 left; skip lots whose footprint touches water / river.
+- **Town count in the checker**: `towns` per code in `tools/world-check.mjs`.
+- **Town streets**: width steps abruptly at the town ring: ease over ~20 m; screenshot a real town crossing.
+- **Done when**: each tried once, committed.
+
 ---
 
 ## Phase 4b: mode leftovers (run after phase 2: the world settings part touches world code)
@@ -173,6 +180,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - [ ] 10.5 Ground map (one painted RGB map: grass density / height / fog) replacing grass rectangles — check what the world generator makes first.
 - [ ] 10.6 Foot planting on uneven ground (leg IK, near the camera).
 - [ ] 10.7 Character imports: allied strap spikes (store_soldiers.py), knight helmet offsets.
+- [ ] 10.8 Generic destruction: camp `destruction.js` (~1000 lines, tied to `range`) -> a reusable part in `@polywar/destruction` (config / callbacks), camp uses it; then world military pieces (tagged with what they break as) break in the session on blasts (wire grenades / shells in the session if missing). Rough first pass.
 
 ## Phase 11: animals (owner-led)
 - [ ] 11.1 Owner tunes presets / rules; then models + clips, quadruped ragdoll weight, animals in camp / farm.
