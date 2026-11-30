@@ -1,7 +1,7 @@
 import type { AudioMixer, Voice } from "@papit/audio";
-import type { ExplosionAudioOptions, Vec3 } from "./types";
+import type { ExplosionAudioOptions, Point3 } from "./types";
 
-const AROUND: Vec3[] = [...Array.from({ length: 8 }, (_, i): Vec3 => [Math.cos(i * Math.PI / 4), 0, Math.sin(i * Math.PI / 4)]), [0, 1, 0]];
+const AROUND: Point3[] = [...Array.from({ length: 8 }, (_, i): Point3 => [Math.cos(i * Math.PI / 4), 0, Math.sin(i * Math.PI / 4)]), [0, 1, 0]];
 
 /**
  * Explosion sounds in 3D through `@papit/audio`, from the `@polywar/sfx-gen` explosion set. The file is picked by
@@ -12,7 +12,7 @@ export class ExplosionAudio {
     readonly mixer: AudioMixer;
     private files?: Record<string, string[]>;
     private loading?: Promise<void>;
-    private listener: Vec3 = [0, 0, 0];
+    private listener: Point3 = [0, 0, 0];
     private last = new Map<string, number>();
     private ringing?: Voice;
     private stunned?: { filter: BiquadFilterNode; gain: GainNode; ring: GainNode };
@@ -34,13 +34,13 @@ export class ExplosionAudio {
     }
 
     /** where the ear is: every frame */
-    setListener(position: Vec3, forward: Vec3) {
+    setListener(position: Point3, forward: Point3) {
         this.listener = position;
         this.mixer.setListener({ x: position[0], y: position[1], z: position[2] }, { x: forward[0], y: forward[1], z: forward[2] });
     }
 
     /** which file a blast of `power` kg at `distance` m plays */
-    pick(power: number, distance: number, at?: Vec3) {
+    pick(power: number, distance: number, at?: Point3) {
         const s = Math.cbrt(power), size = power >= 100 ? "big" : "small";
         const near = Math.max(150, 60 * s), far = Math.max(1500, 400 * s);
         const scene = distance < near ? `near-${at ? this.scene(at) : "open"}` : distance < far ? "far" : "distant";
@@ -52,7 +52,7 @@ export class ExplosionAudio {
      * (`cannon-near` / `cannon-far` files, near under 400 m), played as it is */
     play(at: ArrayLike<number>, power: number, options: { deep?: boolean; cannon?: boolean } = {}) {
         if (!this.files) return void this.load();
-        const p: Vec3 = [at[0], at[1], at[2]], l = this.listener;
+        const p: Point3 = [at[0], at[1], at[2]], l = this.listener;
         const distance = Math.hypot(p[0] - l[0], p[1] - l[1], p[2] - l[2]), s = Math.cbrt(power);
         const gun = options.cannon && this.files["cannon-near"] ? 1 : 0;
         const name = gun ? `cannon-${distance < 400 ? "near" : "far"}` : this.pick(power, distance, p), variants = this.files[name];
@@ -177,10 +177,10 @@ export class ExplosionAudio {
     }
 
     /** open, walls or indoor round the blast (rays 8 round to 30 m, one up 20 m) */
-    private scene(at: Vec3) {
+    private scene(at: Point3) {
         const cast = this.options.cast;
         if (!cast) return "open";
-        const reach = (d: Vec3, max: number) => {
+        const reach = (d: Point3, max: number) => {
             const hit = cast(at, [at[0] + d[0] * max, at[1] + d[1] * max, at[2] + d[2] * max]);
             return hit ? Math.hypot(hit.point[0] - at[0], hit.point[1] - at[1], hit.point[2] - at[2]) : Infinity;
         };
