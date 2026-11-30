@@ -17,7 +17,7 @@ export const DEFAULTS: FarmOptions = {
         pieces: [P("BigBarn", 8, 8.2, { front: DOOR }), P("Barn", 8, 8.2, { front: DOOR }), P("Silo_House", 5.4, 3.6, { front: DOOR }), P("OpenBarn", 5.8, 6.3, { front: DOOR }), P("SmallBarn", 4.6, 4.8, { front: DOOR }), P("Silo", 3.7, 3.6), P("WaterTower", 2.6, 2.5), P("ChickenCoop", 2.4, 2.2, { front: DOOR, run: { w: 10, d: 8, animal: "chicken" } }), P("Well", 1.3, 1.6)],
     },
     landmark: [P("Windmill", 6.5, 2), P("TowerWindmill", 8, 5)],
-    field: { size: [10, 34], maxSlope: .32, crops: ["wheat", "corn"] },
+    field: { size: [10, 34], maxSlope: .32, crops: ["wheat", "corn", "wheat", "hay", "fallow"], paint: { hay: null } },
     pasture: { size: [10, 30], maxSlope: .35, animals: ["cow", "sheep", "horse", "pig"], per: 120 },
     hedge: { chance: .55, spacing: 4.5 },
     bank: { chance: .75, spacing: 5 },
@@ -52,10 +52,15 @@ export function generateFarm(area: FarmArea, ground: FarmGround, options: Partia
     for (const b of layout.buildings) if (o.landmark.some(p => p.asset === b.asset)) trail(layout, [b.x + Math.cos(b.yaw) * (b.w / 2 + 4), b.z + Math.sin(b.yaw) * (b.w / 2 + 4)], o);
     cutFences(layout, o);
     dress(layout, ground, o, rnd.fork("props"));
-    // fields: soil, no grass
+    // fields: painted by crop (soil by default), hay meadows keep their grass + a few bales
+    const bales = rnd.fork("bales");
     for (const f of layout.fields) for (const c of f.cells) {
-        const poly = cells[c].corners;
-        layout.edits.push({ kind: "noGrass", poly }, { kind: "paint", paint: "soil", poly });
+        const poly = cells[c].corners, paint = o.field.paint?.[f.crop] === undefined ? "soil" : o.field.paint[f.crop];
+        if (paint) { layout.edits.push({ kind: "noGrass", poly }, { kind: "paint", paint, poly }); continue; }
+        if (!bales.chance(.5)) continue;
+        let x = 0, z = 0;
+        for (const [px, pz] of poly) { x += px / poly.length; z += pz / poly.length; }
+        layout.props.push({ asset: "props/village/bale", x, z, yaw: bales.float(0, Math.PI * 2), scale: 1 });
     }
     return layout;
 }

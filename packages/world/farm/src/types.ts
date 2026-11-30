@@ -30,7 +30,8 @@ export type FarmOptions = {
     /** on a high spot outside the yard */
     /** one of these per farm, on the high ground */
     landmark: FarmPiece[];
-    field: { size: [number, number]; maxSlope: number; crops: string[] };
+    /** `paint`: ground paint per crop (null = keep the grass, e.g. hay meadows); missing = soil */
+    field: { size: [number, number]; maxSlope: number; crops: string[]; paint?: Record<string, Paint | null> };
     /** `per`: one pasture per this many cells of the area */
     pasture: { size: [number, number]; maxSlope: number; animals: Animal[]; per: number };
     /** tree lines between fields (chance per field pair), trees every `spacing` m */
