@@ -1,5 +1,5 @@
 import type { AudioMixer, Voice } from "@papit/audio";
-import type { AnimalAudioOptions, Caller, CallKind, Vec3 } from "./types";
+import type { AnimalAudioOptions, Caller, CallKind, Point3 } from "./types";
 
 type Playing = { voice: Voice; a: Caller; d: number };
 
@@ -12,7 +12,7 @@ export class AnimalAudio {
     readonly mixer: AudioMixer;
     private sets = new Map<string, Promise<Record<string, string[]> | null> | Record<string, string[]> | null>();
     private playing: Playing[] = [];
-    private listener: Vec3 = [0, 0, 0];
+    private listener: Point3 = [0, 0, 0];
     private last = new Map<string, number>();
 
     constructor(readonly options: AnimalAudioOptions) { this.mixer = options.mixer; }
@@ -38,7 +38,7 @@ export class AnimalAudio {
     preload(ids: string[]) { for (const id of ids) this.set(id); }
 
     /** where the ear is: every frame */
-    setListener(position: Vec3, forward: Vec3) {
+    setListener(position: Point3, forward: Point3) {
         this.listener = position;
         this.mixer.setListener({ x: position[0], y: position[1], z: position[2] }, { x: forward[0], y: forward[1], z: forward[2] });
     }

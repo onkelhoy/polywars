@@ -1,6 +1,6 @@
 import type { AudioMixer } from "@papit/audio";
 
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 /** what a call is about; a missing kind falls back to `idle` */
 export type CallKind = "idle" | "alarm" | "angry" | "hurt" | "death" | "young" | string;
