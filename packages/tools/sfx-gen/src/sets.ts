@@ -1,6 +1,7 @@
 import { brass, PARTS, part, RATE, SCENES, shot, SURFACES, target } from "./recipes";
 import type { GunVoice } from "./types";
 import { BOOM_SCENES, boom, cannon, tinnitus, type BoomSize } from "./explosions";
+import { flatline, monitorBeep, ringing } from "./vitals";
 
 /** sound name -> its variants (samples at `RATE`) */
 export type SoundSet = Record<string, Float32Array[]>;
@@ -40,4 +41,9 @@ export function explosionSet(variants = 2): SoundSet {
     // tank gun (75 mm): 3 variants each
     for (const scene of ["near", "far"] as const) set[`cannon-${scene}`] = Array.from({ length: 3 }, (_, i) => cannon(scene, hash(`cannon/${scene}/${i}`)));
     return set;
+}
+
+/** your own body: heart monitor beep + flat line, long ear ringing (death / knock-out) */
+export function bodySet(): SoundSet {
+    return { beep: [monitorBeep()], flatline: [flatline(6)], ringing: [ringing(8, 4100), ringing(8, 3700)] };
 }

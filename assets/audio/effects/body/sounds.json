@@ -1,0 +1,15 @@
+{
+    "rate": 32000,
+    "sounds": {
+        "beep": [
+            "beep-1.wav"
+        ],
+        "flatline": [
+            "flatline-1.wav"
+        ],
+        "ringing": [
+            "ringing-1.wav",
+            "ringing-2.wav"
+        ]
+    }
+}

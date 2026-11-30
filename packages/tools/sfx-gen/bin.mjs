@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gunSet, brassSet, targetSet, explosionSet, voice, wav, RATE } from "@polywar/sfx-gen";
+import { gunSet, brassSet, targetSet, explosionSet, bodySet, voice, wav, RATE } from "@polywar/sfx-gen";
 import { GUNS, CALIBERS } from "@polywar/weapons";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -46,3 +46,4 @@ write("brass", brassSet());
 write("targets", targetSet());
 out = path.join(root, "assets/audio/effects");
 write("explosions", explosionSet());
+write("body", bodySet());
