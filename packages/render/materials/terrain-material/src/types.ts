@@ -1,5 +1,5 @@
 import type { WaterLook } from "@polywar/water";
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 /** Biomes in palette order; the mesh `data.x` attribute is the index. */
 export const BIOMES = ["ocean", "lake", "beach", "grassland", "savanna", "desert", "forest", "hills", "plateau", "mountain", "snow", "river"] as const;
@@ -63,13 +63,13 @@ export type Underwater = { time: number; under: WaterLook["under"]; eyeSurface: 
 
 /** Same shape as the polywar `Renderer.light`, so that one can be passed in. Colours linear. */
 export type Light = {
-    sunDirection: Vec3;
-    sunColor: Vec3;
+    sunDirection: Point3;
+    sunColor: Point3;
     sunStrength: number;
-    sky: Vec3;
-    ground: Vec3;
+    sky: Point3;
+    ground: Point3;
     ambient: number;
-    fogColor: Vec3;
+    fogColor: Point3;
     fogDensity: number;
     /** height fog (`@polywar/fog`), optional */
     fogFalloff?: number;
