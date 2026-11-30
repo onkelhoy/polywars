@@ -2,16 +2,28 @@
 // A lost foot / leg: you go down, get up and hop (slow, no running); no legs: you stay down and crawl. Dead: down,
 // screen fades, back at the spawn after 5 s. HUD: hp bar + bleeding + lost limbs. Console: `health`.
 import { Health } from '@polywar/health';
+import { ShockVision } from '@polywar/shock-vision';
+import { Reflex } from '@polywar/reflex';
 
 /** `armour()`: share of a blast that gets through to you (a tank's crew: .15), squared for the damage */
-export function campHealth({ player, range, spawn, dev, armour = () => 1 }) {
+/** `lights()`: bright things in the scene for the eye reflex ([{ at | direction, brightness }]) */
+export function campHealth({ player, range, spawn, dev, armour = () => 1, lights = () => [] }) {
     const health = new Health();
+    // shock vision (bleeding, death, waking) + the eye shield reflex (5.6 / 7.12)
+    const shock = new ShockVision(player.layer), reflex = new Reflex();
+    let shutFor = 0;
+    const view = () => {
+        const w = player.layer.camera?.worldMatrix;
+        if (!w) return;
+        const eye = [w[12], w[13], w[14]];
+        return { eye, look: [-w[8], -w[9], -w[10]], lights: lights(), sensitivity: 1 + shock.expose, clear: (a, b) => !range.cast?.(a, b) };
+    };
     const hud = Object.assign(document.createElement('div'), { id: 'health' });
     hud.style.cssText = 'position:fixed;left:16px;bottom:44px;width:180px;font:12px monospace;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none';
     hud.innerHTML = '<div style="height:8px;background:#0006;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;background:#c33;width:100%"></i></div><span></span>';
     document.body.appendChild(hud);
     const veil = Object.assign(document.createElement('div'), { textContent: 'You died' });
-    veil.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;font:600 42px sans-serif;color:#eee;background:#300;opacity:0;pointer-events:none;transition:opacity 1.5s';
+    veil.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;font:600 42px sans-serif;color:#433;background:transparent;opacity:0;pointer-events:none;transition:opacity 1.5s';
     document.body.appendChild(veil);
     const bar = hud.querySelector('i'), text = hud.querySelector('span');
 
@@ -24,6 +36,7 @@ export function campHealth({ player, range, spawn, dev, armour = () => 1 }) {
         health,
         /** a blast (kg TNT) at `at`: hurts by distance, a wall between takes most of it */
         blast(at, power) {
+            { const v = view(); if (v) reflex.flash(at, power, v); }
             if (dev || health.dead) return;
             const f = player.mover.feet, d = Math.max(.5, Math.hypot(at[0] - f[0], at[1] - f[1] - .9, at[2] - f[2]));
             let dmg = 900 * Math.cbrt(power) ** 2 / (d * d) * armour() ** 2;
@@ -32,6 +45,11 @@ export function campHealth({ player, range, spawn, dev, armour = () => 1 }) {
             if (h && Math.hypot(h.point[0] - f[0], h.point[1] - f[1] - 1, h.point[2] - f[2]) > .6) dmg *= .15;
             health.blast(dmg, at[1] < f[1] + .6);
         },
+        /** a flash / blast seen: the arm may snap up over the eyes */
+        flash(at, power) { const v = view(); if (v) reflex.flash(at, power, v); },
+        shock, reflex,
+        /** last thing in the frame (after the daze): grey / bright / white / waking */
+        drawShock() { shock.draw(); },
         /** thrown off / out of a vehicle at `speed` m/s: hurts past 8 m/s (bruises), 12+ breaks bones, 25+ likely dead */
         fling(speed) {
             if (dev || health.dead || speed < 8) return;
@@ -57,6 +75,16 @@ export function campHealth({ player, range, spawn, dev, armour = () => 1 }) {
         },
         update(dt) {
             health.update(dt);
+            // eyes: out cold (lids shut > 1.2 s, Knockdown via player.setting.pose) then open = waking, washed out
+            const lid = player.setting.pose?.()?.blink ?? 0;
+            if (lid > .9) shutFor += dt; else { if (shutFor > 1.2 && !health.dead) shock.wake(); shutFor = 0; }
+            const v = view();
+            if (v) reflex.update(dt, v);
+            const up = health.dead ? 0 : reflex.raise;
+            if (up > .02 && (!player.busyHand || player.busyHand.shield)) player.busyHand = { weight: up, at: [-.03, .03, -.17], shield: true };
+            else if (player.busyHand?.shield) player.busyHand = undefined;
+            shock.set({ blood: Math.max(0, (100 - Math.max(0, health.hp)) / 100), dead: health.dead, shield: up * .8 });
+            shock.update(dt);
             const landed = player.mover.landed;
             if (landed && !dev) health.fall(landed);
             const mob = health.mobility;

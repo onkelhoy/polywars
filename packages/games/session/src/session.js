@@ -254,6 +254,8 @@ export async function session(settings = {}) {
         if (!document.body.classList.contains('playing')) { renderer.reset(); return; }
         if (driving) { player.impacts.draw(camera); renderer.reset(); }
         else player.draw(camera);
+        // shock vision last (bleeding grey / bright, death white, waking)
+        hurt.drawShock?.();
     };
 
     const s = {

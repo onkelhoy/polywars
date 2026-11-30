@@ -1027,6 +1027,7 @@ demo.draw = camera => {
         closeDark.draw();
     }
     if (!third || driving) nades.drawDaze();
+    hurt?.drawShock?.();
 };
 
 // ---- FPS (top left): frames counted over half a second ----

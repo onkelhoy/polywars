@@ -39,14 +39,14 @@
     "registry": "https://registry.npmjs.org/"
   },
   "license": "MIT",
-  "homepage": "https://github.com/henry/polywar/tree/main/packages/gameplay/reflex/reflex",
+  "homepage": "https://github.com/henry/polywar/tree/main/packages/gameplay/reflex",
   "bugs": {
     "url": "https://github.com/henry/polywar/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/henry/polywar.git",
-    "directory": "packages/gameplay/reflex/reflex"
+    "directory": "packages/gameplay/reflex"
   },
   "sideEffects": true,
   "engines": {
@@ -71,10 +71,6 @@
     "type": "browser",
     "main": "reflex",
     "htmlprefix": "",
-    "components": {
-      "reflex": {
-        "className": "Reflex"
-      }
-    }
+    "components": {}
   }
 }
