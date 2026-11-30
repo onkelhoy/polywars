@@ -86,22 +86,22 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - **Do**: advance the walk / run clip by distance moved, not by time: `clipTime += speed * dt / strideLength` (stride per clip: measure the foot travel of one loop). Blend idle <-> walk <-> run by speed. Turn: body yaw eases toward the move direction (max ~4 rad/s), turning in place plays a small step.
 - **Done when**: feet don't slide in a slowed down screen recording (headless screenshots every 50 ms).
 
-### 5.2 [ ] New clips on the base rig (Blender)
+### 5.2 [x] New clips on the base rig (Blender)
 - **Where**: `assets/models/characters/base/model.blend`, export with `--bake` (see `characters/src/rigs.ts` comments), Blender is `/Applications/Blender.app/Contents/MacOS/Blender -b`.
 - **Do**: script `tools/blender/packs/soldier-clips.py` that keys (on a copy, never saving the owner's blend unless asked): rifle walk, rifle run, crouch idle, crouch walk, aim stand / crouch, turn left / right, hit react, death fall (2). Then export to every soldier character glb. Replace the code crouch pose in `soldier.js` with the clip.
 - **Done when**: the clips play on bots in frontline / warfare; owner reviews and refines in Blender.
 
-### 5.3 [ ] Kill = ragdoll
+### 5.3 [x] Kill = ragdoll
 - **Where**: `@polywar/ragdoll` (`HumanRagdoll`, already used for the player's knockdown), `soldier.js` (draw), `war.js` / `sync.js` (dead bots / remote players).
 - **Do**: on death the bot's body becomes a HumanRagdoll from its current pose + the hit's push (direction, round energy / blast); it settles and stays (sleep ~20 s like debris, cap ~30 bodies, oldest freeze). The rifle drops as debris. Online: the host sends the death push, every client runs its own ragdoll (no sync after).
 - **Done when**: shot bots fall by the hit's direction, blasted bots fly; no T-pose / flat bodies.
 
-### 5.4 [ ] Hit zones change the soldier (bots + player body)
+### 5.4 [x] Hit zones change the soldier (bots + player body)
 - **Where**: `@polywar/health` (zones head / torso / arms / legs / feet, `sever`, `mobility`), `@polywar/bots` (`pierce` picks the zone), `soldier.js`.
 - **Do**: per zone effects on bots: head = most kills; torso = slows, bleeds; arm hit = aim shakes, slower fire; both arms = drops the rifle; leg hit = limps (slow, clip with a limp: 5.2), both legs = crawls / down; a hit always flinches (hit react). Severed (rifle at close range, blasts): the hand or forearm comes off (hide the bones below the cut, scale ~0; the piece flies as a small debris body), the rest of that arm hangs limp (that arm's chain runs as a ragdoll chain from the shoulder while the body keeps animating; IK released). Same for a foot / lower leg: the soldier goes down. Blood: a dark decal + drip trail (impacts package) at the wound.
 - **Done when**: shooting each zone headless gives the listed effect; a severed forearm dangles.
 
-### 5.5 [ ] Bleeding out
+### 5.5 [x] Bleeding out
 - **Do**: bots: bleeding (health already bleeds + clots) slows them, then they sit / lie down, then die (ragdoll from the slumped pose). Player: see 5.6.
 
 ### 5.6 [ ] Shock vision for the player (bleeding, concussion, death)
@@ -169,6 +169,11 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - **Where**: `assets/.../camp.blend`, `camp-props.blend`, `tools/blender/packs/shooting-range.py` / `training-camp.py`, camp `views/camp/`.
 - **Do**: (a) trees round the camp: placed by rules in code (no weight paint): off roads / range lanes / buildings, denser at the edges toward the hills from 9.4, models from `assets/models/nature` trees. (b) Berm rename by script (`Berm*` -> `Berm earth *`), then drop the `Berm` rule (main.js EARTH, shooting-range.py ROLES), re-export. (c) Vehicle empties in camp.blend show the real model (link the asset glb / collection as the empty's instance, script). (d) Leftover Alt+D meshes only in camp.blend (cubes, cylinders, sandbag wall, tent canvas) moved to camp-props.blend by script, re-export so the package keeps only model.glb + range.json. Back up each .blend first (`.bak.blend`).
 - **Done when**: camp loads with trees round it, berms still earth, no cubes for vehicles in the blend, export clean.
+
+### 9.7 [ ] Decor vehicles light + ki-43 gear bits
+- **Answers from the owner side**: motorbike stray wheel: an old unsure note, not seen: dropped. "Light decor vehicle versions" means: parked vehicles that are only decoration (not drivable, e.g. extra tanks / trucks in the camp, wrecks) use the full models (~3 MB each, drawn one by one); make light versions: a low poly LOD (`lod.py` .3 / .1, or `mesh-bake`) per vehicle model and draw decor copies instanced (`@polywar/scatter`) like props. Also make the vehicle scales consistent (the empties carry the scale now: bake a uniform scale into each vehicle.json / model so empties are scale 1).
+- **Do**: the above; ki-43: the gear bits under the wing root go with the wing part (or stay on the body without floating) after the split.
+- **Done when**: camp load / fps headless before vs after (fewer draw calls), decor vehicles look the same from 20 m.
 
 ## Phase 10: tech + cleanup
 - [ ] 10.1 Load time: road A* (~4.8 s) on a coarser grid or in a worker (needs a bundled worker: import maps don't reach module workers); generation in workers.
