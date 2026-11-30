@@ -162,6 +162,36 @@ export function regrade(network: Network, g: { n: number; size: number; height: 
 }
 
 /**
+ * Rail keeps its graded bed: ground over the bed (natural or pressed by towns / farms) is cut down to it near the
+ * track (within `reach` m), so the track is never lifted onto it (no steep rail).
+ */
+export function holdRail(network: Network, g: { n: number; size: number; height: Float32Array }, before: Float32Array, reach = 4) {
+    const { n, size, height } = g, cell = size / (n - 1);
+    for (const r of network.roads)
+    {
+        if (r.class !== "rail") continue;
+        const fixed = new Set<number>();
+        for (const s of r.spans) if (s.kind !== "ground") for (let i = s.from; i <= s.to; i++) fixed.add(i);
+        for (let i = 1; i < r.points.length; i++)
+        {
+            if (fixed.has(i) || fixed.has(i - 1)) continue;
+            const a = r.points[i - 1], b = r.points[i], L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
+            const R = reach + r.width / 2;
+            const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - R + size / 2) / cell)), i1 = Math.min(n - 1, Math.ceil((Math.max(a[0], b[0]) + R + size / 2) / cell));
+            const j0 = Math.max(0, Math.floor((Math.min(a[2], b[2]) - R + size / 2) / cell)), j1 = Math.min(n - 1, Math.ceil((Math.max(a[2], b[2]) + R + size / 2) / cell));
+            for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++)
+            {
+                const x = k * cell - size / 2, z = j * cell - size / 2;
+                const t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[2]) * (b[2] - a[2])) / (L * L)));
+                if (Math.hypot(a[0] + (b[0] - a[0]) * t - x, a[2] + (b[2] - a[2]) * t - z) > R) continue;
+                const q = j * n + k, bed = a[1] + (b[1] - a[1]) * t;
+                if (height[q] > bed + .05) height[q] = bed;
+            }
+        }
+    }
+}
+
+/**
  * Terrain hooks (`@polywar/terrain` `TerrainHooks`): on the raw map pick sites (`sitesOf`); after erosion, lakes and
  * rivers build the network on the final ground + water (so it never runs along a river or into a lake, crossings are
  * straight bridges), carve it, bridge leftover narrow water. `key` = these options (+ `extraKey`).
@@ -170,7 +200,7 @@ export function roadHooks(sitesOf: (raw: Ground & { cities: any[] }) => Site[], 
     const h: RoadHooks = {
         key: JSON.stringify(options) + extraKey,
         sites: [],
-        follow: { key: "", fix: data => { if (h.roads && h.built) prune(h.roads.network, h.sites, h.built); if (h.roads && h.carved && h.carved.length === data.height.length) { regrade(h.roads.network, data, h.carved); h.roads.load(h.roads.network); } } },
+        follow: { key: "", fix: data => { if (h.roads && h.built) prune(h.roads.network, h.sites, h.built); if (h.roads && h.carved && h.carved.length === data.height.length) { regrade(h.roads.network, data, h.carved); holdRail(h.roads.network, data, h.carved); h.roads.load(h.roads.network); } } },
         features: raw => { h.sites = sitesOf(raw); },
         fix: data => {
             const g = { ...data, water: data.water.map(w => w === 2 || w === 3 || w === 1 ? w : 0) };
