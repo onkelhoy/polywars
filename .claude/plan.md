@@ -88,7 +88,8 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
   - Hunt: draw a binoculars model in the hands when B is held (simple low poly model made by script / MeshBuilder if no asset).
   - `npm run site` includes the mode pages (explore, hunt, warfare) next to menu + camp.
   - Remove the leftover frontline entry from package-lock.json (`npm install` after the package is gone does it).
-  - Online check: two headless pages, one hosts warfare, the other joins by code; both see each other, bots, area owners and tickets. Fix what fails.
+  - Online check: two headless pages, one hosts warfare, the other joins by code; both see each other, bots, area owners and tickets, and bot / player wounds (limp, lost limbs, bleeding) show on the joiner. Fix what fails.
+  - Fires and flares give light (position + brightness into the lights list the reflex reads, like lamps / sun), so staring at them raises the arm.
 - **Done when**: each item checked headless (`tools/mode-check.mjs`), two-player round confirmed.
 - Warfare bot skill setting: done in phase 5 (bots get a `skill` 0..1: reaction, aim spread, how often they take cover).
 
@@ -179,6 +180,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 ## Owner checks (later: the owner doesn't want to check now; only when asked)
 - [ ] Mouse look feels like before. Flight: W nose down, S nose up, shift / ctrl throttle, mouse looks (menu option "mouse flies the plane").
 - [ ] Camp: bomber parked nose out on the apron, takes off; tank shots no longer kill the crew.
+- [ ] Bots: feet stay planted while walking (no sliding); a shot-off forearm leaves the upper arm dangling (headless too slow to check).
 - [ ] Town doors (E, solid when shut), bots open doors, houses sit on the ground, doorways walkable.
 - [ ] Bots: hold rifles, crouch behind cover, spread out, squads push to the outpost / airfield.
 - [ ] Military buildings stand on the ground and are solid; props block.
