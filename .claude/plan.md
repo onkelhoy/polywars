@@ -77,45 +77,6 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - **Done when**: each item checked headless (`tools/mode-check.mjs`), two-player round confirmed.
 - Warfare bot skill setting: done in phase 5 (bots get a `skill` 0..1: reaction, aim spread, how often they take cover).
 
-## Phase 5: bots look alive
-### 5.0 [x] Bot skill
-- **Do**: `skill` 0..1 per bot in `@polywar/bots` (reaction time, aim spread, cover use), warfare reads the menu's skill setting.
-
-### 5.1 [x] No gliding
-- **Where**: `war.js` (clip time), `soldier.js` (clip pick).
-- **Do**: advance the walk / run clip by distance moved, not by time: `clipTime += speed * dt / strideLength` (stride per clip: measure the foot travel of one loop). Blend idle <-> walk <-> run by speed. Turn: body yaw eases toward the move direction (max ~4 rad/s), turning in place plays a small step.
-- **Done when**: feet don't slide in a slowed down screen recording (headless screenshots every 50 ms).
-
-### 5.2 [x] New clips on the base rig (Blender)
-- **Where**: `assets/models/characters/base/model.blend`, export with `--bake` (see `characters/src/rigs.ts` comments), Blender is `/Applications/Blender.app/Contents/MacOS/Blender -b`.
-- **Do**: script `tools/blender/packs/soldier-clips.py` that keys (on a copy, never saving the owner's blend unless asked): rifle walk, rifle run, crouch idle, crouch walk, aim stand / crouch, turn left / right, hit react, death fall (2). Then export to every soldier character glb. Replace the code crouch pose in `soldier.js` with the clip.
-- **Done when**: the clips play on bots in frontline / warfare; owner reviews and refines in Blender.
-
-### 5.3 [x] Kill = ragdoll
-- **Where**: `@polywar/ragdoll` (`HumanRagdoll`, already used for the player's knockdown), `soldier.js` (draw), `war.js` / `sync.js` (dead bots / remote players).
-- **Do**: on death the bot's body becomes a HumanRagdoll from its current pose + the hit's push (direction, round energy / blast); it settles and stays (sleep ~20 s like debris, cap ~30 bodies, oldest freeze). The rifle drops as debris. Online: the host sends the death push, every client runs its own ragdoll (no sync after).
-- **Done when**: shot bots fall by the hit's direction, blasted bots fly; no T-pose / flat bodies.
-
-### 5.4 [x] Hit zones change the soldier (bots + player body)
-- **Where**: `@polywar/health` (zones head / torso / arms / legs / feet, `sever`, `mobility`), `@polywar/bots` (`pierce` picks the zone), `soldier.js`.
-- **Do**: per zone effects on bots: head = most kills; torso = slows, bleeds; arm hit = aim shakes, slower fire; both arms = drops the rifle; leg hit = limps (slow, clip with a limp: 5.2), both legs = crawls / down; a hit always flinches (hit react). Severed (rifle at close range, blasts): the hand or forearm comes off (hide the bones below the cut, scale ~0; the piece flies as a small debris body), the rest of that arm hangs limp (that arm's chain runs as a ragdoll chain from the shoulder while the body keeps animating; IK released). Same for a foot / lower leg: the soldier goes down. Blood: a dark decal + drip trail (impacts package) at the wound.
-- **Done when**: shooting each zone headless gives the listed effect; a severed forearm dangles.
-
-### 5.5 [x] Bleeding out
-- **Do**: bots: bleeding (health already bleeds + clots) slows them, then they sit / lie down, then die (ragdoll from the slumped pose). Player: see 5.6.
-
-### 5.6 [ ] Shock vision for the player (bleeding, concussion, death)
-- **Where**: player screen effects (`@polywar/close-dark`, daze / blur / ringing in camp `grenades.js` + `health.js`, `Knockdown` out cold), renderer post pass.
-- **Do**:
-  - Bleeding: colour drains to grey as blood is lost; the image gets brighter and brighter (exposure up); dark creeping in the corners (vignette).
-  - Death: fade to very bright (white-out), not black.
-  - Knocked out: black while the eyes are shut (as now). On waking the eyes open on a super bright, washed out image that slowly settles (~6-10 s, eased: fast at first, slow at the end): eye light adaptation. Together with the ringing + motion blur already there = the concussion / shock feel.
-  - Brightness depends on the scene: the over-exposure scales with what you look at (average scene light), so at night it's only blurry / groggy, unless you look at a light (lamp, fire, flare, explosion, moon), which blooms hard.
-  - Bright light while dazed (or a near blast / staring at a lamp) raises the arm over the eyes: the reflex (7.12) — do 7.12 together with this.
-- **Done when**: three headless screenshots each (bleeding 50% / 90%, death, waking by day vs night) look as described; owner tunes.
-
----
-
 ## Phase 6: vehicles + destruction
 - [x] 6.1 Crash / fling / blast shock -> health damage (thresholds in `nades.fling`, `Vehicle.crashAt`).
 - [x] 6.2 Bug: after a bike crash the rider once shot up high (fling / ragdoll launch). Reproduce in camp, fix.
@@ -240,3 +201,12 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - 9.2 waits for 10.3. Owner: weight paint for trees, tree models, berm rename, camp.blend vehicle empties / leftover meshes. 9.5 code items (stray wheel, decor vehicles) overlap phase 6: left.
 - 9.5: empties / berms / leftover meshes done in 9.6. Impacts while driving now drawn after the tufts (`drawSeated(..., late)`). Fence shadow cut-out: already works (shadow pass uses the renderer shader, which discards alpha < .5). Motorbike stray wheel: not found (model and camp look whole); owner: say where. Light decor vehicle versions: unclear what is wanted; owner: describe it.
 - 6.10 done: wings split (`tools/blender/lib/wings.py`, in fighter / bomber / planes.py; roll onto the lost side checked headless; ki-43 keeps small gear bits under the root), track links (`camp/tracks.js`), cannon sounds (sfx-gen `cannon`, explosion-audio `cannon`, muzzle tag `cannon`), tanks were already in the layout, plane imports dropped, ladder IK (`Player` setting `limbs`; not seen headless: owner check in third person), road edge ramp (1 m). Vehicle .json files kept as they were when re-running the plane packs.
+
+## Notes from phase 5
+- Phase 5 done (notes in `facts.md` "Bots alive"). Left / for the owner:
+  - 5.4 player body: zone effects only on bots; the player's own body (severed arm dangling in first / third person) not done.
+  - 5.3 rifle of a dead bot lies by its hand (drawn), not a rigidbody debris piece. Warfare has no grenades / shells on bots yet: `fight.blast(at, power)` is ready for them.
+  - 5.6 reflex staring: `campHealth({ lights })` gets no lights yet (camp main.js could pass explosion lights / lamps / sun). Night look only checked with a faked dark light (sky stays bright headless): owner tunes `@polywar/shock-vision` (expose / bloom / vignette numbers in `update`).
+  - 7.12: only the eye reflex done (with 5.6); the grenade selector + slots part is still open.
+  - Online: guests don't get bots' wounds (snapshot has hp only), so limp / severed show on the host only.
+
