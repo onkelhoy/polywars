@@ -1,4 +1,4 @@
-import type { Bank, Mesh, Profile, RGB, SweepLod, SweepOptions, Vec3 } from "./types";
+import type { Bank, Mesh, Profile, RGB, SweepLod, SweepOptions, Point3 } from "./types";
 
 export const PROFILES = {
     /** flat strip */
@@ -14,9 +14,9 @@ export const PROFILES = {
 export const DEFAULTS: SweepOptions = { width: 6, profile: PROFILES.road, bank: { max: .06, gain: 4 }, step: 2, noFold: true, flat: true };
 
 /** points every `step` m along a polyline (ends kept); `widths` resampled with it */
-export function resample(points: Vec3[], step: number, widths?: number[]): { points: Vec3[]; widths?: number[] } {
+export function resample(points: Point3[], step: number, widths?: number[]): { points: Point3[]; widths?: number[] } {
     if (step <= 0 || points.length < 2) return { points, widths };
-    const out: Vec3[] = [points[0]], w: number[] = widths ? [widths[0]] : [];
+    const out: Point3[] = [points[0]], w: number[] = widths ? [widths[0]] : [];
     let left = step;
     for (let i = 0; i < points.length - 1; i++)
     {
@@ -38,7 +38,7 @@ export function resample(points: Vec3[], step: number, widths?: number[]): { poi
 }
 
 /** per point: unit side vector (horizontal, to the right), signed curvature (rad/m, + = turning left), bank angle */
-export function frames(points: Vec3[], bank: Bank) {
+export function frames(points: Point3[], bank: Bank) {
     const n = points.length, side: [number, number][] = [], curve = new Float32Array(n), roll = new Float32Array(n);
     for (let i = 0; i < n; i++)
     {
@@ -65,7 +65,7 @@ export function frames(points: Vec3[], bank: Bank) {
 }
 
 /** Mesh along a 3D path (x y z per point). Low poly: one ring per point, one quad strip per profile segment. */
-export function sweep(path: Vec3[], options: Partial<SweepOptions> = {}): Mesh {
+export function sweep(path: Point3[], options: Partial<SweepOptions> = {}): Mesh {
     const o = { ...DEFAULTS, ...options };
     const r = resample(path, o.step, Array.isArray(o.width) ? o.width : undefined);
     const pts = r.points, n = pts.length, prof = o.profile.points, m = prof.length;
@@ -169,7 +169,7 @@ function earClip(poly: [number, number][]): number[] {
 }
 
 /** one mesh per LOD level: level 0 = `options`, level i overrides with `lods[i - 1]` */
-export function sweepLods(path: Vec3[], options: Partial<SweepOptions>, lods: SweepLod[]): Mesh[] {
+export function sweepLods(path: Point3[], options: Partial<SweepOptions>, lods: SweepLod[]): Mesh[] {
     return [sweep(path, options), ...lods.map(l => sweep(path, { ...options, ...l }))];
 }
 
