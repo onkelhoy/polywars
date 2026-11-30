@@ -156,6 +156,8 @@ function run() {
                         if (d.water[q] || step <= 3) continue;
                         // only steps the press made (or made steeper by > 1 m): natural slopes are not the town's fault
                         if (step - Math.abs(u[k] - u[q]) < 1) continue;
+                        // the seal's own banks (water levels) where no press moved the ground are hydrology, not the town
+                        if (world.unsealed && Math.abs(world.unsealed[k] - u[k]) < .5 && Math.abs(world.unsealed[q] - u[q]) < .5) continue;
                         m.put(x, z, `${step.toFixed(1)} m in ${(k2 * cell).toFixed(0)} m (${s.layout.kind})`, step);
                     }
                 }

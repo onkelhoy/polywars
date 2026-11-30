@@ -28,8 +28,8 @@ const SIZES: Record<CitySize, { R: number; mains: number; rings: number[]; alley
 const WIDTH: Record<StreetKind, number> = { main: 5, ring: 4, lane: 3, alley: 2.2 };
 /** landmark / square pads: at most PAD_CUT m cut or fill over the footprint + PAD_GROW m */
 const PAD_CUT = 4, PAD_GROW = 4;
-/** lots closer than TERRACE_GAP m step at most TERRACE_STEP m */
-const TERRACE_GAP = 3, TERRACE_STEP = 1.5;
+/** lots closer than TERRACE_GAP m step at most TERRACE_STEP m + TERRACE_BANK per metre between them (the bank the town press can slope) */
+const TERRACE_GAP = 24, TERRACE_STEP = 1.5, TERRACE_BANK = .35;
 
 /**
  * An organic town grown on the ground: main roads wander out from the square following the slope, rings join them,
@@ -411,15 +411,15 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
         const near = new Buckets<Plan>(16);
         for (const q of plans) { const b = bounds(q.p.poly); near.add(q, b.x0 - TERRACE_GAP, b.z0 - TERRACE_GAP, b.x1 + TERRACE_GAP, b.z1 + TERRACE_GAP); }
         const gap = (a: Plan, b: Plan) => Math.min(...a.p.poly.map(([x, z]) => lineDist(b.p.poly, x, z, true)), ...b.p.poly.map(([x, z]) => lineDist(a.p.poly, x, z, true)));
-        const pairs: [Plan, Plan][] = [];
-        for (const a of plans) { const bb = bounds(a.p.poly); for (const b of near.near(bb.x0, bb.z0, bb.x1, bb.z1)) if (a !== b && plans.indexOf(a) < plans.indexOf(b) && !pairs.some(([x, y]) => x === a && y === b) && gap(a, b) < TERRACE_GAP) pairs.push([a, b]); }
-        for (let pass = 0; pass < 6; pass++)
+        const pairs: [Plan, Plan, number][] = [], seen = new Set<string>();
+        plans.forEach((a, ai) => { const bb = bounds(a.p.poly); for (const b of near.near(bb.x0, bb.z0, bb.x1, bb.z1)) { const bi = plans.indexOf(b), key = ai + "," + bi; if (ai >= bi || seen.has(key)) continue; seen.add(key); const g = gap(a, b); if (g < TERRACE_GAP) pairs.push([a, b, TERRACE_STEP + TERRACE_BANK * g]); } });
+        for (let pass = 0; pass < 12; pass++)
         {
             let moved = false;
-            for (const [a, b] of pairs)
+            for (const [a, b, step] of pairs)
             {
                 const [lo, hi] = a.y < b.y ? [a, b] : [b, a];
-                if (hi.y - lo.y > TERRACE_STEP + .01) { lo.y = hi.y - TERRACE_STEP; lo.edit.y = lo.y; moved = true; }
+                if (hi.y - lo.y > step + .01) { lo.y = hi.y - step; lo.edit.y = lo.y; moved = true; }
             }
             if (!moved) break;
         }

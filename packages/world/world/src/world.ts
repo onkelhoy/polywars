@@ -121,6 +121,10 @@ export class World {
     unpressed?: Float32Array;
     /** `check` view only: right after the towns were pressed (before camps / farms / seal) */
     pressed?: Float32Array;
+    /** `check` view only: after the camps were pressed (before farms) */
+    armed?: Float32Array;
+    /** `check` view only: before the hydrology seal (after camps / farms) */
+    unsealed?: Float32Array;
     /** made on first use of `view.wire` */
     private wire?: Wire;
     /** after the nature is grown (terrain or ecosystem change) */
@@ -145,8 +149,8 @@ export class World {
         this.roads = roadHooks(raw => generateSites(raw, raw.cities, s.sites ?? {}), s.roads ?? {}, JSON.stringify(s.sites ?? {}));
         this.hydrology = hydrologyHooks(s.hydrology ?? {});
         // `check` view: the ground before the roads are carved and before the towns / farms / camps are pressed in (the checker compares)
-        const keep = (k: "natural" | "unpressed") => ({ key: "", fix: (d: { height: Float32Array }) => { if (this.v.check) this[k] = d.height.slice(); } });
-        this.terrain = new Terrain(layer, s.terrain ?? {}, combine(this.hydrology, keep("natural"), this.roads, keep("unpressed"), { key: "farms", fix: d => this.layFarms(d) }, { key: "seal", fix: d => this.hydrology.seal(d as any) }));
+        const keep = (k: "natural" | "unpressed" | "unsealed") => ({ key: "", fix: (d: { height: Float32Array }) => { if (this.v.check) this[k] = d.height.slice(); } });
+        this.terrain = new Terrain(layer, s.terrain ?? {}, combine(this.hydrology, keep("natural"), this.roads, keep("unpressed"), { key: "farms", fix: d => this.layFarms(d) }, keep("unsealed"), { key: "seal", fix: d => this.hydrology.seal(d as any) }));
         this.terrain.onchange = data => this.grow(data);
     }
 
@@ -401,6 +405,7 @@ export class World {
         this.farms = [];
         this.laySettlements(d);
         this.layMilitary(d);
+        if (this.v.check) this.armed = d.height.slice();
         const base = d.height.slice(), h0 = d.size / 2;
         const at = (a: Float32Array | Uint8Array, x: number, z: number) => {
             const fx = Math.max(0, Math.min(d.n - 1.001, (x + h0) / d.cell)), fz = Math.max(0, Math.min(d.n - 1.001, (z + h0) / d.cell));
@@ -548,7 +553,7 @@ export class World {
     }
 
     /** metres between the lowest and highest dry ground within each kind's span: above the limit the town doesn't sit on the land */
-    private static readonly ROUGH = { hamlet: 25, village: 25, town: 40, city: 40, castle: 40, hill: 60 } as const;
+    private static readonly ROUGH = { hamlet: 15, village: 18, town: 40, city: 40, castle: 40, hill: 60 } as const;
     private static readonly SPAN = { hamlet: 38, village: 70, town: 125, city: 200, castle: 110, hill: 120 } as const;
     private static readonly SMALLEST = { hamlet: 25, village: 35, town: 60, city: 90, castle: 170, hill: 170 } as const;
 
@@ -578,7 +583,7 @@ export class World {
      * slopes at most `BANK` (cones from every pad: no cliffs, no plateaus); past each settlement the change fades
      * `FADE` m per m back to the land (so deep cuts on steep land fade slowly too). Overlapping settlements keep each other's pads.
      */
-    private pressTowns(d: { n: number; cell: number; size: number; height: Float32Array }, base: Float32Array) {
+    private pressTowns(d: { n: number; cell: number; size: number; height: Float32Array; water: Uint8Array; surface: Float32Array }, base: Float32Array) {
         const { n, cell } = d, h0 = d.size / 2, N = n * n, BANK = .38, FADE = .1, REACH = 200;
         const pin = new Float32Array(N).fill(NaN), low = new Float32Array(N).fill(Infinity), add = new Float32Array(N), beyond = new Float32Array(N).fill(Infinity);
         const box = (x0: number, z0: number, x1: number, z1: number, f: (k: number, x: number, z: number) => void) => {
@@ -619,31 +624,44 @@ export class World {
             for (const b of solid) { const [a, bb, c, f] = bounds(b.poly, cell); box(a, bb, c, f, (k, x, z) => { if (edgeDist(b.poly, x, z) <= cell || inside(b.poly, x, z)) low[k] = Math.min(low[k], b.y); }); }
         }
         for (let k = 0; k < N; k++) if (Number.isNaN(pin[k]) && low[k] < Infinity) pin[k] = low[k];
+        if (this.v.check) (this as { pins?: Float32Array }).pins = pin;
         // cones round the pads: the ground stays within BANK per metre of every pad (two chamfer passes each way)
-        const up = new Float32Array(N), dn = new Float32Array(N), a = BANK * cell, b = a * Math.SQRT2;
-        for (let k = 0; k < N; k++) { const p = pin[k]; up[k] = Number.isNaN(p) ? Infinity : p; dn[k] = Number.isNaN(p) ? -Infinity : p; }
-        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++)
-        {
-            const k = j * n + i;
-            if (i > 0) { up[k] = Math.min(up[k], up[k - 1] + a); dn[k] = Math.max(dn[k], dn[k - 1] - a); }
-            if (j > 0)
+        const a = BANK * cell, b = a * Math.SQRT2;
+        /** chamfer distance spread: each node at least its neighbours' value less BANK per metre (`top`: at most, plus) */
+        const spread = (f: Float32Array, top = false) => {
+            const s = top ? -1 : 1;
+            for (const pass of [1, -1]) for (let j = pass > 0 ? 0 : n - 1; j >= 0 && j < n; j += pass) for (let i = pass > 0 ? 0 : n - 1; i >= 0 && i < n; i += pass)
             {
-                up[k] = Math.min(up[k], up[k - n] + a); dn[k] = Math.max(dn[k], dn[k - n] - a);
-                if (i > 0) { up[k] = Math.min(up[k], up[k - n - 1] + b); dn[k] = Math.max(dn[k], dn[k - n - 1] - b); }
-                if (i < n - 1) { up[k] = Math.min(up[k], up[k - n + 1] + b); dn[k] = Math.max(dn[k], dn[k - n + 1] - b); }
+                const k = j * n + i, pi = i - pass, ni = i + pass, pj = j - pass;
+                let v = f[k] * s;
+                if (pi >= 0 && pi < n) v = Math.max(v, f[k - pass] * s - a);
+                if (pj >= 0 && pj < n)
+                {
+                    v = Math.max(v, f[k - pass * n] * s - a);
+                    if (pi >= 0 && pi < n) v = Math.max(v, f[k - pass * n - pass] * s - b);
+                    if (ni >= 0 && ni < n) v = Math.max(v, f[k - pass * n + pass] * s - b);
+                }
+                f[k] = v * s;
             }
-        }
-        for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--)
+        };
+        const up = new Float32Array(N), dn = new Float32Array(N);
+        for (let k = 0; k < N; k++)
         {
-            const k = j * n + i;
-            if (i < n - 1) { up[k] = Math.min(up[k], up[k + 1] + a); dn[k] = Math.max(dn[k], dn[k + 1] - a); }
-            if (j < n - 1)
-            {
-                up[k] = Math.min(up[k], up[k + n] + a); dn[k] = Math.max(dn[k], dn[k + n] - a);
-                if (i < n - 1) { up[k] = Math.min(up[k], up[k + n + 1] + b); dn[k] = Math.max(dn[k], dn[k + n + 1] - b); }
-                if (i > 0) { up[k] = Math.min(up[k], up[k + n - 1] + b); dn[k] = Math.max(dn[k], dn[k + n - 1] - b); }
-            }
+            const p = pin[k], none = Number.isNaN(p);
+            up[k] = none ? Infinity : p; dn[k] = none ? -Infinity : p;
         }
+        spread(up, true); spread(dn);
+        if (this.v.check) Object.assign(this, { cones: { up, dn, add, beyond } });
+        // no cut below a lake / the sea beside it (the seal would lift that shore back up as a wall): a floor at the level, easing out at BANK
+        const shore = new Float32Array(N).fill(-Infinity);
+        for (let k = 0; k < N; k++)
+        {
+            if (d.water[k] || beyond[k] === Infinity) continue;
+            const i = k % n, j = (k / n) | 0;
+            for (let q = Math.max(0, j - 1); q <= Math.min(n - 1, j + 1); q++) for (let p = Math.max(0, i - 1); p <= Math.min(n - 1, i + 1); p++)
+            { const m = q * n + p, w = d.water[m]; if (w === 1 || w === 2) shore[k] = Math.max(shore[k], d.surface[m] + .2); }
+        }
+        spread(shore);
         // the near mesh keeps the pads and a cell round them (else its triangles cut across them: houses float / sink)
         const sharp = (d as { sharp?: Uint8Array }).sharp;
         if (sharp) for (let k = 0; k < N; k++) if (!Number.isNaN(pin[k])) { const i = k % n, j = (k / n) | 0; for (let b = Math.max(0, j - 1); b <= Math.min(n - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(n - 1, i + 1); a++) sharp[b * n + a] = 1; }
@@ -654,7 +672,7 @@ export class World {
             const v0 = d.height[k] + add[k];
             if (!Number.isNaN(pin[k])) { d.height[k] = pin[k]; continue; }
             const v = dn[k] > up[k] ? (dn[k] + up[k]) / 2 : Math.min(up[k], Math.max(dn[k], v0)), c = v - v0;
-            d.height[k] = v0 + Math.sign(c) * Math.max(0, Math.abs(c) - FADE * out);
+            d.height[k] = Math.max(v0 + Math.sign(c) * Math.max(0, Math.abs(c) - FADE * out), Math.min(v0, shore[k]));
         }
     }
 
@@ -692,6 +710,8 @@ export class World {
             if (!free(x, z, kind === "airfield" ? radius * .7 : radius)) return false;
             const layout = military({ x, z, radius, entry: roadNear(x, z, radius * 3) }, ground, { seed, kind });
             const g = militaryGround(ground, layout);
+            // its banks (wider where it cuts / fills deep) stay off the towns
+            if (taken.some(t => Math.hypot(t.x - x, t.z - z) < t.r + g.reach - 10)) return false;
             // no building or paved tile in water (a fence over a stream is fine)
             if (layout.pieces.some(p => p.kind !== "prop" && wet(p.x, p.z))) return false;
             pressMilitary(d, layout, g);
@@ -711,7 +731,7 @@ export class World {
             spots.sort((a, b) => a.s - b.s);
             const s0 = seed++;
             // (a few seeds each: the apron goes on either side)
-            find: for (const p of spots.slice(0, 12)) for (let k = 0; k < 4; k++) if (p.s < 70 && add("airfield", p.x, p.z, R, s0 + k * 101)) break find;
+            find: for (const p of spots.slice(0, 12)) for (let k = 0; k < 4; k++) if (p.s < 40 && add("airfield", p.x, p.z, R, s0 + k * 101)) break find;
         }
         // a camp beside a town: the flattest of 8 spots round it
         for (const c of this.settlements) {

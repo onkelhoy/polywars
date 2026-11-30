@@ -249,7 +249,22 @@ export function militaryGround(ground: MilitaryGround, layout: MilitaryLayout) {
         const a = dx * c + dz * s, b = -dx * s + dz * c;
         return Math.max(Math.abs(a) - p.w / 2, Math.abs(b) - p.d / 2, 0);
     };
-    const R = Math.max(...layout.pads.map(p => Math.hypot(p.x - layout.area.x, p.z - layout.area.z) + Math.hypot(p.w, p.d) / 2 + p.blend), layout.area.radius);
+    // a pad far over / under the ground blends out wider (bank at most `BANK` m per m: no cliffs round a deep cut / high fill)
+    const BANK = .35;
+    const pads = layout.pads.map(p => {
+        let b = p.blend;
+        for (let it = 0; it < 3; it++) {
+            let dev = 0;
+            const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+            for (const [u, v] of [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]]) {
+                const a = u * (p.w / 2 + b * .5), e = v * (p.d / 2 + b * .5);
+                dev = Math.max(dev, Math.abs(p.y - ground.height(p.x + a * c - e * s, p.z + a * s + e * c)));
+            }
+            b = Math.max(p.blend, Math.min(90, dev * 1.5 / BANK));
+        }
+        return { ...p, blend: b };
+    });
+    const R = Math.max(...pads.map(p => Math.hypot(p.x - layout.area.x, p.z - layout.area.z) + Math.hypot(p.w, p.d) / 2 + p.blend), layout.area.radius);
     const near = (x: number, z: number) => Math.hypot(x - layout.area.x, z - layout.area.z) < R + 1;
     return {
         /** the furthest any edit reaches from the area centre */
@@ -258,7 +273,7 @@ export function militaryGround(ground: MilitaryGround, layout: MilitaryLayout) {
             let h = ground.height(x, z);
             if (!near(x, z)) return h;
             // later pads win (yards on the camp pad, the bunker cut on a hill)
-            for (const p of layout.pads) {
+            for (const p of pads) {
                 const d = local(p, x, z);
                 if (d >= p.blend) continue;
                 const t = d <= 0 ? 1 : 1 - d / p.blend, k = t * t * (3 - 2 * t);
