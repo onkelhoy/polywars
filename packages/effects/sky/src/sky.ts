@@ -1,5 +1,5 @@
 import type { Layer3D } from "@papit/game-engine";
-import type { SkyLight, SkyLook, SkyState, Vec3 } from "./types";
+import type { SkyLight, SkyLook, SkyState, Point3 } from "./types";
 
 export const SKY_LOOK: SkyLook = {
     zenith: [.16, .34, .78],
@@ -202,7 +202,7 @@ export class Sky {
      * (the moon trails the sun by phase * 24 h). `tilt` how high the sun gets at noon, 0..1 (default .8).
      */
     setTime(hour: number, phase = this.state.phase, tilt = .8) {
-        const at = (h: number): Vec3 => {
+        const at = (h: number): Point3 => {
             const a = (h - 6) / 24 * Math.PI * 2, y = Math.sin(a) * tilt, x = Math.cos(a), z = Math.sin(a) * Math.sqrt(1 - tilt * tilt) + .2;
             const l = Math.hypot(x, y, z);
             return [x / l, y / l, z / l];
@@ -216,7 +216,7 @@ export class Sky {
     get day() { return smooth(-.18, .12, this.state.sun[1] / (Math.hypot(...this.state.sun) || 1)); }
 
     /** the horizon colour now (linear): fog should match it */
-    horizon(): Vec3 {
+    horizon(): Point3 {
         const o = this.overcast(), a = this.look.horizon, b = this.look.overcastHorizon;
         return mix(this.look.nightHorizon, [a[0] + (b[0] - a[0]) * o, a[1] + (b[1] - a[1]) * o, a[2] + (b[2] - a[2]) * o], this.day);
     }
@@ -232,7 +232,7 @@ export class Sky {
         const sun = 1 - Math.min(1, Math.max(0, (c - .45) / .5)) * .8;
         // night: the moon is the sun (cold, weak, by its phase), the ambient sinks
         const day = this.day, s = this.state, moonUp = smooth(-.05, .1, s.moon[1]);
-        const low = smooth(-.05, .35, s.sun[1]), warm: Vec3 = [1, .55, .3];
+        const low = smooth(-.05, .35, s.sun[1]), warm: Point3 = [1, .55, .3];
         const moonLight = .12 * moonUp * (1 - Math.abs(s.phase - .5) * 1.4);
         if (out.sunDirection) out.sunDirection = day > .02 ? s.sun : s.moon;
         const storm = s.storm ?? 0, wet = s.wet ?? 0;
@@ -296,4 +296,4 @@ export class Sky {
 }
 
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const mix = (a: Point3, b: Point3, t: number): Point3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];

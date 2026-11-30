@@ -1,11 +1,11 @@
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 /** what drives the sky each frame (`@polywar/weather` gives cover / grey / drift) */
 export type SkyState = {
     /** unit, towards the sun */
-    sun: Vec3;
+    sun: Point3;
     /** unit, towards the moon (`setTime` sets both) */
-    moon: Vec3;
+    moon: Point3;
     /** 0 new .. .5 full .. 1 new */
     phase: number;
     /** 0..1 sky covered */
@@ -19,7 +19,7 @@ export type SkyState = {
     /** 0..~1.5 lightning flash now (`@polywar/lightning`'s `flash`) */
     flash: number;
     /** unit, towards it */
-    flashAt: Vec3;
+    flashAt: Point3;
     /** 0..1 storm: cumulonimbus towers (anvil tops) rise round the horizon, the light goes dark and cold */
     storm?: number;
     /** 0..1 rain falling now: cooler, flatter tones */
@@ -28,17 +28,17 @@ export type SkyState = {
 
 /** the look, linear colours (live) */
 export type SkyLook = {
-    zenith: Vec3;
-    horizon: Vec3;
-    overcastZenith: Vec3;
-    overcastHorizon: Vec3;
-    sunColour: Vec3;
+    zenith: Point3;
+    horizon: Point3;
+    overcastZenith: Point3;
+    overcastHorizon: Point3;
+    sunColour: Point3;
     /** lit cloud tops */
-    cloudLit: Vec3;
+    cloudLit: Point3;
     /** cloud undersides on a fair day (Ghibli blue-lilac) */
-    cloudShade: Vec3;
+    cloudShade: Point3;
     /** rain cloud undersides */
-    cloudDark: Vec3;
+    cloudDark: Point3;
     /** m across one cloud cell */
     cloudScale: number;
     /** toon bands on the clouds, 0 = smooth */
@@ -47,14 +47,14 @@ export type SkyLook = {
     cirrus: number;
     /** m to fade the cloud layer into the horizon */
     reach: number;
-    nightZenith: Vec3;
-    nightHorizon: Vec3;
+    nightZenith: Point3;
+    nightHorizon: Point3;
 };
 
 /** the light fields the sky sets (`@polywar/renderer`'s `Light` fits) */
 export type SkyLight = {
-    sunDirection?: Vec3; sunColor: Vec3; sunStrength: number; sky: Vec3; ground: Vec3; ambient: number;
-    fogColor: Vec3; fogDensity: number;
+    sunDirection?: Point3; sunColor: Point3; sunStrength: number; sky: Point3; ground: Point3; ambient: number;
+    fogColor: Point3; fogDensity: number;
     /** height fog (see `@polywar/fog`): mist lies low at dawn and in rain */
     fogFalloff?: number; fogBase?: number;
 };
