@@ -10,7 +10,8 @@ const ARMOUR = { tank: 2000 };
 /** bullet energy (J) to hull hp, blast damage (destruction's scale) to hull hp */
 const PER_JOULE = .03, PER_BLAST = .02;
 
-export function vehicleDamage({ cars, nades, onwreck, fling, air = () => undefined }) {
+/** `lights`: a `@polywar/light` Lights (renderer.lights): a burning wreck is a flickering fire light (lights the ground, the reflex sees it) */
+export function vehicleDamage({ cars, nades, onwreck, fling, air = () => undefined, lights }) {
     const smoke = (at, colour, size, life, rise) => nades.smoke.burst({ layers: [{ count: 1, shape: 'sphere', radius: .15, direction: [0, 1, 0], spread: .3, speed: [rise * .7, rise], life: [life * .8, life * 1.2], size: [size * .7, size * 1.3], grow: 2.5, drag: 1.2, lift: .5, swirl: .5, stretch: .05, colour, bright: .6, dim: .3 }] }, at, { velocity: [0, rise, 0], colour, opacity: .9 });
     for (const c of cars) {
         const kind = c.spec.kind ?? 'car', s = c.spec.size ?? [2, 2, 4];
@@ -141,6 +142,15 @@ export function vehicleDamage({ cars, nades, onwreck, fling, air = () => undefin
                 if (st === 'ok') continue;
                 c.damage.update(dt);
                 if (c.dead) c.burnt += dt;
+                // fire light: on while burning and a while after the blast, flickers, fades out
+                const fire = st === 'burning' ? 1 : c.dead ? Math.max(0, 1 - c.burnt / 40) : 0;
+                if (lights && fire > 0) {
+                    const p = c.car.body.position;
+                    c.fire ??= lights.add({ position: [p.x, p.y + 1, p.z], color: [1, .55, .2], strength: 0, range: 14 });
+                    c.fire.position = [p.x, p.y + 1.2, p.z];
+                    c.fire.strength = fire * (1.6 + .5 * Math.sin(performance.now() * .023) * Math.sin(performance.now() * .0071));
+                }
+                else if (c.fire) { lights.remove(c.fire); c.fire = undefined; }
                 // puffs a second: thin grey, thick black while it burns, then smouldering for a minute
                 const rate = st === 'smoking' ? 5 : st === 'burning' ? 14 : c.burnt < 60 ? 4 : 0;
                 c.puffs += dt * rate;

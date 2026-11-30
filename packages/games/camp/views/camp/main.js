@@ -890,7 +890,7 @@ wreck = new URLSearchParams(location.search).has('nowreck') ? undefined : await 
     dig: (x, z, y, r) => { if (craters.blast([x, y, z], (r / .8) ** 3, y)) retile(craters.dirty()); } });
 window.wreck = wreck;
 // vehicle damage: a wreck throws its driver out
-harm = vehicleDamage({ cars, nades, air: c => planes?.of(c)?.air, fling: (...a) => wreck?.fling(...a), onwreck: c => {
+harm = vehicleDamage({ cars, nades, lights: renderer.lights, air: c => planes?.of(c)?.air, fling: (...a) => wreck?.fling(...a), onwreck: c => {
     if (driving !== c) return;
     const v = c.car.body.velocity;
     leave();
