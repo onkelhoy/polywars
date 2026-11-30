@@ -58,9 +58,8 @@ export async function wildlife({ gl, renderer, world, player, hurt, others = () 
         }
         for (const p of L.pastures ?? []) {
             const id = PEN[p.animal];
-            if (!id || !p.cells.length) continue;
-            const c = L.cells[p.cells[Math.floor(p.cells.length / 2)]];
-            sim.spawn(PRESETS[id], c.x, c.z, { count: Math.min(8, 2 + p.cells.length) });
+            if (!id || !p.herd) continue;
+            sim.spawn(PRESETS[id], p.herd.x, p.herd.z, { count: p.herd.count });
         }
     }
     sim.setObstacles({ segments, circles: trees });

@@ -47,7 +47,7 @@ export function settlement(area: SettlementArea, ground: Ground, options: Partia
             const c = city({ x, z, radius: r, poly: zone.poly }, ground, { seed: zone.seed, size: "village", kind: "oldtown", farms: false, walls: "none", skip: ["square", "church", "hall", "market", "library", "university", "monument", "stage", "park"], streets: [{ line: zone.street.line, width: zone.street.width, kind: "main" }] });
             return { pieces: c.pieces, standins: c.standins, props: c.props, edits: c.edits };
         };
-        const cs: CastleLayout = layCastle({ x: area.x, z: area.z, radius: R, entry }, ground, { seed: o.seed, style, type: hill ? "fortress" : "town", inner: !hill, moat: !hill && rng.chance(.6), fill: hill ? undefined : fill });
+        const cs: CastleLayout = layCastle({ x: area.x, z: area.z, radius: R, entry, roads: given.map(s => s.line) }, ground, { seed: o.seed, style, type: hill ? "fortress" : "town", inner: !hill, moat: !hill && rng.chance(.6), fill: hill ? undefined : fill });
         out.castle = cs;
         out.pieces.push(...cs.pieces); out.standins.push(...cs.standins); out.props.push(...cs.props); out.fences.push(...cs.fences);
         out.clear.push({ x: area.x, z: area.z, r: R + 30 });
