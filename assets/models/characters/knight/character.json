@@ -14,9 +14,9 @@
         "leg.R": ["UpperLeg.R", "LowerLeg.R", "Foot.R"]
     },
     "attachments": {
-        "helmet 1": { "model": "Helmet1.glb", "bone": "Head", "at": [0, 0.6, -0.05], "slot": "head" },
-        "helmet 2": { "model": "Helmet2.glb", "bone": "Head", "at": [0, 0.6, -0.05], "slot": "head" },
-        "helmet 3": { "model": "Helmet3.glb", "bone": "Head", "at": [0, 0.6, -0.05], "slot": "head" },
+        "helmet 1": { "model": "Helmet1.glb", "bone": "Head", "at": [0, 0.71, -0.08], "slot": "head" },
+        "helmet 2": { "model": "Helmet2.glb", "bone": "Head", "at": [0, 0.71, -0.08], "slot": "head" },
+        "helmet 3": { "model": "Helmet3.glb", "bone": "Head", "at": [0, 0.71, -0.08], "slot": "head" },
         "shoulder pads": { "model": "ShoulderPads.glb", "bone": "Torso", "at": [0, 0.6, 0], "slot": "shoulders" }
     },
     "firstPerson": { "eye": "Head", "offset": [0, 0.35, 0.3], "hide": ["Head"] }
