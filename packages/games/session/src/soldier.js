@@ -75,6 +75,25 @@ export async function soldier(gl, characterUrl, gunId) {
         }
         return Math.max(.6, 2 * (hi - lo) * scale);
     };
+    // severed parts: the bones from the cut down drawn at size 0 (lost zone -> first bone hidden)
+    const CUT = { armL: 'forearm.L', armR: 'forearm.R', legL: 'shin.L', legR: 'shin.R', footL: 'foot.L', footR: 'foot.R' };
+    const under = b => b ? [b, ...b.children.flatMap(under)] : [];
+    const cutBones = skin ? Object.fromEntries(Object.entries(CUT).map(([z, n]) => [z, under(skin.armature.find(n)).map(b => skin.bones.indexOf(b)).filter(i => i >= 0)])) : {};
+    const hide = lost => {
+        if (!skin || !lost) return;
+        for (const [z, ids] of Object.entries(cutBones)) if (lost[z]) for (const i of ids) {
+            const h = skin.bones[i].head;
+            skin.matrices.fill(0, i * 16, i * 16 + 16);
+            skin.matrices[i * 16 + 12] = h[0]; skin.matrices[i * 16 + 13] = h[1]; skin.matrices[i * 16 + 14] = h[2]; skin.matrices[i * 16 + 15] = 1;
+        }
+    };
+    // a cut arm hangs: the upper arm swings down from the shoulder (skin space, y up), its IK let go
+    const dangle = (side, t) => {
+        const b = skin?.armature.find(`upper_arm.${side}`);
+        if (!b) return;
+        const h = b.head, sw = Math.sin(t * 2.3) * .12;
+        b.pointAt([h[0] + sw * .3, h[1] - 1, h[2] + sw]);
+    };
     const STRIDE = { walk: stride('walk'), run: stride('run') };
     // gait weights by speed: idle -> walk (0 .. .8 m/s), walk -> run (2 .. 3.8 m/s)
     const weights = speed => { const w = Math.min(1, speed / .8), r = Math.max(0, Math.min(1, (speed - 2) / 1.8)); return { walk: w * (1 - r), run: w * r, idle: 1 - w }; };
@@ -117,9 +136,10 @@ export async function soldier(gl, characterUrl, gunId) {
         has: k => !!A[k],
         /**
          * feet, yaw (facing -z at 0, the bots' / player's), speed m/s, gait (step), dead / ducked;
-         * hurt: s since the last hit (flinch), limp 0..1, died: s since death (fall clip), front: falls forward, aim: 0..1 steady
+         * hurt: s since the last hit (flinch), limp 0..1, died: s since death (fall clip), front: falls forward, aim: 0..1 steady,
+         * lost: { armL, legR, footL, ... } severed (hidden from the cut, a cut arm dangles), disarmed: no rifle in the hands (it lies at the feet)
          */
-        draw(renderer, f, yaw, { speed = 0, gait, time = 0, dead = false, ducked = false, hurt, limp = 0, died, front = false, aim = 0 } = {}) {
+        draw(renderer, f, yaw, { speed = 0, gait, time = 0, dead = false, ducked = false, hurt, limp = 0, died, front = false, aim = 0, lost, disarmed = false } = {}) {
             const c0 = Math.cos(yaw), s0 = Math.sin(yaw);
             if (skin && arguments[3]?.doll) {
                 // limp: the bones follow the ragdoll's points, drawn by its torso; the rifle lies by the right hand
@@ -129,6 +149,7 @@ export async function soldier(gl, characterUrl, gunId) {
                 if (hands) for (const h of hands) release(skin, h.arm);
                 skin.update();
                 doll.pose(skin);
+                hide(lost);
                 m.draw(renderer, Matrix4.create(Array.from(doll.body)));
                 const h = doll.doll.at('rHand'), gy = arguments[3].ground?.(h[0], h[2]) ?? h[1];
                 gun?.draw(renderer, Matrix4.create([c0, 0, -s0, 0, 0, 1, 0, 0, s0, 0, c0, 0, h[0], gy, h[2], 1]).multiply(Matrix4.create(DROPPED)));
@@ -156,15 +177,22 @@ export async function soldier(gl, characterUrl, gunId) {
                 skin?.update?.();
             }
             const drop = ducked && !dead && !low ? crouch() * (m.skeletonMatrix?.[5] ?? 1) : 0;
+            const free = dead || disarmed;
             if (hands) {
-                if (dead) for (const h of hands) release(skin, h.arm);
-                else for (const h of hands) { const wrist = reach(skin, h.arm, h.at, h.rot, h.pole); grip(skin, h.arm, h.radius, h.trigger && { at: h.trigger, wrist, rotation: h.rot }); }
+                // hands[0] right, [1] left; a lost arm lets go
+                hands.forEach((h, i) => {
+                    const side = i ? 'L' : 'R';
+                    if (free || lost?.[`arm${side}`]) release(skin, h.arm);
+                    else { const wrist = reach(skin, h.arm, h.at, h.rot, h.pole); grip(skin, h.arm, h.radius, h.trigger && { at: h.trigger, wrist, rotation: h.rot }); }
+                });
                 skin.update();
             }
+            if (!dead && lost) { for (const side of ['L', 'R']) if (lost[`arm${side}`]) dangle(side, (gait?.idle ?? 0) + (side === 'L' ? 1 : 0)); skin?.update(); }
+            hide(lost);
             const c = Math.cos(yaw), s = Math.sin(yaw), sq = 1, fy = f[1] - drop;
             // the model faces +z: turned by pi (dead: on its back)
             m.draw(renderer, Matrix4.create(dead && !fall ? [-c, 0, s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [-c, 0, s, 0, 0, sq, 0, 0, -s, 0, -c, 0, f[0], fy, f[2], 1]));
-            gun?.draw(renderer, Matrix4.create([c, 0, -s, 0, 0, sq, 0, 0, s, 0, c, 0, f[0], dead ? f[1] : fy, f[2], 1]).multiply(dead ? Matrix4.create(DROPPED) : carry));
+            gun?.draw(renderer, Matrix4.create([c, 0, -s, 0, 0, sq, 0, 0, s, 0, c, 0, f[0], free ? f[1] : fy, f[2], 1]).multiply(free ? Matrix4.create(DROPPED) : carry));
         },
     };
 }

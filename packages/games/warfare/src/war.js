@@ -126,6 +126,29 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         for (const t of ['axis', 'allies']) if (tickets[t] <= 0 || !held(t).length) { result = other(t); say(`the ${result} win!`); newsTime = 1e9; return; }
         if ((wave -= dt) <= 0) { wave = 90 + Math.random() * 60; orders(); }
     }
+    // wounds: a severed piece flies off (a small chunk), bleeding bodies drip a dark trail, the dead leave a pool
+    const BLOOD = [.22, .02, .02], RIM = [.32, .05, .04];
+    const PART = { armL: ['forearm.L', .5], armR: ['forearm.R', .5], legL: ['shin.L', .9], legR: ['shin.R', .9], footL: ['foot.L', 1.6], footR: ['foot.R', 1.6] };
+    function wounds(dt) {
+        const fx = player.impacts;
+        if (!fx) return;
+        for (const b of bots.list) {
+            const f = b.mover.feet, z = b.health.zones;
+            b.cut ??= {};
+            for (const k of Object.keys(PART)) if (z[k].lost && !b.cut[k]) {
+                b.cut[k] = true;
+                const up = 1.65 - PART[k][1], v = b.push ?? [0, 0, 0];
+                for (let i = 0; i < 3; i++) fx.emit([f[0], f[1] + up, f[2]], [v[0] * 1.5 + (Math.random() - .5) * 2, 2 + Math.random() * 2, v[2] * 1.5 + (Math.random() - .5) * 2], { life: 1.6, size: i ? .05 : .12, colour: i ? BLOOD : [.35, .3, .25], drag: .2, gravity: 9.8 });
+            }
+            const bleed = b.health.bleed;
+            if (bleed < .2 || b.health.hp <= -50) continue;
+            b.drip = (b.drip ?? Math.random()) - dt * Math.min(4, bleed);
+            if (b.drip > 0) continue;
+            b.drip = 1;
+            const x = f[0] + (Math.random() - .5) * .4, zz = f[2] + (Math.random() - .5) * .4;
+            fx.mark([x, ground(x, zz), zz], [0, 1, 0], b.state === 'dead' ? .25 + Math.random() * .2 : .05 + Math.min(.1, bleed * .03), BLOOD, RIM);
+        }
+    }
     const api = {
         bots, post, motor, areas, tickets, looks: sides,
         /** the winning side once the round is over */
@@ -202,6 +225,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
                 const p = bots.pierce(from, b.position);
                 if (p && p.bot !== b.data?.bot) { b.through = true; if (!guest) { shove(p.bot, b.velocity, j); bots.hit(p.bot, p.zone, j / 30); } }
             });
+            if (!guest) wounds(dt);
             // bodies: settle ~20 s then sleep; past MAX_BODIES the oldest freeze
             const dolls = bots.list.filter(b => b.doll).sort((a, b) => a.dollAge - b.dollAge);
             dolls.forEach((b, i) => { b.dollAge += dt; if (i < MAX_BODIES && b.dollAge < 20) b.doll.update(dt); });
@@ -212,7 +236,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         draw() {
             motor?.draw();
             const now = performance.now() / 1000;
-            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, gait: b.gait, hurt: b.hurtAt !== undefined ? now - b.hurtAt : undefined, died: b.diedAt !== undefined ? now - b.diedAt : undefined, front: b.fallFront, doll: b.doll, ground, aim: b.state === 'fight' ? 1 : 0, dead: b.state === 'dead', ducked: b.ducked });
+            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, gait: b.gait, hurt: b.hurtAt !== undefined ? now - b.hurtAt : undefined, died: b.diedAt !== undefined ? now - b.diedAt : undefined, front: b.fallFront, doll: b.doll, ground, limp: b.limp, lost: b.cut, disarmed: b.disarmed, aim: b.state === 'fight' ? 1 : 0, dead: b.state === 'dead', ducked: b.ducked });
         },
         /** alive per side */
         get count() { const n = t => bots.list.filter(b => b.team === t && b.state !== 'dead').length; return { axis: n('axis'), allies: n('allies') }; },

@@ -34,6 +34,8 @@ export type Bot = Required<Pick<BotSpec, "team" | "role">> & {
     detours?: number;
     /** 0..1 (see BotSpec.skill) */
     skill: number;
+    /** from the wounds (update): limp 0..1 (legs), arms 0..1 hurt (aim shakes, slower fire), disarmed (both arms out: no rifle), down (crawls) */
+    limp: number; arms: number; disarmed: boolean; down: boolean;
     /** speed now (m/s) for the walk / run clip */
     readonly speed: number;
 };
@@ -76,7 +78,7 @@ export class Bots {
         const bot = {
             id: `bot${this.list.length}`, team: spec.team, role: spec.role, spec, mover, health: new Health(),
             yaw: Math.random() * Math.PI * 2, state: (spec.role === "patrol" || spec.role === "assault" ? "patrol" : spec.role === "ally" ? "follow" : "idle") as BotState,
-            lost: 0, aimed: 0, left: 0, cool: 0, leg: 0, think: Math.random(), hide: 0, ducked: false, nextCover: 0,
+            lost: 0, aimed: 0, left: 0, cool: 0, leg: 0, limp: 0, arms: 0, disarmed: false, down: false, think: Math.random(), hide: 0, ducked: false, nextCover: 0,
             get speed() { return mover.speed; },
         } as Bot;
         // skill: reaction 1.3 s (0) .. .35 s (1), spread x2 .. x.5, cover chance 30% .. 100%
@@ -129,6 +131,8 @@ export class Bots {
             b.health.update(dt);
             if (b.state === "dead") { b.mover.update(dt, { x: 0, z: 0 }); continue; }
             const f = b.mover.feet, mob = b.health.mobility;
+            this.wounds(b);
+            if (b.down) b.ducked = true;
             // look for enemies a few times a second
             if ((b.think -= dt) <= 0)
             {
@@ -228,14 +232,14 @@ export class Bots {
                     else if (d > 25 && b.role !== "guard" && b.aimed > 2.5 && b.aimed % 6 < 2) { want = [t.at[0], t.at[2]]; speed = RUN; }
                     b.aimed += dt;
                     b.cool -= dt;
-                    if (b.aimed > (b.spec.reaction ?? .7) && b.cool <= 0 && (!want || b.ride) && !b.ducked)
+                    if (b.aimed > (b.spec.reaction ?? .7) && b.cool <= 0 && (!want || b.ride) && !b.ducked && !b.disarmed)
                     {
                         if (b.left <= 0) b.left = b.spec.burst ?? 3;
                         b.left--;
-                        b.cool = b.left > 0 ? (b.spec.interval ?? .15) : 1 + Math.random() * 1.5;
+                        b.cool = (b.left > 0 ? (b.spec.interval ?? .15) : 1 + Math.random() * 1.5) * (1 + b.arms * 1.5);
                         const eye: V3 = [f[0], f[1] + 1.45, f[2]], aim: V3 = [t.at[0], t.at[1] + (t.eye ?? 1.6) * .7, t.at[2]];
                         // worse when moving / hurt / far
-                        const s = (b.spec.spread ?? .012) * (1 + mob.shake) * (1 + d / 250);
+                        const s = (b.spec.spread ?? .012) * (1 + mob.shake + b.arms * 3) * (1 + d / 250);
                         const dir = unit([aim[0] - eye[0] + gauss() * s * d, aim[1] - eye[1] + gauss() * s * d, aim[2] - eye[2] + gauss() * s * d]);
                         this.setting.fire(b, [eye[0] + dir[0] * .6, eye[1] + dir[1] * .6, eye[2] + dir[2] * .6], dir);
                     }
@@ -249,7 +253,7 @@ export class Bots {
                 const dx = want[0] - f[0], dz = want[1] - f[2], L = Math.hypot(dx, dz);
                 if (L > .3)
                 {
-                    const v = Math.min(speed * mob.speed, L * 2);
+                    const v = Math.min(speed * mob.speed * (.6 + .4 * Math.max(0, b.health.hp) / 100) * (1 - .4 * b.limp), L * 2);
                     vx = dx / L * v; vz = dz / L * v;
                     if (b.state !== "fight") b.yaw = turn(b.yaw, Math.atan2(-dx, -dz), dt * 4);
                 }
@@ -257,6 +261,16 @@ export class Bots {
             if (b.ride) { const p = b.ride(); b.mover.place(p[0], p[2], p[1]); }
             else b.mover.update(dt, { x: vx, z: vz });
         }
+    }
+
+    /** per zone effects: legs limp (one out: limp 1), both legs / feet out: down; arms hurt: shake + slow fire, both out: disarmed */
+    private wounds(b: Bot) {
+        const z = b.health.zones, sp = b.health.spec, part = (k: "armL" | "armR" | "legL" | "legR") => z[k].lost ? 1 : 1 - Math.max(0, z[k].hp) / sp[k].hp;
+        const aL = part("armL"), aR = part("armR"), lL = part("legL"), lR = part("legR");
+        b.arms = Math.min(1, (aL + aR) * .6);
+        b.disarmed = aL >= 1 && aR >= 1;
+        b.limp = Math.min(1, Math.max(lL, lR, z.footL.lost || z.footR.lost ? 1 : 0) * 1.4);
+        b.down = b.health.mobility.down || (lL >= 1 && lR >= 1);
     }
 
     /** a spot 3..14 m off where a low body (1 m) can't be seen from the target but standing (1.6 m) sees it; nearest wins */
