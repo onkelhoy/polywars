@@ -147,6 +147,9 @@ export class World {
         this.grass = new Grass(layer, this.grassOptions());
         this.ecosystem.onchange = () => this.planted();
         this.roads = roadHooks(raw => generateSites(raw, raw.cities, s.sites ?? {}), s.roads ?? {}, JSON.stringify(s.sites ?? {}));
+        // small ways to sites left empty (no farm / town laid there) are pruned after the presses (`roads.follow`)
+        this.roads.built = site => site.kind === "farm" ? this.farms.some(f => Math.hypot(f.layout.area.x - site.x, f.layout.area.z - site.z) < f.layout.area.radius + 40)
+            : site.kind === "city" || site.kind === "village" ? this.settlements.some(c => Math.hypot(c.x - site.x, c.z - site.z) < c.radius * 1.3 + 60) : true;
         this.hydrology = hydrologyHooks(s.hydrology ?? {});
         // `check` view: the ground before the roads are carved and before the towns / farms / camps are pressed in (the checker compares)
         const keep = (k: "natural" | "unpressed" | "unsealed") => ({ key: "", fix: (d: { height: Float32Array }) => { if (this.v.check) this[k] = d.height.slice(); } });

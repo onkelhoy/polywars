@@ -111,7 +111,35 @@ export type RoadHooks = {
     follow: { key: string; fix: (data: { n: number; size: number; height: Float32Array }) => void };
     /** the ground right after carving (what `follow` compares with) */
     carved?: Float32Array;
+    /** set by the caller: is something built on this site after all (a farm / town laid there)? `follow` prunes ways to empty ones */
+    built?: (site: Site) => boolean;
 };
+
+/**
+ * Small ways (lane, path) that lead nowhere go: an end at a junction nothing else meets and no built site, or at a site
+ * left empty (`built` false). Repeats till none (a path to a pruned lane's end goes too). Road ids stay their index.
+ */
+export function prune(network: Network, sites: Site[], built: (site: Site) => boolean, classes = ["lane", "path"]) {
+    const byId = new Map(sites.map(s => [s.id, s])), J = new Map(network.junctions.map(j => [j.id, j]));
+    let roads = network.roads;
+    for (let pass = 0; pass < 8; pass++)
+    {
+        const degree = new Map<number, number>();
+        for (const r of roads) for (const j of [r.from, r.to]) degree.set(j, (degree.get(j) ?? 0) + 1);
+        const dead = (id: number) => {
+            const j = J.get(id), site = j?.site !== undefined ? byId.get(j.site) : undefined;
+            return site ? !built(site) : degree.get(id) === 1;
+        };
+        const keep = roads.filter(r => !classes.includes(r.class) || (!dead(r.from) && !dead(r.to)));
+        if (keep.length === roads.length) break;
+        roads = keep;
+    }
+    if (roads.length === network.roads.length) return;
+    const ids = new Map(roads.map((r, i) => [r.id, i]));
+    for (const r of roads) r.id = ids.get(r.id)!;
+    for (const j of network.junctions) j.roads = j.roads.filter(a => ids.has(a.road)).map(a => ({ ...a, road: ids.get(a.road)! }));
+    network.roads = roads;
+}
 
 /**
  * Ground way beds follow later edits of the ground (towns, farms pressed in after the roads): each point off bridges /
@@ -142,7 +170,7 @@ export function roadHooks(sitesOf: (raw: Ground & { cities: any[] }) => Site[], 
     const h: RoadHooks = {
         key: JSON.stringify(options) + extraKey,
         sites: [],
-        follow: { key: "", fix: data => { if (h.roads && h.carved && h.carved.length === data.height.length) { regrade(h.roads.network, data, h.carved); h.roads.load(h.roads.network); } } },
+        follow: { key: "", fix: data => { if (h.roads && h.built) prune(h.roads.network, h.sites, h.built); if (h.roads && h.carved && h.carved.length === data.height.length) { regrade(h.roads.network, data, h.carved); h.roads.load(h.roads.network); } } },
         features: raw => { h.sites = sitesOf(raw); },
         fix: data => {
             const g = { ...data, water: data.water.map(w => w === 2 || w === 3 || w === 1 ? w : 0) };
