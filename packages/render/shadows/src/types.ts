@@ -1,4 +1,4 @@
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 export type ShadowsOptions = {
     /** texels per side of each map (default 1024) */
@@ -26,7 +26,7 @@ export type ShadowSource = {
     readonly strength: number;
     readonly fade: [number, number];
     /** the eye the fade is measured from */
-    readonly eye: Vec3;
+    readonly eye: Point3;
 };
 
 /** what the renderer needs from a camera (`@papit/game-engine` Camera fits) */

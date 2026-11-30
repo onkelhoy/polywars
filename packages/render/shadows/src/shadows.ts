@@ -1,4 +1,4 @@
-import type { ShadowSource, ShadowsOptions, Vec3, View } from "./types";
+import type { ShadowSource, ShadowsOptions, Point3, View } from "./types";
 
 type Level = { texture: WebGLTexture; framebuffer: WebGLFramebuffer; matrix: Float32Array; view: Float32Array; projection: Float32Array; drawn: boolean };
 
@@ -16,7 +16,7 @@ export class Shadows implements ShadowSource {
     fade: [number, number];
     height: number;
     farEvery: number;
-    readonly eye: Vec3 = [0, 0, 0];
+    readonly eye: Point3 = [0, 0, 0];
     private levels: [Level, Level];
     private drawing = false;
     private frame = 0;
@@ -68,7 +68,7 @@ export class Shadows implements ShadowSource {
         for (const l of this.levels) { this.gl.deleteFramebuffer(l.framebuffer); this.gl.deleteTexture(l.texture); }
     }
 
-    private sunEye: Vec3 = [0, 0, 0];
+    private sunEye: Point3 = [0, 0, 0];
 
     /** the level's square: round the camera (a little ahead), moved in whole texels across the sun's view */
     private place(l: Level, camera: View, sun: ArrayLike<number>, r: number) {
@@ -76,7 +76,7 @@ export class Shadows implements ShadowSource {
         const z = unit([sun[0], sun[1], sun[2]]);
         const x = unit(Math.abs(z[1]) > .99 ? cross([1, 0, 0], z) : cross([0, 1, 0], z)), y = cross(z, x);
         const v = camera.viewMatrix, ahead = unit([-v[2], 0, -v[10]]), k = r * .4;
-        const c: Vec3 = [this.eye[0] + ahead[0] * k, this.eye[1], this.eye[2] + ahead[2] * k];
+        const c: Point3 = [this.eye[0] + ahead[0] * k, this.eye[1], this.eye[2] + ahead[2] * k];
         const cx = dot(c, x), cy = dot(c, y), sx = Math.round(cx / texel) * texel - cx, sy = Math.round(cy / texel) * texel - cy;
         for (let i = 0; i < 3; i++) c[i] += x[i] * sx + y[i] * sy;
         const eye = this.sunEye;
@@ -106,9 +106,9 @@ export class Shadows implements ShadowSource {
     }
 }
 
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a: Vec3): Vec3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const dot = (a: Point3, b: Point3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Point3, b: Point3): Point3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: Point3): Point3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 /** out = a * b (column major 4x4) */
 function multiply(out: Float32Array, a: Float32Array, b: Float32Array) {
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
