@@ -55,7 +55,7 @@ Sessions (4 in parallel): A = 12.1-12.3, B = 12.4-12.6, C = 12.7-12.9, D = 12.10
 - **Do**: knock-out and near blasts: tinnitus ringing (high tone fading over seconds), world sound muffled (low-pass on the mixer) then slowly opening, motion blur + blurry vision as now. Death: a heart monitor pulse ("beep ... beep") slowing, then the flat tone; world sound muffles away; screen fades (bright by day, dim at night as now); the camera leaves the head and floats up slowly over your body (third person, looking down at your ragdoll, ~5 s) before the respawn / death screen. Make the beep / flatline / ringing with `sfx-gen` into `assets/audio/effects/`.
 - **Done when**: headless death + knock-out log the sounds and filter; screenshots of the camera above the body.
 
-### 12.8 [ ] Dead bots lie down (C)
+### 12.8 [x] Dead bots lie down (C)
 - **Where**: `@polywar/bots`, session `soldier.js` (draw), `@polywar/ragdoll`, sync (guests).
 - **Do**: find the bots that stand in an odd pose (dead but not ragdolled? bleed-out sit pose stuck? guests without the ragdoll? frozen clip at the end?). Every dead bot ends as a ragdoll lying on the ground, host and guest.
 - **Done when**: headless: kill 10 bots by different hits (head, legs, bleed-out, blast), screenshot each 3 s later: all lying.
