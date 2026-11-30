@@ -1,12 +1,12 @@
 import type { AudioMixer } from "@papit/audio";
 
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 /** where a shot is heard (the shot files: `shot-<scene>`) */
 export type Scene = "open" | "walls" | "indoor";
 
 /** the host's ray: what's hit between `from` and `to`, nothing if clear */
-export type Cast = (from: Vec3, to: Vec3) => { point: Vec3 } | null | undefined;
+export type Cast = (from: Point3, to: Point3) => { point: Point3 } | null | undefined;
 
 export type WeaponAudioOptions = {
     mixer: AudioMixer;

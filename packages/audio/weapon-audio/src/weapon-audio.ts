@@ -1,11 +1,11 @@
 import type { AudioMixer } from "@papit/audio";
-import type { PlayOptions, Scene, SoundsFile, Vec3, WeaponAudioOptions } from "./types";
+import type { PlayOptions, Scene, SoundsFile, Point3, WeaponAudioOptions } from "./types";
 
 /** how far each kind of sound carries: [refDistance, rolloff, maxDistance] */
 const REACH = { shot: [6, 1, 3000], part: [1, 1.6, 60], brass: [.6, 2, 30], target: [4, 1, 1500] } as const;
 
 /** 16 ways round, for the scene guess */
-const AROUND: Vec3[] = Array.from({ length: 16 }, (_, i): Vec3 => [Math.cos(i * Math.PI / 8), 0, Math.sin(i * Math.PI / 8)]);
+const AROUND: Point3[] = Array.from({ length: 16 }, (_, i): Point3 => [Math.cos(i * Math.PI / 8), 0, Math.sin(i * Math.PI / 8)]);
 /** a wall must also stand this much above the shooter's height (a crate or desk doesn't) */
 const WALL_HIGH = .9;
 
@@ -20,8 +20,8 @@ export class WeaponAudio {
     private sets = new Map<string, Promise<SoundsFile | null>>();
     private files = new Map<string, Record<string, string[]>>();
     private last = new Map<string, number>();
-    private listener: Vec3 = [0, 0, 0];
-    private guess?: { at: Vec3; time: number; scene: Scene };
+    private listener: Point3 = [0, 0, 0];
+    private guess?: { at: Point3; time: number; scene: Scene };
 
     constructor(readonly options: WeaponAudioOptions) {
         this.mixer = options.mixer;
@@ -47,7 +47,7 @@ export class WeaponAudio {
     }
 
     /** where the ear is: call every frame (the camera) */
-    setListener(position: Vec3, forward: Vec3) {
+    setListener(position: Point3, forward: Point3) {
         this.listener = position;
         this.mixer.setListener({ x: position[0], y: position[1], z: position[2] }, { x: forward[0], y: forward[1], z: forward[2] });
     }
@@ -57,23 +57,23 @@ export class WeaponAudio {
      * Rays: 16 round out to 30 m, each at `at` and `WALL_HIGH` above it (a wall blocks both, near the same
      * distance: small props don't count), plus 3 up 20 m (a roof covers at least 2).
      */
-    scene(at: Vec3, time = performance.now() / 1000): Scene {
+    scene(at: Point3, time = performance.now() / 1000): Scene {
         const cast = this.options.cast, g = this.guess;
         if (!cast) return "open";
         if (g && time - g.time < .5 && Math.hypot(at[0] - g.at[0], at[1] - g.at[1], at[2] - g.at[2]) < 1) return g.scene;
-        const reach = (from: Vec3, d: Vec3, max: number) => {
+        const reach = (from: Point3, d: Point3, max: number) => {
             const hit = cast(from, [from[0] + d[0] * max, from[1] + d[1] * max, from[2] + d[2] * max]);
             return hit ? Math.hypot(hit.point[0] - from[0], hit.point[1] - from[1], hit.point[2] - from[2]) : Infinity;
         };
-        const high: Vec3 = [at[0], at[1] + WALL_HIGH, at[2]];
-        const wall = (d: Vec3) => {
+        const high: Point3 = [at[0], at[1] + WALL_HIGH, at[2]];
+        const wall = (d: Point3) => {
             const low = reach(at, d, 30);
             if (low === Infinity) return Infinity;
             const top = reach(high, d, 30);
             return Math.abs(top - low) < 2 ? Math.max(low, top) : Infinity;
         };
         const round = AROUND.map(wall);
-        const roof = [at, [at[0] + 1.5, at[1], at[2]], [at[0], at[1], at[2] + 1.5]].filter(p => reach(p as Vec3, [0, 1, 0], 20) < 8).length;
+        const roof = [at, [at[0] + 1.5, at[1], at[2]], [at[0], at[1], at[2] + 1.5]].filter(p => reach(p as Point3, [0, 1, 0], 20) < 8).length;
         const close = round.filter(d => d < 12).length, near = round.filter(d => d < 25).length;
         const scene: Scene = roof >= 2 && close >= 11 ? "indoor" : near >= 3 ? "walls" : "open";
         this.guess = { at: [...at], time, scene };
@@ -81,7 +81,7 @@ export class WeaponAudio {
     }
 
     /** A shot of `set` at `at`: `shot-<scene>` (falls back to `shot-open`). */
-    shot(set: string, at: Vec3, options: PlayOptions = {}) {
+    shot(set: string, at: Point3, options: PlayOptions = {}) {
         const sounds = this.files.get(set);
         if (!sounds) return void this.load(set);
         const scene = this.scene(at);
@@ -89,24 +89,24 @@ export class WeaponAudio {
     }
 
     /** A part of the action (`bolt-open`, `mag-in`, ... any name in the set). Unknown names stay quiet. */
-    part(set: string, cue: string, at: Vec3, options: PlayOptions = {}) {
+    part(set: string, cue: string, at: Point3, options: PlayOptions = {}) {
         if (!this.files.get(set)) return void this.load(set);
         return this.play(set, cue, at, "part", options);
     }
 
     /** A case landing on `surface` (the `brass` set), `size` 1 for a rifle case, smaller rings higher. */
-    brass(surface: string, at: Vec3, size = 1, volume = 1) {
+    brass(surface: string, at: Point3, size = 1, volume = 1) {
         if (!this.files.get("brass")) return void this.load("brass");
         return this.play("brass", surface, at, "brass", { volume, rate: 1 / Math.sqrt(Math.max(.3, size)) });
     }
 
     /** A bullet on a target (the `targets` set): `steel` plate ping (carries far), `can` tin clank. */
-    target(kind: "steel" | "can", at: Vec3, volume = 1) {
+    target(kind: "steel" | "can", at: Point3, volume = 1) {
         if (!this.files.get("targets")) return void this.load("targets");
         return this.play("targets", kind, at, "target", { volume });
     }
 
-    private play(set: string, name: string, at: Vec3, kind: keyof typeof REACH, options: PlayOptions) {
+    private play(set: string, name: string, at: Point3, kind: keyof typeof REACH, options: PlayOptions) {
         const variants = this.files.get(set)?.[name];
         if (!variants?.length) return;
         const key = `${set}/${name}`, previous = this.last.get(key) ?? -1;
