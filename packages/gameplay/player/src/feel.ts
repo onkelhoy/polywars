@@ -3,7 +3,7 @@ import { World } from "@papit/rigidbody";
 import { Debris, cylinderAlongZ, type Piece } from "@polywar/debris";
 import { Matrix4 } from "@papit/matrix";
 import { Model, type Renderer } from "@polywar/renderer";
-import { direction, point, type Vec3 } from "@polywar/viewmodel";
+import { direction, point, type Point3 } from "@polywar/viewmodel";
 import { WeaponAudio } from "@polywar/weapon-audio";
 import type { Cue, Gun } from "@polywar/weapons";
 
@@ -14,14 +14,14 @@ export type FeelSetting = {
     world?: World;
     mixer?: AudioMixer;
     ground: (x: number, z: number) => number;
-    cast: (from: Vec3, to: Vec3) => { point: Vec3 } | null;
+    cast: (from: Point3, to: Point3) => { point: Point3 } | null;
     /** what a case landed on, for its sound ("dirt", "stone", "wood", "metal") */
-    surface?: (at: Vec3) => string;
+    surface?: (at: Point3) => string;
     assets: string;
 };
 
 /** where the gun is now: its world matrix (model space -> world), the muzzle (world), the shooter's velocity */
-export type GunPlace = { world: ArrayLike<number>; muzzle: Vec3; velocity: Vec3; eject?: Vec3; /** gun space direction the case flies (default right) */ ejectDir?: Vec3 };
+export type GunPlace = { world: ArrayLike<number>; muzzle: Point3; velocity: Point3; eject?: Point3; /** gun space direction the case flies (default right) */ ejectDir?: Point3 };
 
 /**
  * Gun feel: the gun's cues (`Gun.oncue`) as sounds (`@polywar/weapon-audio`) and thrown cases
@@ -87,21 +87,21 @@ export class Feel {
         if (!c) return;
         const w = place.world, r = () => Math.random() * 2 - 1;
         const from = point(w, place.eject ?? [.02, .05, -.1]);
-        const unit = (v: Vec3): Vec3 => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+        const unit = (v: Point3): Point3 => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
         const right = unit(direction(w, place.ejectDir ?? [1, 0, 0])), up = unit(direction(w, [0, 1, 0])), back = unit(direction(w, [0, 0, 1]));
         const pistol = gun.spec.kind === "pistol", out = (pistol ? 2.2 : 3) + r() * .5, lift = 1.6 + r() * .4, rear = .4 + r() * .3;
         const v = place.velocity;
-        const velocity: Vec3 = [0, 1, 2].map(k => right[k] * out + up[k] * lift + back[k] * rear + v[k]) as Vec3;
+        const velocity: Point3 = [0, 1, 2].map(k => right[k] * out + up[k] * lift + back[k] * rear + v[k]) as Point3;
         // lies along the bore: body +y (the case's -z) along the gun's -z
         const rotation = quaternion([right, [-back[0], -back[1], -back[2]], up]);
         this.debris.spawn("case", {
             shape: c.shape, local: c.local, mass: .012 * c.size, position: from, velocity, rotation, data: c,
-            angularVelocity: [0, 1, 2].map(k => up[k] * (12 + r() * 6) + right[k] * r() * 15) as Vec3,
+            angularVelocity: [0, 1, 2].map(k => up[k] * (12 + r() * 6) + right[k] * r() * 15) as Point3,
         });
     }
 
     /** every frame: the ear at the camera, physics, debris */
-    update(dt: number, ear: Vec3, forward: Vec3) {
+    update(dt: number, ear: Point3, forward: Point3) {
         this.audio.setListener(ear, forward);
         if (this.owns) this.world.update(dt);
         this.debris.update(dt);
@@ -123,7 +123,7 @@ export class Feel {
 }
 
 /** quaternion [x, y, z, w] of a rotation given by its columns (unit x, y, z axes) */
-export function quaternion([x, y, z]: Vec3[]): [number, number, number, number] {
+export function quaternion([x, y, z]: Point3[]): [number, number, number, number] {
     const m00 = x[0], m11 = y[1], m22 = z[2], trace = m00 + m11 + m22;
     if (trace > 0)
     {

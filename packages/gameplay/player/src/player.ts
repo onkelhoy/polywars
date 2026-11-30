@@ -7,7 +7,7 @@ import { Attachments, Character, type Move } from "@polywar/characters";
 import { Impacts } from "@polywar/impacts";
 import { Mover } from "@polywar/mover";
 import { Model, type Renderer } from "@polywar/renderer";
-import { Brace, Focus, Optic, direction, invertRigid, mat4, Obstruction, perspective, point, Scope, ViewModel, type Hold, type Vec3 } from "@polywar/viewmodel";
+import { Brace, Focus, Optic, direction, invertRigid, mat4, Obstruction, perspective, point, Scope, ViewModel, type Hold, type Point3 } from "@polywar/viewmodel";
 import { Gun, GUNS, cycleCues, type Action, type Cue } from "@polywar/weapons";
 import { GunHands, Baked, CALM, plan as fumbles, type Plan, type Sample as HandSample, type Action as HandAction } from "@polywar/gun-hands";
 import { Stress } from "@polywar/stress";
@@ -25,7 +25,7 @@ import { Input } from "./input";
 import type { PlayerEvents, PlayerSetting } from "./types";
 
 /** `scopeModel` (a scope from the armory) is drawn `scopeAt` off the gun; `scopeMesh` is the stand-in without one */
-type Carried = { gun: Gun; model: Model; hold: Hold; weapon?: WeaponFile; tune: { model: string; key: string }; zero?: number; scope?: Scope; zoom?: [number, number]; scopeModel?: Model; scopeAt?: Matrix4; scopeMesh?: GPUMesh; sid?: string; mount?: Vec3; arms?: ArmsPose; turn?: [[number, number], [number, number]]; hands?: { grip: Vec3; fore?: Vec3 }; pose?: [HandPoseName, HandPoseName]; frames?: [HandFrame, HandFrame]; base: Vec3; paths?: GunHands; pathsKey?: string; baked?: Baked | null };
+type Carried = { gun: Gun; model: Model; hold: Hold; weapon?: WeaponFile; tune: { model: string; key: string }; zero?: number; scope?: Scope; zoom?: [number, number]; scopeModel?: Model; scopeAt?: Matrix4; scopeMesh?: GPUMesh; sid?: string; mount?: Point3; arms?: ArmsPose; turn?: [[number, number], [number, number]]; hands?: { grip: Point3; fore?: Point3 }; pose?: [HandPoseName, HandPoseName]; frames?: [HandFrame, HandFrame]; base: Point3; paths?: GunHands; pathsKey?: string; baked?: Baked | null };
 
 const LIMIT = Math.PI / 2 - .02;
 export type Stance = "stand" | "crouch" | "prone";
@@ -58,9 +58,9 @@ export class Player {
     private optic?: Optic;
     private baseNear?: number;
     /** a fixed optic's eye (world): the camera stays there, no walking */
-    private opticEye?: Vec3;
+    private opticEye?: Point3;
     /** look through `optic` (binoculars: handheld; a spotting scope: with its `eye`), `undefined` to stop */
-    lookThrough(optic?: Optic, eye?: Vec3) {
+    lookThrough(optic?: Optic, eye?: Point3) {
         // two hands on the optic: the gun goes down first
         if (optic && !this.down) this.putDown();
         if (optic && eye) { this.optic = optic; this.opticEye = eye; this.focus.start({ eye, time: .7, nudge: 0 }); return; }
@@ -95,14 +95,14 @@ export class Player {
     private guns!: Debris;
 
     /** the gun out of the hands as a body: `m` its model's world matrix now, flying with `velocity` / `spin` */
-    private letGo(index: number, m: Matrix4, velocity: Vec3 = [0, 0, 0], spin: Vec3 = [0, 0, 0], still = false) {
+    private letGo(index: number, m: Matrix4, velocity: Point3 = [0, 0, 0], spin: Point3 = [0, 0, 0], still = false) {
         const c = this.carried[index], size = c.model.size, centre = c.model.center;
         c.gun.cancel();
         const old = this.loose.get(index);
         if (old?.piece) this.guns.remove(old.piece);
         // placed (laid / leant): exactly there, no physics; only thrown / dropped guns simulate (until they settle)
         if (still) { this.loose.set(index, { index, matrix: Matrix4.create(Array.from(m)) }); return; }
-        const axis = (k: number): Vec3 => { const l = Math.hypot(m[k], m[k + 1], m[k + 2]) || 1; return [m[k] / l, m[k + 1] / l, m[k + 2] / l]; };
+        const axis = (k: number): Point3 => { const l = Math.hypot(m[k], m[k + 1], m[k + 2]) || 1; return [m[k] / l, m[k + 1] / l, m[k + 2] / l]; };
         const at = point(m, centre);
         const piece = this.guns.spawn("gun", {
             shape: new Box(Math.max(.03, size[0]), Math.max(.03, size[1]), Math.max(.05, size[2])), mass: 4,
@@ -114,7 +114,7 @@ export class Player {
     }
 
     /** a gun lying on its side (model x up), barrel along `yaw`'s side, its centre over `spot` by `lift` */
-    private lying(index: number, spot: Vec3, yaw: number, lift = .02) {
+    private lying(index: number, spot: Point3, yaw: number, lift = .02) {
         const c = this.carried[index], centre = c.model.center;
         return Matrix4.create([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, spot[0], spot[1] + c.model.size[0] / 2 + lift, spot[2], 1])
             .multiply(Matrix4.rotationY(yaw + Math.PI / 2)).multiply(Matrix4.rotationZ(Math.PI / 2))
@@ -129,7 +129,7 @@ export class Player {
         const c = this.held, f = this.mover.feet;
         if (!c || this.down) return;
         const y = this.yaw, fx = -Math.sin(y), fz = -Math.cos(y);
-        let spot: Vec3 = [f[0] + fx * .5, this.setting.ground(f[0] + fx * .5, f[2] + fz * .5), f[2] + fz * .5];
+        let spot: Point3 = [f[0] + fx * .5, this.setting.ground(f[0] + fx * .5, f[2] + fz * .5), f[2] + fz * .5];
         for (const reach of [.45, .6, .3])
         {
             const x = f[0] + fx * reach, z = f[2] + fz * reach, top = f[1] + 1.3;
@@ -156,7 +156,7 @@ export class Player {
     drop(camera: Camera) {
         const c = this.held;
         if (!c || this.down || this.picking >= 0) return;
-        const w = camera.worldMatrix, eye: Vec3 = [w[12], w[13], w[14]], look: Vec3 = [-w[8], -w[9], -w[10]];
+        const w = camera.worldMatrix, eye: Point3 = [w[12], w[13], w[14]], look: Point3 = [-w[8], -w[9], -w[10]];
         const hit = this.setting.cast(eye, [eye[0] + look[0] * 1.8, eye[1] + look[1] * 1.8, eye[2] + look[2] * 1.8]);
         const n = hit?.normal;
         if (hit && n && n[1] > .7) return this.lay(this.current, hit.point, this.yaw);
@@ -168,25 +168,25 @@ export class Player {
     }
 
     /** gun `index` out of the hands, laid on its side on `spot` (a table / box top / the ground), barrel across `yaw` */
-    lay(index: number, spot: Vec3, yaw: number) { this.letGo(index, this.lying(index, spot, yaw, .002), undefined, undefined, true); }
+    lay(index: number, spot: Point3, yaw: number) { this.letGo(index, this.lying(index, spot, yaw, .002), undefined, undefined, true); }
 
     /**
      * Gun `index` out of the hands, leant on a wall: `at` a point on it, `n` its normal (out of the wall). Butt on
      * the ground a little out, muzzle up, tipped 12 degrees onto the wall.
      */
-    leanOn(index: number, at: Vec3, n: Vec3) {
+    leanOn(index: number, at: Point3, n: Point3) {
         const c = this.carried[index], hit = { point: at };
         {
             // upright: model -z (muzzle) up, tipped onto the wall; model x along the wall
             const h = Math.hypot(n[0], n[2]) || 1, nx = n[0] / h, nz = n[2] / h, t = 12 * Math.PI / 180;
-            const up: Vec3 = [-nx * Math.sin(t), Math.cos(t), -nz * Math.sin(t)];
-            const side: Vec3 = [-nz, 0, nx];
-            const y: Vec3 = [side[1] * up[2] - side[2] * up[1], side[2] * up[0] - side[0] * up[2], side[0] * up[1] - side[1] * up[0]];
+            const up: Point3 = [-nx * Math.sin(t), Math.cos(t), -nz * Math.sin(t)];
+            const side: Point3 = [-nz, 0, nx];
+            const y: Point3 = [side[1] * up[2] - side[2] * up[1], side[2] * up[0] - side[0] * up[2], side[0] * up[1] - side[1] * up[0]];
             const size = c.model.size, centre = c.model.center, len = size[2];
             // the butt on the ground a little out from the wall, the centre half a gun up the tilt
             const off = size[1] / 2 + .01 + Math.sin(t) * len;
             const bx = hit.point[0] + nx * off, bz = hit.point[2] + nz * off;
-            const top: Vec3 = [bx + up[0] * len / 2, this.setting.ground(bx, bz) + up[1] * len / 2 + .02, bz + up[2] * len / 2];
+            const top: Point3 = [bx + up[0] * len / 2, this.setting.ground(bx, bz) + up[1] * len / 2 + .02, bz + up[2] * len / 2];
             const m = Matrix4.create([side[0], side[1], side[2], 0, y[0], y[1], y[2], 0, -up[0], -up[1], -up[2], 0, 0, 0, 0, 1]);
             const o = point(m, centre);
             m[12] = top[0] - o[0]; m[13] = top[1] - o[1]; m[14] = top[2] - o[2];
@@ -219,7 +219,7 @@ export class Player {
         const g = this.downGrip(index)!.at;
         // the eye a little back from the gun and over it, looking at it
         const dx = f[0] - g[0], dz = f[2] - g[2], d = Math.hypot(dx, dz) || 1;
-        const eye: Vec3 = [g[0] + dx / d * .45, Math.max(g[1] + .55, f[1] + .9), g[2] + dz / d * .45];
+        const eye: Point3 = [g[0] + dx / d * .45, Math.max(g[1] + .55, f[1] + .9), g[2] + dz / d * .45];
         this.picking = index;
         this.focus.start({ eye, look: g, time: .5, nudge: .05 });
     }
@@ -234,7 +234,7 @@ export class Player {
         void this.feel.audio.load(this.held!.gun.spec.sounds ?? this.held!.gun.spec.model);
     }
     /** the put-down gun's place (world), for prompts */
-    get downAt(): Vec3 | undefined { const m = this.down?.matrix; return m ? [m[12], m[13], m[14]] : undefined; }
+    get downAt(): Point3 | undefined { const m = this.down?.matrix; return m ? [m[12], m[13], m[14]] : undefined; }
     /**
      * Lays the held gun (or keeps the stowed one) on `at` (world matrix of the spot: y up, top of the surface),
      * on its side, barrel along -z (the spot's forward). Call each frame to carry it (a car seat).
@@ -318,7 +318,7 @@ export class Player {
         const m = this.mover, h = 1.8 * STANCE[to].height;
         if (h > m.height && this.setting.cast)
         {
-            const f = m.feet, top: Vec3 = [f[0], f[1] + h, f[2]];
+            const f = m.feet, top: Point3 = [f[0], f[1] + h, f[2]];
             if (this.setting.cast([f[0], f[1] + m.height, f[2]], top)) return;
         }
         m.height = h;
@@ -343,7 +343,7 @@ export class Player {
     readonly feel: Feel;
     private cam = mat4();
 
-    constructor(readonly layer: Layer3D, readonly renderer: Renderer, readonly setting: PlayerSetting, readonly events: PlayerEvents = {}, at: Vec3 = [0, 0, 0]) {
+    constructor(readonly layer: Layer3D, readonly renderer: Renderer, readonly setting: PlayerSetting, readonly events: PlayerEvents = {}, at: Point3 = [0, 0, 0]) {
         this.gl = layer.gl;
         this.eye = this.eyeNow = setting.eye ?? 1.65;
         this.mover = new Mover({ ground: setting.ground, colliders: setting.colliders, slope: setting.slope ?? 40 }, at);
@@ -410,7 +410,7 @@ export class Player {
             let zoom: [number, number] | undefined;
             if (weapon && data)
             {
-                const mount = scopeMountFor(weapon, data, undefined, (weapon as Record<string, unknown>)[`mount@${sid}`] as Vec3 | undefined);
+                const mount = scopeMountFor(weapon, data, undefined, (weapon as Record<string, unknown>)[`mount@${sid}`] as Point3 | undefined);
                 scope = new Scope(this.layer, mount);
                 zoom = data.zoom;
                 scopeAt = Matrix4.create([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...mount.offset, 1]);
@@ -429,7 +429,7 @@ export class Player {
             const tune = { model: gun.spec.model, key: sid ? `aim@${sid}` : "aim" } as const;
             const saved = weapon?.[tune.key as "aim"];
             if (saved) hold.aim = aimOf(saved);
-            this.carried.push({ gun, model, hold, weapon, tune, zero: saved?.zero, scope, zoom, scopeModel, scopeAt, scopeMesh, sid: data ? sid : undefined, base: [...hold.hip] as Vec3 });
+            this.carried.push({ gun, model, hold, weapon, tune, zero: saved?.zero, scope, zoom, scopeModel, scopeAt, scopeMesh, sid: data ? sid : undefined, base: [...hold.hip] as Point3 });
             const hands = (weapon as { hands?: HandsFile } | undefined)?.hands;
             if (hands) this.setHands(this.carried.length - 1, hands);
         }
@@ -499,7 +499,7 @@ export class Player {
     /** the body holds the gun with its own arms (no drawn box arms) */
     get bodyHolds() { return !!this.rigArms && !!this.body && this.showBody; }
     /** camera space shoulder of the body's arm (0 right, 1 left), undefined without body arms */
-    shoulderOf(side: 0 | 1): Vec3 | undefined {
+    shoulderOf(side: 0 | 1): Point3 | undefined {
         const skin = this.body?.skin as unknown as SkinLike | undefined, cam = this.camera?.worldMatrix;
         if (!this.bodyHolds || !skin || !cam) return undefined;
         const b = skin.armature.find(this.bodyArms![side][0]) as unknown as { head: ArrayLike<number> } | undefined;
@@ -508,7 +508,7 @@ export class Player {
         return point(invertRigid(mat4(), cam), [w[0], w[1], w[2]]);
     }
     /** camera space finger lines of the body's hand (0 right, 1 left): per finger its joints, base to tip (the editor draws them) */
-    fingersOf(side: 0 | 1): Vec3[][] | undefined {
+    fingersOf(side: 0 | 1): Point3[][] | undefined {
         const skin = this.body?.skin as unknown as SkinLike | undefined, cam = this.camera?.worldMatrix, arm = this.rigArms?.[side];
         if (!this.bodyHolds || !skin || !cam || !arm) return undefined;
         const toCam = invertRigid(mat4(), cam), M = this.bodyMatrix().multiply(this.body!.skeletonMatrix);
@@ -619,7 +619,7 @@ export class Player {
      * The trigger hand busy (a grenade): `weight` 0..1 eases the gun into the off hand (dipped low left) and the trigger
      * hand to `at` (camera space). No shooting, no aiming while on. The host eases `weight`.
      */
-    busyHand?: { weight: number; at: Vec3 };
+    busyHand?: { weight: number; at: Point3 };
 
     /** gun put away (hands free: a grenade, a tool): no trigger, no aim, not drawn. `select` takes a gun up again */
     stowed = false;
@@ -643,7 +643,7 @@ export class Player {
      * Puts scope `sid` on carried gun `index` (undefined takes it off), nudged by `mount` (m, gun space; default
      * weapon.json `mount@<sid>`). The aimed pose is the gun's `aim@<sid>` tune. Any gun with a weapon.json takes one.
      */
-    async setScope(index: number, sid?: string, mount?: Vec3) {
+    async setScope(index: number, sid?: string, mount?: Point3) {
         const c = this.carried[index], weapon = c.weapon;
         if (!weapon) return;
         const data = sid ? await this.armory.scope(sid).catch(() => undefined) : undefined;
@@ -653,7 +653,7 @@ export class Player {
         const keepHands = c.hands, hold = holdOf(c.model, c.gun.spec, weapon);
         c.scope = c.scopeMesh = c.scopeAt = c.zoom = undefined;
         c.scopeModel = model; c.sid = data ? sid : undefined;
-        c.mount = data ? mount ?? (weapon as Record<string, unknown>)[`mount@${sid}`] as Vec3 | undefined : undefined;
+        c.mount = data ? mount ?? (weapon as Record<string, unknown>)[`mount@${sid}`] as Point3 | undefined : undefined;
         let next = hold;
         if (data)
         {
@@ -695,7 +695,7 @@ export class Player {
     private handSample?: HandSample;
     private handPlan: Plan = CALM;
     /** mag / clip / round shapes for the hands (by gun + kind) */
-    private heldMeshes = new Map<string, { mesh: GPUMesh; centre: Vec3; size: Vec3 }>();
+    private heldMeshes = new Map<string, { mesh: GPUMesh; centre: Point3; size: Point3 }>();
     /** mags dropped in a panic: debris, drawn in the world pass */
     private dropped: { piece: Piece; mesh: GPUMesh; matrix: Matrix4 }[] = [];
 
@@ -704,11 +704,11 @@ export class Player {
         const key = `${c.tune.model}:${kind}`;
         let m = this.heldMeshes.get(key);
         if (m) return m;
-        const pts = c.weapon?.points as Record<string, Vec3> | undefined;
+        const pts = c.weapon?.points as Record<string, Point3> | undefined;
         const tall = pts?.mag && pts?.magBottom ? Math.max(.04, pts.mag[1] - pts.magBottom[1]) : .12;
-        const size: Vec3 = kind === "mag" ? [.024, tall, c.gun.spec.kind === "pistol" ? .03 : .045] : kind === "clip" ? [.012, .014, .055] : [.009, .009, .03];
+        const size: Point3 = kind === "mag" ? [.024, tall, c.gun.spec.kind === "pistol" ? .03 : .045] : kind === "clip" ? [.012, .014, .055] : [.009, .009, .03];
         const colour = kind === "mag" ? "#1d1e20" : "#b08a3a";
-        const centre: Vec3 = kind === "mag" ? [0, tall / 2, 0] : [0, 0, 0];
+        const centre: Point3 = kind === "mag" ? [0, tall / 2, 0] : [0, 0, 0];
         m = { mesh: upload(this.gl, new MeshBuilder().box(colour, { at: [0, 0, 0], scale: size }).build()), centre, size };
         this.heldMeshes.set(key, m);
         return m;
@@ -840,7 +840,7 @@ export class Player {
         {
             const ahead2 = wx * fx + wz * fz;
             if (ahead2 > 0) { wx -= fx * ahead2; wz -= fz * ahead2; }
-            const f = this.mover.feet, from: Vec3 = [f[0], f[1] + 1.1, f[2]];
+            const f = this.mover.feet, from: Point3 = [f[0], f[1] + 1.1, f[2]];
             this.room = this.backed < BACK_OFF && !this.setting.cast(from, [from[0] - fx * .45, from[1], from[2] - fz * .45]);
             if (this.room)
             {
@@ -897,7 +897,7 @@ export class Player {
             const hands = this.held && (this.held.hands ?? this.held.hold);
             const free = !!this.rigArms && this.bodyHolds && (gun?.aimed ?? 0) < .1 && (!hands?.fore || this.vm.tucked > .5 || this.vm.away > .5);
             // the shoulder joint, a little under the eye: the hand goes on the wall about neck high
-            const shoulder: Vec3 = [m.feet[0] - rx * .18, m.feet[1] + this.eyeNow - .12, m.feet[2] - rz * .18];
+            const shoulder: Point3 = [m.feet[0] - rx * .18, m.feet[1] + this.eyeNow - .12, m.feet[2] - rz * .18];
             this.brace.update(dt, shoulder, [fx, 0, fz], [-rx, 0, -rz], free);
         }
 
@@ -1060,7 +1060,7 @@ export class Player {
             fetch(`${wurl}model.hands.json`).then(r => r.ok ? r.json() : null).then(j => { if (j) c.baked = new Baked(j); }).catch(() => { });
         }
         if (c.paths && c.pathsKey === key) return c.paths;
-        const pts = c.weapon?.points as Record<string, Vec3> | undefined, m = c.model;
+        const pts = c.weapon?.points as Record<string, Point3> | undefined, m = c.model;
         const bolt = pts?.bolt ?? bonePoint(m, "bolt") ?? bonePoint(m, "action");
         const mag = pts?.mag ?? bonePoint(m, "mag");
         c.paths = new GunHands({ kind: c.gun.spec.kind, action: c.gun.action as HandAction, points: { grip: h.grip, fore: h.fore, mag, magBottom: pts?.magBottom, bolt, eject: pts?.eject },
@@ -1101,20 +1101,20 @@ export class Player {
     /** bends the body's arms onto the held gun's hands (skin space), elbows toward the arm poses */
     private reachGun(skin: SkinLike, cam: ArrayLike<number>, carried: Carried) {
         const toSkin = this.bodyMatrix().multiply(this.body!.skeletonMatrix).clone.inverse();
-        const local = (p: Vec3): Vec3 => { const v = toSkin.clone.multiply([p[0], p[1], p[2], 1]) as unknown as number[]; return [v[0], v[1], v[2]]; };
-        const along = (d: Vec3): Vec3 => { const a = local([0, 0, 0]), b = local(d); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
-        const camDir = (d: Vec3) => direction(cam, d);
+        const local = (p: Point3): Point3 => { const v = toSkin.clone.multiply([p[0], p[1], p[2], 1]) as unknown as number[]; return [v[0], v[1], v[2]]; };
+        const along = (d: Point3): Point3 => { const a = local([0, 0, 0]), b = local(d); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
+        const camDir = (d: Point3) => direction(cam, d);
         const hands = carried.hands ?? carried.hold, lag = this.vm.lag;
-        const at = (p: Vec3) => local(point(cam, point(this.vm.matrix, p)));
+        const at = (p: Point3) => local(point(cam, point(this.vm.matrix, p)));
         // camera space: the trigger elbow out, a little down (aimed "down" or "back" would bring it by the eye),
         // the support elbow down under the gun
-        const pole = (i: 0 | 1): Vec3 => along(camDir(i ? [-.3 - lag[0], -1 + lag[1], 0] : [1 - lag[0], -.35 + lag[1], 0]));
+        const pole = (i: 0 | 1): Point3 => along(camDir(i ? [-.3 - lag[0], -1 + lag[1], 0] : [1 - lag[0], -.35 + lag[1], 0]));
         // the torso follows the view's pitch (most of it)
         bend(skin, ["spine", "spine.1", "chest"], [.25, .25, .3], [1, 0, 0], -this.pitch);
         const turn = carried.turn ?? [[0, 0], [0, 0]], r = Math.PI / 180;
         // gun space directions -> skin space (through the gun's sway and the camera)
-        const dir = (d: Vec3) => along(camDir(direction(this.vm.matrix, d)));
-        const hand = (i: 0 | 1, p: Vec3, frame: HandFrame, trigger?: Vec3) => {
+        const dir = (d: Point3) => along(camDir(direction(this.vm.matrix, d)));
+        const hand = (i: 0 | 1, p: Point3, frame: HandFrame, trigger?: Point3) => {
             const f = turnFrame(frame, turn[i][0] * r, (i ? -1 : 1) * turn[i][1] * r);
             const arm = this.rigArms![i], rotation = holdRotation(arm, dir(f.axis), dir(f.palm));
             const wrist = reach(skin, arm, at(p), rotation, pole(i));
@@ -1145,7 +1145,7 @@ export class Player {
             const palm = along([-n[0], -n[1], -n[2]]);
             // wall: fingers up it; rail: along it (thumb forward), palm on it
             const onIt = b.bar ? holdRotation(arm, along([n[2], 0, -n[0]]), palm) : handRotation(arm, along([0, 1, 0]), palm);
-            const wall = local(b.point.clone.add(n.clone.multiply(.01)) as unknown as Vec3);
+            const wall = local(b.point.clone.add(n.clone.multiply(.01)) as unknown as Point3);
             let target = new Vector3(wall[0], wall[1], wall[2]), rotation = onIt;
             if (hands.fore)
             {
@@ -1189,7 +1189,7 @@ export class Player {
     }
 
     /** hand `i` on this frame's path (if it's off its normal hold): reach, turn, close / open / flat */
-    private pathHand(i: 0 | 1, skin: SkinLike, at: (p: Vec3) => Vec3, dir: (d: Vec3) => Vec3, pole: (i: 0 | 1) => Vec3): boolean {
+    private pathHand(i: 0 | 1, skin: SkinLike, at: (p: Point3) => Point3, dir: (d: Point3) => Point3, pole: (i: 0 | 1) => Point3): boolean {
         const h = this.handSample?.hands[i];
         if (!h || h.weight < .01) return false;
         const arm = this.rigArms![i];
@@ -1326,8 +1326,8 @@ export class Player {
         const g = this.downGrip();
         if (!g || !this.rigArms || weight <= .01) return;
         const toSkin = body.clone.multiply(this.body!.skeletonMatrix).inverse();
-        const local = (p: Vec3): Vec3 => { const q = toSkin.clone.multiply([p[0], p[1], p[2], 1]) as unknown as number[]; return [q[0], q[1], q[2]]; };
-        const along = (d: Vec3): Vec3 => { const a = local([0, 0, 0]), b = local(d); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
+        const local = (p: Point3): Point3 => { const q = toSkin.clone.multiply([p[0], p[1], p[2], 1]) as unknown as number[]; return [q[0], q[1], q[2]]; };
+        const along = (d: Point3): Point3 => { const a = local([0, 0, 0]), b = local(d); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
         const arm = this.rigArms[0];
         let target = new Vector3(...local(g.at)), rotation = holdRotation(arm, along(g.axis), along(g.palm));
         if (from)
@@ -1345,12 +1345,12 @@ export class Player {
     private handsDown(skin: SkinLike, weight: number) {
         if (!this.rigArms || weight <= .01) return;
         const body = this.bodyMatrix(), toSkin = body.clone.multiply(this.body!.skeletonMatrix).inverse();
-        const local = (p: Vec3): Vec3 => { const q = toSkin.clone.multiply([p[0], p[1], p[2], 1]) as unknown as number[]; return [q[0], q[1], q[2]]; };
-        const along = (d: Vec3): Vec3 => { const a = local([0, 0, 0]), b = local(d); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
+        const local = (p: Point3): Point3 => { const q = toSkin.clone.multiply([p[0], p[1], p[2], 1]) as unknown as number[]; return [q[0], q[1], q[2]]; };
+        const along = (d: Point3): Point3 => { const a = local([0, 0, 0]), b = local(d); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
         const f = this.mover.feet, y = this.yaw, fx = -Math.sin(y), fz = -Math.cos(y), rx = Math.cos(y), rz = -Math.sin(y);
         this.rigArms.forEach((arm, i) => {
             const s = i === 0 ? 1 : -1, x = f[0] + fx * .45 + rx * .22 * s, z = f[2] + fz * .45 + rz * .22 * s;
-            const ground: Vec3 = [x, this.setting.ground(x, z) + .02, z], hang: Vec3 = [f[0] + rx * .25 * s, f[1] + .8, f[2] + rz * .25 * s];
+            const ground: Point3 = [x, this.setting.ground(x, z) + .02, z], hang: Point3 = [f[0] + rx * .25 * s, f[1] + .8, f[2] + rz * .25 * s];
             const target = new Vector3(...local(hang)).lerp(new Vector3(...local(ground)), weight);
             // palm on the ground, fingers ahead; elbow out and back
             reach(skin, arm, target, holdRotation(arm, along([fx, 0, fz]), along([0, -1, 0])), along([rx * s - fx, .3, rz * s - fz]));
@@ -1368,8 +1368,8 @@ export class Player {
         const body = this.body;
         if (!body) return;
         const toSkin = m.clone.multiply(body.skeletonMatrix).inverse();
-        const local = (p: Vec3): Vec3 => { const q = toSkin.clone.multiply([p[0], p[1], p[2], 1]) as unknown as number[]; return [q[0], q[1], q[2]]; };
-        const along = (d: Vec3): Vec3 => { const a = local([0, 0, 0]), b = local(d); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
+        const local = (p: Point3): Point3 => { const q = toSkin.clone.multiply([p[0], p[1], p[2], 1]) as unknown as number[]; return [q[0], q[1], q[2]]; };
+        const along = (d: Point3): Point3 => { const a = local([0, 0, 0]), b = local(d); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
         if (pose.feet && pose.knees) (["R", "L"] as const).forEach((side, i) => {
             const foot = skin.armature.find(`foot.ik.${side}`), knee = skin.armature.find(`knee.pole.${side}`);
             if (!foot || !knee || !skin.ik.has(`shin.${side}`)) return;
@@ -1385,7 +1385,7 @@ export class Player {
         skin.update();
     }
 
-    drawSeated(camera: Camera, seat: Matrix4, pose: { feet: [Vec3, Vec3]; knees: [Vec3, Vec3]; hands: [Hand, Hand]; elbows: [Vec3, Vec3]; take?: number }, firstPerson: boolean, late = false) {
+    drawSeated(camera: Camera, seat: Matrix4, pose: { feet: [Point3, Point3]; knees: [Point3, Point3]; hands: [Hand, Hand]; elbows: [Point3, Point3]; take?: number }, firstPerson: boolean, late = false) {
         const body = this.body, c = this.character;
         if (!body || !c) return;
         const s = c.json.scale ?? 1;
@@ -1404,8 +1404,8 @@ export class Player {
         if (skin)
         {
             const toSkin = m.clone.multiply(body.skeletonMatrix).inverse();
-            const local = (p: Vec3): Vec3 => { const q = toSkin.clone.multiply([p[0], p[1], p[2], 1]) as unknown as number[]; return [q[0], q[1], q[2]]; };
-            const along = (d: Vec3): Vec3 => { const a = local([0, 0, 0]), b = local(d); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
+            const local = (p: Point3): Point3 => { const q = toSkin.clone.multiply([p[0], p[1], p[2], 1]) as unknown as number[]; return [q[0], q[1], q[2]]; };
+            const along = (d: Point3): Point3 => { const a = local([0, 0, 0]), b = local(d); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
             (["R", "L"] as const).forEach((side, i) => {
                 const foot = skin.armature.find(`foot.ik.${side}`), knee = skin.armature.find(`knee.pole.${side}`);
                 if (!foot || !knee || !skin.ik.has(`shin.${side}`)) return;
@@ -1440,7 +1440,7 @@ export class Player {
 
 /** a seated hand target (world): `at` the grab point, `axis` the bar (thumb along it), `palm` toward it */
 export type Loose = { index: number; matrix: Matrix4; piece?: Piece; fixed?: boolean };
-export type Hand = { at: Vec3; axis: Vec3; palm: Vec3 };
+export type Hand = { at: Point3; axis: Point3; palm: Point3 };
 
 /** a weapon.json `aim` (degrees) as a `Hold.aim` (radians) */
 export function aimOf(t: AimTune): NonNullable<Hold["aim"]> {
@@ -1448,13 +1448,13 @@ export function aimOf(t: AimTune): NonNullable<Hold["aim"]> {
     return { offset: [...t.offset], angle: [t.angle[0] * r, t.angle[1] * r, t.angle[2] * r] };
 }
 
-function unit(v: ArrayLike<number>): Vec3 {
+function unit(v: ArrayLike<number>): Point3 {
     const l = Math.hypot(v[0], v[1], v[2]) || 1;
     return [v[0] / l, v[1] / l, v[2] / l];
 }
 
 /** camera space direction turned up by `angle` (about camera x) */
-function tip(d: Vec3, angle: number): Vec3 {
+function tip(d: Point3, angle: number): Point3 {
     const c = Math.cos(angle), s = Math.sin(angle);
     return [d[0], d[1] * c - d[2] * s, d[1] * s + d[2] * c];
 }

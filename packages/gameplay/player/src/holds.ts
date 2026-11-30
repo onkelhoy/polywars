@@ -1,10 +1,10 @@
 import type { Model } from "@polywar/renderer";
 import type { GunSpec } from "@polywar/weapons";
 import { onGun, scopeOffset, type ScopeData, type WeaponFile } from "@polywar/weapons";
-import type { Hold, ScopeMount, Vec3 } from "@polywar/viewmodel";
+import type { Hold, ScopeMount, Point3 } from "@polywar/viewmodel";
 
 /** a bone's head in model space (rest pose) */
-export function bonePoint(model: Model, name: string): Vec3 | undefined {
+export function bonePoint(model: Model, name: string): Point3 | undefined {
     const bone = model.rig?.armature.find(name);
     if (!bone) return undefined;
     const h = bone.head, m = model.skeletonMatrix;
@@ -26,9 +26,9 @@ export function topNear(model: Model, z: number, reach = .05): number | undefine
 
 /** camera space hip spots and aimed eye distance (to the rear sight) per kind of gun */
 const KIND = {
-    pistol: { hip: [.17, -.19, -.42] as Vec3, eye: .42, weight: .7 },
-    smg: { hip: [.15, -.17, -.3] as Vec3, eye: .3, weight: 1.1 },
-    rifle: { hip: [.14, -.16, -.26] as Vec3, eye: .32, weight: 1.4 },
+    pistol: { hip: [.17, -.19, -.42] as Point3, eye: .42, weight: .7 },
+    smg: { hip: [.15, -.17, -.3] as Point3, eye: .3, weight: 1.1 },
+    rifle: { hip: [.14, -.16, -.26] as Point3, eye: .32, weight: 1.4 },
 };
 
 /**
@@ -40,7 +40,7 @@ export function holdOf(model: Model, spec: GunSpec, weapon?: WeaponFile): Hold {
     if (weapon && spec.kind !== "pistol") { const h = holdFromPoints(weapon, spec); if (h) return h; }
     const trigger = bonePoint(model, "trigger") ?? [0, 0, 0], muzzle = bonePoint(model, "muzzle") ?? [0, 0, -.5];
     const action = bonePoint(model, "action") ?? trigger, top = model.bounds.max[1], k = KIND[spec.kind];
-    const grip: Vec3 = [trigger[0], trigger[1] - .035, trigger[2] + .03];
+    const grip: Point3 = [trigger[0], trigger[1] - .035, trigger[2] + .03];
     // aimed, the front sight's tip goes on the middle of the view (bullets follow the bore, zeroed)
     const rearZ = spec.kind === "pistol" ? trigger[2] + .02 : action[2];
     const front = topNear(model, muzzle[2] + .03, .04) ?? top;
@@ -63,12 +63,12 @@ const CHEEK = .12;
  * Undefined when the points are missing (the bones then).
  */
 export function holdFromPoints(weapon: WeaponFile, spec: GunSpec): Hold | undefined {
-    const p = weapon.points as WeaponFile["points"] & { notch?: Vec3; aperture?: Vec3 };
+    const p = weapon.points as WeaponFile["points"] & { notch?: Point3; aperture?: Point3 };
     if (!p.rear || !p.front || !p.muzzle) return undefined;
     const k = KIND[spec.kind];
     const trigger = p.trigger ?? p.grip ?? [0, 0, 0];
     // an aperture (peep) sight: the eye looks through the ring's middle (`aperture`), a notch: its bottom
-    const sight: Vec3 = p.aperture ?? p.notch ?? [p.rear[0], p.rear[1] - DROP, p.rear[2]];
+    const sight: Point3 = p.aperture ?? p.notch ?? [p.rear[0], p.rear[1] - DROP, p.rear[2]];
     const eye = Math.max(.07, trigger[2] + CHEEK - sight[2]);
     return {
         grip: p.grip ?? [trigger[0], trigger[1] - .035, trigger[2] + .03],
@@ -82,9 +82,9 @@ export function holdFromPoints(weapon: WeaponFile, spec: GunSpec): Hold | undefi
  * A scope from `@polywar/weapons` on a gun: eyepiece / objective in gun space (the rings on the gun's mount),
  * the glass radius a guess from the tube (`lens`).
  */
-export function scopeMountFor(weapon: WeaponFile, scope: ScopeData, lens = .018, adjust: Vec3 = [0, 0, 0]): ScopeMount & { offset: Vec3 } {
+export function scopeMountFor(weapon: WeaponFile, scope: ScopeData, lens = .018, adjust: Point3 = [0, 0, 0]): ScopeMount & { offset: Point3 } {
     // `adjust`: hand set nudge (weapon.json `mount@<scope>`, m, gun space)
-    const o = scopeOffset(weapon, scope), offset: Vec3 = [o[0] + adjust[0], o[1] + adjust[1], o[2] + adjust[2]];
+    const o = scopeOffset(weapon, scope), offset: Point3 = [o[0] + adjust[0], o[1] + adjust[1], o[2] + adjust[2]];
     const eyepiece = onGun(scope.points.eyepiece, offset), objective = onGun(scope.points.objective, offset);
     return { eyepiece, objective, length: Math.hypot(objective[0] - eyepiece[0], objective[1] - eyepiece[1], objective[2] - eyepiece[2]), lens, offset };
 }

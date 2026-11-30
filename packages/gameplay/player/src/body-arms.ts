@@ -1,6 +1,6 @@
 import { Quaternion } from "@papit/quaternion";
 import { Vector3 } from "@papit/vector";
-import type { Vec3 } from "@polywar/viewmodel";
+import type { Point3 } from "@polywar/viewmodel";
 
 type P = ArrayLike<number>;
 type Bone = {
@@ -55,7 +55,7 @@ const ELBOW_FOLLOW = .3;
  * How a hand holds a bar of the gun, gun space (x right, y up, -z forward): `axis` the bar (the thumb points
  * along it), `palm` the palm's normal (toward the bar), `radius` the bar's (m). The fingers wrap round it.
  */
-export type HandFrame = { axis: Vec3; palm: Vec3; radius: number };
+export type HandFrame = { axis: Point3; palm: Point3; radius: number };
 /** the trigger hand on a straight stock's wrist: the fingers wrap it on a slant (thumb up and forward), palm on its right side */
 export const WRIST_GRIP: HandFrame = { axis: [0, .7, -.7], palm: [-1, .15, 0], radius: .017 };
 /** the trigger hand on a pistol grip: thumb up and forward */

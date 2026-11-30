@@ -1,16 +1,16 @@
 import { Vector3 } from "@papit/vector";
-import type { Vec3 } from "@polywar/viewmodel";
+import type { Point3 } from "@polywar/viewmodel";
 
 /** arm proportions for the editor's arm lines and the default pose */
 export type ArmsLook = {
     /** camera space shoulders (right; the left is mirrored) */
-    shoulder: Vec3;
+    shoulder: Point3;
     upper: number;
     forearm: number;
 };
 
 /** where the arms start and bend, camera space, [right, left]: the IK pole runs shoulder -> elbow */
-export type ArmsPose = { shoulder: [Vec3, Vec3]; elbow: [Vec3, Vec3] };
+export type ArmsPose = { shoulder: [Point3, Point3]; elbow: [Point3, Point3] };
 
 /** the pose for a look: shoulders mirrored, elbows out and down */
 export function armsPoseOf(look: ArmsLook): ArmsPose {
@@ -22,7 +22,7 @@ export function armsPoseOf(look: ArmsLook): ArmsPose {
 export const ARMS: ArmsLook = { shoulder: [.21, -.34, .06], upper: .34, forearm: .36 };
 
 /** the elbow of a two bone arm from `shoulder` to `hand`, bent toward `pole` (a direction) */
-export function elbowOf(look: { upper: number; forearm: number }, shoulder: Vec3, hand: Vec3, pole: Vec3): Vec3 {
+export function elbowOf(look: { upper: number; forearm: number }, shoulder: Point3, hand: Point3, pole: Point3): Point3 {
     const { upper, forearm } = look;
     const d = new Vector3(hand[0], hand[1], hand[2]).subtract(shoulder);
     const reach = d.magnitude || 1e-6;

@@ -41,10 +41,10 @@ export type PlayerSetting = {
     /** live: knocked down (`Knockdown` from `@polywar/explosion` fits): eye lowered `drop`, look offset, `control` 0..1, `hands` 0..1 on the ground */
     pose?: () => { drop: number; pitch: number; yaw: number; roll: number; control: number; look?: number; hands: number } | undefined;
     /** live: hands / feet held on points (world space, e.g. ladder rungs): hand `at` + grip `axis` + `palm` dir, feet + knee poles, elbow poles */
-    limbs?: () => { hands?: [Limb, Limb]; elbows?: [Vec3, Vec3]; feet?: [Vec3, Vec3]; knees?: [Vec3, Vec3] } | undefined;
+    limbs?: () => { hands?: [Limb, Limb]; elbows?: [Point3, Point3]; feet?: [Point3, Point3]; knees?: [Point3, Point3] } | undefined;
 };
-type Vec3 = [number, number, number];
-export type Limb = { at: Vec3; axis: Vec3; palm: Vec3 };
+type Point3 = [number, number, number];
+export type Limb = { at: Point3; axis: Point3; palm: Point3 };
 
 export type PlayerEvents = {
     /** a bullet hit something (after the impacts are made) */

@@ -1,4 +1,4 @@
-import { invertRigid, mat4, point, type Vec3 } from "@polywar/viewmodel";
+import { invertRigid, mat4, point, type Point3 } from "@polywar/viewmodel";
 import type { AimTune } from "@polywar/weapons";
 import { aimOf, type Player } from "./player";
 import { elbowOf } from "./arms";
@@ -9,9 +9,9 @@ import { HAND_POSES, type HandPoseName } from "./hand-poses";
  * weapon.json `hands`: grip / fore in gun space, shoulders / elbows in camera space ([right, left]),
  * the hip pose (`hip` camera space, `hipAngle` radians) and the hands' own `turn` ([tilt, twist] degrees, [right, left]).
  */
-export type HandsFile = { grip: Vec3; fore?: Vec3; shoulder: [Vec3, Vec3]; elbow: [Vec3, Vec3]; hip?: Vec3; hipAngle?: Vec3; turn?: [[number, number], [number, number]]; /** hand pose clip per hand [right, left] (`hand.<pose>` on the body) */ pose?: [HandPoseName, HandPoseName]; /** hand frames [trigger, support] (thumb axis, palm, bar radius; gun space) over the kind's */ frames?: [HandFrame, HandFrame] };
+export type HandsFile = { grip: Point3; fore?: Point3; shoulder: [Point3, Point3]; elbow: [Point3, Point3]; hip?: Point3; hipAngle?: Point3; turn?: [[number, number], [number, number]]; /** hand pose clip per hand [right, left] (`hand.<pose>` on the body) */ pose?: [HandPoseName, HandPoseName]; /** hand frames [trigger, support] (thumb axis, palm, bar radius; gun space) over the kind's */ frames?: [HandFrame, HandFrame] };
 /** per gun model: `aim`, `aim@<scope>`, `hands` (the shape of weapon.json) */
-type Kept = Record<string, { hands?: HandsFile } & Record<string, AimTune | HandsFile | Vec3 | undefined>>;
+type Kept = Record<string, { hands?: HandsFile } & Record<string, AimTune | HandsFile | Point3 | undefined>>;
 
 type EditorOptions = {
     /** T only works while this is true (the view is playing) */
@@ -47,7 +47,7 @@ const CSS = `
 .pw-wed button.on { background: #fd6; }
 .pw-wed .info { display: block; text-align: left; }`;
 
-type Handle = { kind: "hand" | "elbow" | "shoulder"; side: 0 | 1; get: () => Vec3; set: (p: Vec3) => void };
+type Handle = { kind: "hand" | "elbow" | "shoulder"; side: 0 | 1; get: () => Point3; set: (p: Point3) => void };
 
 /**
  * The weapon editor (T while playing): the held gun's pose (hip or aimed, whichever you're in; Alt switches) and
@@ -172,7 +172,7 @@ export class WeaponEditor {
             const kept = this.stored()[c.tune.model], t = (kept?.[c.tune.key] ?? old[c.tune.model]?.[c.tune.key]) as AimTune | undefined;
             if (t) { c.hold.aim = aimOf(t); c.zero = t.zero; }
             if (kept?.hands) player.setHands(i, kept.hands);
-            const mount = c.sid ? kept?.[`mount@${c.sid}`] as Vec3 | undefined : undefined;
+            const mount = c.sid ? kept?.[`mount@${c.sid}`] as Point3 | undefined : undefined;
             if (mount) void player.setScope(i, c.sid, mount);
         });
         addEventListener("keydown", e => {
@@ -209,18 +209,18 @@ export class WeaponEditor {
     private output(name: string) { return this.element.querySelector<HTMLOutputElement>(`output[name="${name}"]`)!; }
     private info(text: string) { this.element.querySelector<HTMLOutputElement>(".info")!.value = text; }
     private stored(): Kept { return JSON.parse(localStorage.getItem(this.store) ?? "{}"); }
-    private keep(key: string, value: AimTune | HandsFile | Vec3 | undefined) {
+    private keep(key: string, value: AimTune | HandsFile | Point3 | undefined) {
         const all = this.stored(), model = this.player.held.tune.model, entry = all[model] ??= {};
         if (value) entry[key] = value; else delete entry[key];
         localStorage.setItem(this.store, JSON.stringify(all));
     }
-    private keptMount(sid: string) { return sid ? this.stored()[this.player.held.tune.model]?.[`mount@${sid}`] as Vec3 | undefined : undefined; }
+    private keptMount(sid: string) { return sid ? this.stored()[this.player.held.tune.model]?.[`mount@${sid}`] as Point3 | undefined : undefined; }
 
     /** the scope sliders (mm) -> the mount nudge, kept as `mount@<scope>` */
     private async fromScopeSliders() {
         const c = this.player.held;
         if (!c.sid) return;
-        const m = SCOPE.map(([id]) => +(+this.input(id).value / 1000).toFixed(4)) as Vec3;
+        const m = SCOPE.map(([id]) => +(+this.input(id).value / 1000).toFixed(4)) as Point3;
         this.keep(`mount@${c.sid}`, m.every(v => v === 0) ? undefined : m);
         await this.player.setScope(this.player.current, c.sid, m);
         this.showValues();
@@ -246,7 +246,7 @@ export class WeaponEditor {
         const c = this.player.held, r = Math.PI / 180;
         if (this.aimed)
         {
-            const t: AimTune = { offset: v.slice(0, 3).map(n => +(n / 100).toFixed(4)) as Vec3, angle: v.slice(3).map(n => +n.toFixed(2)) as Vec3 };
+            const t: AimTune = { offset: v.slice(0, 3).map(n => +(n / 100).toFixed(4)) as Point3, angle: v.slice(3).map(n => +n.toFixed(2)) as Point3 };
             const zero = +this.input("zero").value;
             if (zero !== c.gun.spec.zero) t.zero = zero;
             c.hold.aim = aimOf(t); c.zero = t.zero;
@@ -255,8 +255,8 @@ export class WeaponEditor {
         else
         {
             const b = c.base, h = this.player.handsOf(this.player.current);
-            h.hip = [b[0] + v[0] / 100, b[1] + v[1] / 100, b[2] + v[2] / 100].map(n => +n.toFixed(4)) as Vec3;
-            h.hipAngle = v.slice(3).map(n => +(n * r).toFixed(4)) as Vec3;
+            h.hip = [b[0] + v[0] / 100, b[1] + v[1] / 100, b[2] + v[2] / 100].map(n => +n.toFixed(4)) as Point3;
+            h.hipAngle = v.slice(3).map(n => +(n * r).toFixed(4)) as Point3;
             this.player.setHands(this.player.current, h);
             this.saveHands();
         }
@@ -265,7 +265,7 @@ export class WeaponEditor {
 
     private fromPoseSliders() { this.setPose(POSE.map(([id]) => +this.input(id).value)); }
 
-    private moveGun(d: Vec3) {
+    private moveGun(d: Point3) {
         const v = this.poseValues();
         v[0] += d[0] * 100; v[1] += d[1] * 100; v[2] += d[2] * 100;
         this.setPose(v);
@@ -310,17 +310,17 @@ export class WeaponEditor {
 
     // ---- the preview ----
 
-    private hv(p: Vec3): [number, number] { const a = AXES[this.view]; return [p[a.h[0]] * a.h[1], p[a.v[0]] * a.v[1]]; }
-    private toScreen(p: Vec3): [number, number] { const [h, v] = this.hv(p); return [this.origin[0] + h * this.scale, this.origin[1] - v * this.scale]; }
+    private hv(p: Point3): [number, number] { const a = AXES[this.view]; return [p[a.h[0]] * a.h[1], p[a.v[0]] * a.v[1]]; }
+    private toScreen(p: Point3): [number, number] { const [h, v] = this.hv(p); return [this.origin[0] + h * this.scale, this.origin[1] - v * this.scale]; }
     /** screen back to camera space, the hidden axis from `keep` */
-    private fromScreen(x: number, y: number, keep: Vec3): Vec3 {
-        const a = AXES[this.view], p: Vec3 = [...keep];
+    private fromScreen(x: number, y: number, keep: Point3): Point3 {
+        const a = AXES[this.view], p: Point3 = [...keep];
         p[a.h[0]] = (x - this.origin[0]) / this.scale * a.h[1];
         p[a.v[0]] = (this.origin[1] - y) / this.scale * a.v[1];
         return p;
     }
-    private delta(dx: number, dy: number): Vec3 {
-        const a = AXES[this.view], d: Vec3 = [0, 0, 0];
+    private delta(dx: number, dy: number): Point3 {
+        const a = AXES[this.view], d: Point3 = [0, 0, 0];
         d[a.h[0]] = dx / this.scale * a.h[1];
         d[a.v[0]] = -dy / this.scale * a.v[1];
         return d;
@@ -330,7 +330,7 @@ export class WeaponEditor {
     private fit() {
         const m = this.player.vm.matrix, t = this.player.held.model.restTriangles(), h = this.player.handsOf(this.player.current);
         let h0 = 0, h1 = 0, v0 = 0, v1 = 0;
-        const add = (p: Vec3) => { const [a, b] = this.hv(p); h0 = Math.min(h0, a); h1 = Math.max(h1, a); v0 = Math.min(v0, b); v1 = Math.max(v1, b); };
+        const add = (p: Point3) => { const [a, b] = this.hv(p); h0 = Math.min(h0, a); h1 = Math.max(h1, a); v0 = Math.min(v0, b); v1 = Math.max(v1, b); };
         for (let i = 0; i < t.length; i += 27) add(point(m, [t[i], t[i + 1], t[i + 2]]));
         if (!this.player.bodyHolds) for (const p of h.shoulder) add(p);
         for (const p of h.elbow) add(p);
