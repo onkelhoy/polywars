@@ -1,6 +1,5 @@
 import { top } from "../core";
 import { roofOf } from "../roof";
-import { unbay } from "../walls";
 import type { Feature } from "./index";
 
 /** windmill sails on a gable end of a tall house (massing makes it a tower when on), hub centred under the gable */
@@ -8,10 +7,8 @@ export const windmill: Feature = {
     name: "windmill", key: "windmill",
     fits: ctx => ctx.boxes[0].floors >= 2,
     plan(ctx, rng) {
-        const face = ctx.faces[rng.pick([0, 2])!], r = roofOf(ctx, face.box);
-        face.taken = "windmill";
-        // no window under the hub
-        for (const i of [r.rows - 1, r.rows]) unbay(face, i);
+        // the hub sits in the gable, above the top storey: the windows below stay
+        ctx.faces[rng.pick([0, 2])!].taken = "windmill";
     },
     build(ctx) {
         const face = ctx.faces.find(f => f.taken === "windmill")!, r = roofOf(ctx, face.box);
