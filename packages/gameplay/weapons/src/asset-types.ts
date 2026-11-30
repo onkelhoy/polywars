@@ -1,5 +1,5 @@
 /** x right, y up, muzzle along -z (glTF model space), metres */
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 import type { Action } from "./types";
 
@@ -14,13 +14,13 @@ export type WeaponFile = {
     sounds: string;
     /** scope ids (folders under `assets/models/weapons/attachments/`) that fit */
     scopes: string[];
-    points: Partial<Record<"muzzle" | "front" | "rear" | "trigger" | "grip" | "fore" | "eject" | "mount", Vec3>> & {
+    points: Partial<Record<"muzzle" | "front" | "rear" | "trigger" | "grip" | "fore" | "eject" | "mount", Point3>> & {
         /** unit direction the case flies out (the owner's `exit.shell` empty, its +z) */
-        ejectDir?: Vec3;
+        ejectDir?: Point3;
         /** unit direction the bullet leaves (the `exit.bullet` empty, its +z) */
-        muzzleDir?: Vec3;
+        muzzleDir?: Point3;
         /** more than one barrel (the owner's `exit.bullet.L` / `.R`): each muzzle, in barrel order */
-        barrels?: Vec3[];
+        barrels?: Point3[];
     };
     /** zero steps in metres (page up / down, a turret click each); default 100 .. 500 */
     zeros?: number[];
@@ -35,14 +35,14 @@ export type WeaponFile = {
  * On top of the computed aim: `offset` camera space metres (x right, y up, z back), `angle` [pitch up, yaw left, roll]
  * degrees (looks only: aimed shots follow the drawn sights). `zero`: metres where the bullet meets the sights (default the spec's).
  */
-export type AimTune = { offset: Vec3; angle: Vec3; zero?: number };
+export type AimTune = { offset: Point3; angle: Point3; zero?: number };
 
 /** `assets/models/weapons/attachments/<id>/scope.json` */
 export type ScopeFile = {
     model: string;
     /** magnification min, max */
     zoom: [number, number];
-    points: Record<"eyepiece" | "objective" | "mount", Vec3>;
+    points: Record<"eyepiece" | "objective" | "mount", Point3>;
 };
 
 export type Weapon = WeaponFile & { id: string; url: string };

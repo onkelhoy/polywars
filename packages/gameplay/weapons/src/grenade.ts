@@ -1,4 +1,4 @@
-type Vec3 = [number, number, number];
+type Point3 = [number, number, number];
 type Box = { min: ArrayLike<number>; max: ArrayLike<number> };
 
 /** A hand grenade: how long the fuse burns, how hard it goes off, how it flies. */
@@ -44,9 +44,9 @@ export type GrenadeWorld = {
     /** boxes near x, z (axis aligned) */
     colliders?: (x: number, z: number) => Box[];
     /** a blast: where, kg TNT */
-    onexplode?: (at: Vec3, power: number, grenade: Grenade) => void;
+    onexplode?: (at: Point3, power: number, grenade: Grenade) => void;
     /** a hit on something (sound), speed m/s */
-    onbounce?: (at: Vec3, speed: number) => void;
+    onbounce?: (at: Point3, speed: number) => void;
 };
 
 const G = 9.81;
@@ -56,11 +56,11 @@ const G = 9.81;
  * it (gravity, light drag, bounces off ground + boxes, rolls to a stop), `onexplode` when the fuse runs out (hand or air).
  */
 export class Grenade {
-    position: Vec3 = [0, 0, 0];
-    velocity: Vec3 = [0, 0, 0];
+    position: Point3 = [0, 0, 0];
+    velocity: Point3 = [0, 0, 0];
     /** tumble: end over end round `spinAxis` (`spin` rad), twist round the long axis (`turn` rad), rates rad/s */
     spin = 0;
-    spinAxis: Vec3 = [1, 0, 0];
+    spinAxis: Point3 = [1, 0, 0];
     turn = 0;
     private flipRate = 0;
     private twistRate = 0;
@@ -106,7 +106,7 @@ export class Grenade {
         const g = new Grenade(spec, { ground: world.ground, colliders: world.colliders });
         g.left = 1e9; g.state = "cooking" as Grenade["state"];
         g.throw(from, direction, held);
-        const out: Vec3[] = [[...g.position]];
+        const out: Point3[] = [[...g.position]];
         for (let i = 0; i < max && (g.state as string) === "flying"; i++) { g.fly(step, true); out.push([...g.position]); }
         return out;
     }
@@ -129,7 +129,7 @@ export class Grenade {
         v[1] -= G * dt;
         const drag = Math.max(0, 1 - .02 * dt);
         v[0] *= drag; v[1] *= drag; v[2] *= drag;
-        const was: Vec3 = [p[0], p[1], p[2]];
+        const was: Point3 = [p[0], p[1], p[2]];
         p[0] += v[0] * dt; p[1] += v[1] * dt; p[2] += v[2] * dt;
         this.spin += this.flipRate * dt;
         this.turn += this.twistRate * dt;
@@ -204,7 +204,7 @@ export class Grenade {
     }
 }
 
-function norm(v: number[]): Vec3 {
+function norm(v: number[]): Point3 {
     const l = Math.hypot(v[0], v[1], v[2]) || 1;
     return [v[0] / l, v[1] / l, v[2] / l];
 }

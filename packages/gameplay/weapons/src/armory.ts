@@ -1,6 +1,6 @@
 import type { Scene } from "@polywar/renderer";
 import { ArmedGun } from "./armed";
-import type { ScopeData, ScopeFile, Vec3, Weapon, WeaponFile } from "./asset-types";
+import type { ScopeData, ScopeFile, Point3, Weapon, WeaponFile } from "./asset-types";
 
 const cache = new Map<string, Promise<unknown>>();
 function json<T>(url: string): Promise<T> {
@@ -53,13 +53,13 @@ export class Armory {
  * (both look down -z, so it is a move only). The rings stand on the gun's `mount` point; with no mount
  * it goes over the rear sight. `lift` raises it (high rings).
  */
-export function scopeOffset(weapon: WeaponFile, scope: ScopeFile, lift = 0): Vec3 {
+export function scopeOffset(weapon: WeaponFile, scope: ScopeFile, lift = 0): Point3 {
     const p = weapon.points, m = scope.points.mount;
     const at = p.mount ?? p.rear ?? [0, 0, 0];
     return [at[0] - m[0], at[1] - m[1] + lift, at[2] - m[2]];
 }
 
 /** a scope point in gun model space */
-export function onGun(point: Vec3, offset: Vec3): Vec3 {
+export function onGun(point: Point3, offset: Point3): Point3 {
     return [point[0] + offset[0], point[1] + offset[1], point[2] + offset[2]];
 }
