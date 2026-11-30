@@ -3,12 +3,15 @@
 import { session, worldMap } from '@polywar/session';
 import { CHARACTERS } from '@polywar/characters';
 import { war } from './war.js';
+import { brief, letter } from './brief.js';
 
 /** setup: the menu's (readSetup): bots, skill, vehicles, planes, animals */
 export async function warfare(setup = {}) {
     const s = await session({ title: 'warfare', mode: 'warfare', animals: setup.animals !== false, planes: setup.planes !== false, help: '<b>M</b> map', world: setup.world });
     const { player, hud } = s;
     const fight = s.fight = window.fight = await war({ gl: s.gl, renderer: s.renderer, ground: s.ground, world: s.world, player, hurt: s.hurt, shots: s.groundShots, colliders: s.colliders, fleet: s.fleet, spawn: s.spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url], link: s.link, setup });
+    // intro card, kill feed (s.feed), area markers, banner, objective line
+    brief(s, fight);
     s.add({
         cast: fight.cast, hit: (b, h) => { if (!h.target?.bot) return false; fight.hit(b, h); return true; },
         draw: () => fight.draw(), update: dt => fight.update(dt), control: (dt, inputs) => fight.control(dt, inputs),
@@ -16,7 +19,7 @@ export async function warfare(setup = {}) {
         feet: () => fight.bots.list.filter(b => b.state !== 'dead' && !b.ride).map(b => b.mover.feet),
     });
     const COLOR = { axis: '#d33', allies: '#39f' };
-    const map = s.map = worldMap(s, { marks: () => fight.areas.map(a => ({ x: a.x, z: a.z, r: 7, color: COLOR[a.owner], label: a.name })) });
+    const map = s.map = worldMap(s, { marks: () => fight.areas.map((a, i) => ({ x: a.x, z: a.z, r: 7, color: COLOR[a.owner], label: `${letter(i)} ${a.name}` })) });
     s.key('m', () => map.toggle());
     // the end of the round
     const end = document.createElement('div');
@@ -25,7 +28,6 @@ export async function warfare(setup = {}) {
     let over = false;
     s.tick(() => {
         const t = fight.tickets, own = side => fight.areas.filter(a => a.owner === side).length;
-        hud.goal.value = `take the areas · allies ${t.allies} (${own('allies')}) · axis ${t.axis} (${own('axis')})\n` + fight.areas.map(a => `${a.name} ${a.owner === 'allies' ? '■' : '□'}`).join('  ');
         if (fight.result && !over) {
             over = true;
             end.innerHTML = `${fight.result === 'allies' ? 'victory' : 'defeat'}<br><small style="font-size:16px">the ${fight.result} win · allies ${t.allies} · axis ${t.axis}</small><br><button style="font-size:16px;margin-top:16px" onclick="location.reload()">again</button>`;

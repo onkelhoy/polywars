@@ -1,6 +1,6 @@
 // Hunt: lots of wild game, a rifle + binoculars (B), goals ("hunt 3 deer"), kill tally + trophy list (Tab).
 // Animals flee shots, predators attack (session wildlife). M map.
-import { session, worldMap } from '@polywar/session';
+import { session, worldMap, introCard } from '@polywar/session';
 import { Optic } from '@polywar/viewmodel';
 import { Model } from '@polywar/renderer';
 import { Matrix4 } from '@papit/matrix';
@@ -48,11 +48,15 @@ export async function hunt(setup = {}, goals = GOALS) {
     document.body.append(list);
     s.key('tab', e => { e.preventDefault(); list.style.display = list.style.display === 'none' ? 'block' : 'none'; });
     const map = s.map = worldMap(s);
+    // intro card (12.9): goal + keys, "?" again
+    const intro = s.intro = introCard({ title: 'hunt', goal: `Track and shoot game: ${goals.map(g => g.text).slice(0, 3).join(', ')}.`, keys: [['B', 'binoculars: spot game and tracks'], ['click', 'fire · R reload'], ['Tab', 'trophies'], ['M', 'map']] });
+    let shown = false;
     s.key('m', () => map.toggle());
     s.tick(dt => {
         newsTime -= dt;
         const g = goals[goal];
-        hud.goal.value = g ? `${g.text} · ${Math.min(g.n, tally[g.kind] ?? 0)} / ${g.n}` : 'all goals done · free hunt';
+        if (!shown) { shown = true; intro.show(); }
+        hud.goal.value = g ? `Hunt: ${g.text} · ${Math.min(g.n, tally[g.kind] ?? 0)} / ${g.n} · find tracks with B` : 'Hunt: all goals done · free hunt';
         if (list.style.display !== 'none') list.textContent = `trophies (${trophies.length})\n` + (trophies.map(t => `${t.kind}${t.male ? ' ♂' : ''}${t.young ? ' young' : ''} · ${t.mass} kg · ${t.distance} m`).join('\n') || 'none yet');
     });
     hud.line = () => `${fauna ? fauna.kills : 0} down · ${fauna ? fauna.sim.animals.filter(a => a.alive && !a.preset.farm).length : 0} animals${newsTime > 0 ? '\n' + news : ''}`;

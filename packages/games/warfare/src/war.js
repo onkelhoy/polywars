@@ -27,6 +27,10 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     // online: the other players are allies the bots see too (host side)
     const mates = () => [...(link?.others ?? new Map())].map(([id, o]) => ({ id, team: 'allies', at: o.at, alive: !o.dead, eye: 1.65 }));
     const guest = link && !link.host;
+    // kill feed (12.9): who shot whom with what; `api.onkill({ killer, victim, weapon, killerTeam, victimTeam, you })`, `api.onnews(text)`
+    let onkill, onnews, myKiller;
+    const GUN = { axis: 'Kar98k', allies: 'M1 Garand' };
+    const botName = b => `${b.team === 'axis' ? 'Axis' : 'Allied'} soldier ${b.id}`;
     const bullets = new Bullets((from, to) => shots(from, to), 2);
     const bots = new Bots({
         ground, colliders, clear: (from, to) => !shots(from, to), skill: setup.skill ?? .5,
@@ -48,7 +52,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     towns.forEach((t, i) => areas.push({ name: `town ${String.fromCharCode(65 + i)}`, x: t.x, z: t.z, r: Math.max(40, Math.min(90, t.radius * .5)), owner: i < 1 ? 'allies' : 'axis' }));
     const tickets = { axis: TICKETS, allies: TICKETS };
     let result, news = '', newsTime = 0, bleed = 0;
-    const say = text => { news = text; newsTime = 6; };
+    const say = text => { news = text; newsTime = 6; onnews?.(text); };
     const other = t => t === 'axis' ? 'allies' : 'axis';
     const inside = (a, f) => Math.hypot(f[0] - a.x, f[2] - a.z) < a.r;
     const held = t => areas.filter(a => a.owner === t);
@@ -94,7 +98,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
             position: g.position, rotation: g.rotation, local: g.local, velocity: [p[0] * .6 + r(), p[1] * .3 + .8, p[2] * .6 + r()], angularVelocity: [r() * 6, r() * 4, r() * 8], friction: .9, restitution: .1, data: b });
     };
     const rifleMatrix = new Float32Array(16);
-    bots.ondeath = b => { b.diedAt = clock(); b.fallFront = Math.random() < .4; fall(b, b.push); if (link?.host) link.send('botdeath', { bot: b.id, push: b.push ?? [0, 0, 0] }); if (!guest) tickets[b.team] = Math.max(0, tickets[b.team] - 1); };
+    bots.ondeath = b => { onkill?.({ killer: b.by?.name, killerTeam: b.by?.team, weapon: b.by?.weapon, victim: botName(b), victimTeam: b.team, you: b.by?.name === 'you' }); b.diedAt = clock(); b.fallFront = Math.random() < .4; fall(b, b.push); if (link?.host) link.send('botdeath', { bot: b.id, push: b.push ?? [0, 0, 0] }); if (!guest) tickets[b.team] = Math.max(0, tickets[b.team] - 1); };
     let wasDead = false;
 
     // a jeep with a crew (driver + gunner) on a loop round the outpost: chases you when it spots you
@@ -129,7 +133,9 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         newsTime -= dt;
         if (result) return;
         // the player's death costs a ticket
+        if (hurt.health.dead && !wasDead) onkill?.({ killer: myKiller?.name, killerTeam: myKiller?.team, weapon: myKiller?.weapon, victim: 'you', victimTeam: 'allies', you: true });
         if (hurt.health.dead && !wasDead && !guest) tickets.allies = Math.max(0, tickets.allies - 1);
+        if (!hurt.health.dead && wasDead) myKiller = undefined;
         wasDead = hurt.health.dead;
         if (guest) { if (tickets.axis <= 0 || tickets.allies <= 0) result = tickets.axis <= 0 ? 'allies' : 'axis'; return; }
         hold(dt);
@@ -164,6 +170,10 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     }
     const api = {
         bots, post, motor, areas, tickets, looks: sides,
+        /** fn({ killer, victim, weapon, killerTeam, victimTeam, you }) on every death (kill feed) */
+        set onkill(fn) { onkill = fn; },
+        /** fn(text) on front news (an area taken, the round won) */
+        set onnews(fn) { onnews = fn; },
         /** the winning side once the round is over */
         get result() { return result; },
         /** host: areas + tickets for the guests */
@@ -188,6 +198,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
             const v = bullet.velocity, sp = Math.hypot(...v), mass = bullet.data?.mass ?? .0115;
             const damage = .5 * mass * sp * sp / 30;
             shove(p.bot, v, damage * 30);
+            if (p.bot.state !== 'dead') p.bot.by = { name: 'you', team: 'allies', weapon: player.gun?.spec?.name };
             if (guest) link.toHost('bothit', { bot: p.bot.id, zone: p.zone, damage, push: p.bot.push });
             else bots.hit(p.bot, p.zone, damage);
         },
@@ -227,7 +238,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
                 const k = Math.min(14, Math.sqrt(power) / 40 / r);
                 b.push = [d[0] / r * k, d[1] / r * k + k * .6, d[2] / r * k];
                 if (b.doll) { b.doll.doll.moving(b.push); b.dollAge = 0; }
-                else if (!guest) bots.hit(b, 'torso', power / 2000 / (r * r));
+                else if (!guest) { if (b.state !== 'dead') b.by = { name: 'blast', weapon: 'explosion' }; bots.hit(b, 'torso', power / 2000 / (r * r)); }
             }
         },
         update(dt) {
@@ -240,9 +251,10 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
             bullets.list.forEach((b, i) => {
                 if (b.through) return;
                 const from = before[i] ?? b.position, sp = Math.hypot(...b.velocity), j = .5 * ROUND.mass * sp * sp;
-                if (b.data?.bot?.team !== 'allies' && hurt.round(from, b.position, j)) { b.through = true; return; }
+                const by = b.data?.bot ? { name: botName(b.data.bot), team: b.data.bot.team, weapon: GUN[b.data.bot.team] } : undefined;
+                if (b.data?.bot?.team !== 'allies' && hurt.round(from, b.position, j)) { b.through = true; if (!hurt.health.dead || !myKiller) myKiller = by; return; }
                 const p = bots.pierce(from, b.position);
-                if (p && p.bot !== b.data?.bot) { b.through = true; if (!guest) { shove(p.bot, b.velocity, j); bots.hit(p.bot, p.zone, j / 30); } }
+                if (p && p.bot !== b.data?.bot) { b.through = true; if (p.bot.state !== 'dead' && by) p.bot.by = by; if (!guest) { shove(p.bot, b.velocity, j); bots.hit(p.bot, p.zone, j / 30); } }
             });
             // guests too: the host's cuts / bleeding (snapshot) fly off and drip here
             wounds(dt);
