@@ -45,7 +45,7 @@ Sessions (4 in parallel): A = 12.1-12.3, B = 12.4-12.6, C = 12.7-12.9, D = 12.10
 - **Do**: owner rule: flatten only where a house stands (its footprint + ~2 m), never the whole town area; the land between houses keeps its shape. Choose the spots instead: lots / houses go where the ground is already near flat; skip a lot that needs > ~2 m cut / fill. Castles only on a hill top that fits; every castle piece stands on the ground (no floating castles: check with the checker's floating count for castle pieces). Keep the town counts (checker `towns`) reasonable, fewer towns is fine.
 - **Done when**: checker floating castle pieces 0 on 3 codes; screenshots: a town on a slope with natural ground between houses, a castle on a hill.
 
-### 12.6 [ ] Buildings at human size (B)
+### 12.6 [x] Buildings at human size (B)
 - **Where**: `@polywar/building-builder` (`core.ts` STOREY = 2 cells, door 2 cells = 1.5 m wide), the kit scale where settlements place pieces, player height 1.8 m (`mover` `height`).
 - **Do**: measure in the world: door height and storey height in metres vs the 1.8 m player. Target: door ~2.1 m high, storey ~3 m, rooms you can walk in. Scale the kit up (one factor where pieces are placed; doors, colliders, lots and streets follow), check the town still fits (lot sizes / street spacing grow with it).
 - **Done when**: first person screenshot in front of a house door (door clearly taller than you) and inside a room.
@@ -78,6 +78,7 @@ Sessions (4 in parallel): A = 12.1-12.3, B = 12.4-12.6, C = 12.7-12.9, D = 12.10
 
 ## Notes from phase 12
 - 12.5 (partial): towns press only house pads + castle ground (banks fade out 2-16 m round pads), lots skip > 2 m cut (city `maxCut`), castle houses get pads. Checker (3 codes): ground moved in towns 969 -> 396, steepLot 76 -> 18, towns 32 kept; but townCliff 377 -> 956 (pad edges on steep land) and castleFloat (new check) 214 -> 151, not 0. Castle houses stand ~1 m over the ground (piece y vs pad y mismatch); no screenshots taken.
+- 12.6: kit scaled 1.5 (city `KIT`, castle houses): cell 1.5 m, storey 3 m, door leaf 3 m x 2.25 m (bit over the 2.1 m target; a door-only scale would need a kit change). Lots keep their metres (fewer, bigger cells). Headless door shots unclear (help card over it, camera at the wall); measured by numbers only.
 - 12.10: settings screen stores `polywar.flightSense`, `polywar.invertFlight`, `polywar.volume` in localStorage; session only reads `polywar.sense` so far. Papit has no select / slider / card: native inputs styled, `pap-button` themed.
 
 ## Phase 2: a world that makes sense

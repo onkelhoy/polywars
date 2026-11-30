@@ -9,6 +9,8 @@ import type { CityArea, CityEdit, CityKind, CityLayout, CityOptions, CitySize, G
 
 export const CITY_SIZES = ["hamlet", "village", "town", "city"] as const;
 export const CITY_KINDS = ["whole", "centre", "oldtown", "village"] as const;
+/** kit scale: one building-builder cell in metres (cell 1 -> storey 3 m, door ~2.1 m) */
+export const KIT = 1.5;
 export const CITY_DEFAULTS: CityOptions = { seed: 1, size: "town", kind: "whole", farms: true, skip: [], walls: "auto", wallStep: 13, wallGate: 24.6, avoid: [], streets: [], maxSlope: .28, maxCut: 2 };
 /** walls per size when "auto": villages open, towns one ring, cities an old inner ring + an outer one */
 const AUTO_WALLS: Record<CitySize, number> = { hamlet: 0, village: 0, town: 1, city: 2 };
@@ -264,7 +266,9 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     const distC = (x: number, z: number) => Math.hypot(x - cx, z - cz) / R;
 
     /** a kit building: exactly w x d (walls), local +Z (front) toward yaw; sides: +X, front, -X, back (see building-builder SideRole) */
-    function house(x: number, z: number, y: number, yaw: number, w: number, d: number, floors: number, rich: number, r: Random, extra: Partial<Settings> = {}, paint?: number) {
+    function house(x: number, z: number, y: number, yaw: number, wm: number, dm: number, floors: number, rich: number, r: Random, extra: Partial<Settings> = {}, paint?: number) {
+        // lot metres -> kit cells (a cell is KIT m: storeys 3 m, doors over head height)
+        const w = Math.max(3, Math.round(wm / KIT)), d = Math.max(3, Math.round(dm / KIT));
         const b = building({
             ...HOUSE, width: [w, w], depth: [d, d], floors: [floors, floors], shape: "rect", exact: true,
             windmill: "off", waterwheel: "off", tunnel: "off", ground: "off", props: "off",
@@ -272,10 +276,10 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
             chimney: rich > .4 ? "on" : "random", jetty: floors > 1 ? "random" : "off", balcony: rich > .6 ? "random" : "off", awning: "off",
             windows: rich > .7 ? "Rounded" : rich < .3 ? "Single" : "random", ...extra,
         }, r.uint() >>> 0);
-        const m = mul(place(x, y, z, yaw), place(-(w - 1) / 2, 0, -(d - 1) / 2));
+        const m = mul(place(x, y, z, yaw, KIT), place(-(w - 1) / 2, 0, -(d - 1) / 2));
         for (const p of b.pieces) pieces.push({ piece: kit(p.piece), matrix: mul(m, p.matrix), paint });
         for (const p of b.standin) standins.push({ piece: VILLAGE + p.piece, matrix: mul(m, p.matrix), paint });
-        return { b, m };
+        return { b, m, w, d };
     }
     const local = (x: number, z: number, yaw: number, u: number, v: number): [number, number] => {
         const r = yaw * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
@@ -435,7 +439,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
         sides[ahead] = role(q.next); sides[behind] = role(q.prev);
         const palette = q.rich > .65 ? RICH : q.rich < .3 ? POOR : MID;
         const tunnel = q.dens > .5 && q.w >= 6 && q.floors >= 2 && hr.chance(.15);
-        const { b, m } = house(q.p.x, q.p.z, q.y, q.p.yaw, q.w, q.d, q.floors, q.rich, hr, {
+        const { b, m, w: cw, d: cd } = house(q.p.x, q.p.z, q.y, q.p.yaw, q.w, q.d, q.floors, q.rich, hr, {
             sides, ridge: q.gable ? "gable" : "along", awning: q.use === "shop" ? "on" : "off", tunnel: tunnel ? "on" : "off",
             jetty: q.floors > 1 && q.dens > .4 ? "random" : "off", roof: q.rich > .7 ? "random" : "Straight",
         }, palette[hr.int(0, palette.length)]);
@@ -443,8 +447,8 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
         if (b.features.tunnel)
         {
             // the passage, front to back, in building cells: x = w - 1.5 - tunnelAt
-            const ti = b.features.tunnelAt as number, xc = q.w - 1.5 - ti, at = (zc: number): [number, number] => [m[0] * xc + m[8] * zc + m[12], m[2] * xc + m[10] * zc + m[14]];
-            passages.push([at(q.d + .5), at(-1.5)]);
+            const ti = b.features.tunnelAt as number, xc = cw - 1.5 - ti, at = (zc: number): [number, number] => [m[0] * xc + m[8] * zc + m[12], m[2] * xc + m[10] * zc + m[14]];
+            passages.push([at(cd + .5), at(-1.5)]);
         }
         dress(q.p, q.w, q.d, q.y, q.use, q.rich, q.dens, q.s, hr);
     }

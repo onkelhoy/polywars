@@ -256,12 +256,14 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     // ---- areas: q.side = which side of the street; "in" = -side (toward the street), "out" = +side ----
     function yOf(q: Slot) { return h(...at(q.u, q.v)); }
     function house(u: number, v: number, faceU: number, faceV: number, w: number, d: number, r: Random) {
-        const [x, z] = at(u, v), y = h(x, z), deg = toward(faceU, faceV);
+        const [x, z] = at(u, v), y = h(x, z), deg = toward(faceU, faceV), K = 1.5, wm = w, dm = d;
+        // kit cells of K m (human size: storeys 3 m)
+        w = Math.max(3, Math.round(wm / K)); d = Math.max(3, Math.round(dm / K));
         const b = building({ ...HOUSE, width: [w, w], depth: [d, d], floors: [2, 3], windmill: "off", waterwheel: "off", tunnel: "off", props: "off", ground: "off" }, r.uint() >>> 0);
-        const m = mul(place(x, y, z, deg), place(-(w - 1) / 2, 0, -(d - 1) / 2));
+        const m = mul(place(x, y, z, deg, K), place(-(w - 1) / 2, 0, -(d - 1) / 2));
         for (const p of b.pieces) pieces.push({ piece: villagePiece(p.piece), matrix: mul(m, p.matrix) });
         // its pad (footprint + 1 m): the house stands on the ground, the land round it keeps its shape
-        { const r = deg * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), hw = w / 2 + 1, hd = d / 2 + 1;
+        { const r = deg * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), hw = wm / 2 + 1, hd = dm / 2 + 1;
           flatPoly([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([a, e]) => [x + c * a + sn * e, z - sn * a + c * e] as [number, number]), y, 2); }
     }
     /** a row of houses along v at `u`, fronts toward faceU */
