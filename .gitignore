@@ -25,3 +25,4 @@ __pycache__/
 assets/.orig/
 *.before-parts.blend
 dist
+*.bak.blend
