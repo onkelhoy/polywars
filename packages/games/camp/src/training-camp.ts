@@ -1,6 +1,6 @@
 import { castBox, castGround, nearest, type Cast, type Hit } from "@polywar/ballistics";
 import { Lanes } from "./lanes";
-import type { RangeData, Solid, Stand, Target, Vec3 } from "./types";
+import type { RangeData, Solid, Stand, Target, Point3 } from "./types";
 
 const CELL = 4;
 const key = (i: number, j: number) => i * 65536 + j;
@@ -16,7 +16,7 @@ export class TrainingCamp {
     readonly solids: Solid[];
     readonly targets: Target[];
     readonly stands: Stand[];
-    readonly spawn: Vec3;
+    readonly spawn: Point3;
     /** solids per CELL x CELL column */
     private grid = new Map<number, Solid[]>();
     private targetOf = new Map<string, Target>();
@@ -115,7 +115,7 @@ export class TrainingCamp {
     slide(dt: number) {
         return this.lanes.update(dt).map(({ lane, dz }) => {
             const target = this.targetOf.get(`Lane Target.L${lane.lane}`);
-            const box = target && { min: [...target.min] as Vec3, max: [...target.max] as Vec3 };
+            const box = target && { min: [...target.min] as Point3, max: [...target.max] as Point3 };
             for (const s of this.moving) if (lane.names.includes(s.name)) { s.min[2] += dz; s.max[2] += dz; }
             if (target)
             {
@@ -127,7 +127,7 @@ export class TrainingCamp {
     }
 
     /** ground triangles per cell (the ground is a big mesh) */
-    private groundGrid = new Map<number, [Vec3, Vec3, Vec3][]>();
+    private groundGrid = new Map<number, [Point3, Point3, Point3][]>();
 
     /** the ground's height at x / z (highest triangle there, at or under `below`: inside a bunker the floor, not its earth roof), 0 off it */
     /** a host's change to the ground height (craters), added to the model's ground */
@@ -162,7 +162,7 @@ export class TrainingCamp {
     };
 
     /** solids whose cells the segment's box touches */
-    private near(from: Vec3, to: Vec3) {
+    private near(from: Point3, to: Point3) {
         const i0 = Math.floor(Math.min(from[0], to[0]) / CELL), i1 = Math.floor(Math.max(from[0], to[0]) / CELL);
         const j0 = Math.floor(Math.min(from[2], to[2]) / CELL), j1 = Math.floor(Math.max(from[2], to[2]) / CELL);
         if ((i1 - i0 + 1) * (j1 - j0 + 1) > 256) return this.solids;
@@ -190,7 +190,7 @@ export class TrainingCamp {
     );
 
     /** what a case lands on at a point: the box under it, else the ground */
-    surface = ([x, y, z]: Vec3) => {
+    surface = ([x, y, z]: Point3) => {
         const s = this.colliders(x, z).find(s => x >= s.min[0] - .05 && x <= s.max[0] + .05 && z >= s.min[2] - .05 && z <= s.max[2] + .05 && y >= s.max[1] - .1 && y <= s.max[1] + .3);
         return s ? (s.surface === "flesh" ? "dirt" : s.surface) : "stone";
     };

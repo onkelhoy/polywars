@@ -1,5 +1,5 @@
 import { Vector3, type VectorValue } from "@papit/vector";
-import type { RangeData, Vec3 } from "./types";
+import type { RangeData, Point3 } from "./types";
 
 /** where a lane's carrier stops, m from the firing line (range.json `stops` wins) */
 export const STOPS = [10, 25, 50, 75, 100];
@@ -14,7 +14,7 @@ export type Lane = {
     /** how far it has slid from the first stop, m (down the range = -z) */
     offset: number;
     /** the paper target's box at the first stop */
-    target?: { min: Vec3; max: Vec3 };
+    target?: { min: Point3; max: Point3 };
 };
 
 /** slide speed, m/s */
