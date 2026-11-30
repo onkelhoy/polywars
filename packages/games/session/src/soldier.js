@@ -59,6 +59,41 @@ export async function soldier(gl, characterUrl, gunId) {
         }
         return Math.max(0, lowest() - was);
     };
+    /**
+     * foot planting: each foot moved by the ground under it (world y - feet y), the body dropped by the lowest; CCD on
+     * thigh + shin, the foot keeps its world rotation. Returns the drop (m, world).
+     */
+    const legs = skin && ['L', 'R'].map(s2 => ['thigh', 'shin', 'foot'].map(n => skin.armature.find(`${n}.${s2}`))).filter(l => l.every(Boolean));
+    const turnWorld = (bone, q) => {
+        const world = Quaternion.multiplyInto(Quaternion.identity, q, bone.worldRotation);
+        Quaternion.multiplyInto(bone.rotation, bone.parent?.worldRotation.clone.conjugate() ?? Quaternion.identity, world);
+        bone.update();
+    };
+    const plant = (toWorld, ground, f) => {
+        if (!legs?.length) return 0;
+        const scale = m.skeletonMatrix?.[5] ?? 1;
+        const dys = legs.map(([, , foot]) => {
+            const w = toWorld(foot.head), g = ground(w[0], w[2]);
+            return Number.isFinite(g) ? Math.max(-.45, Math.min(.45, g - f[1])) : 0;
+        });
+        const drop = Math.min(0, ...dys);
+        legs.forEach(([thigh, shin, foot], i) => {
+            const lift = (dys[i] - drop) / scale;
+            if (lift < 1e-3) return;
+            const keep = foot.worldRotation.clone;
+            const target = [foot.head[0], foot.head[1] + lift, foot.head[2]];
+            for (let k = 0; k < 4; k++) for (const b of [shin, thigh]) {
+                const a = [foot.head[0] - b.head[0], foot.head[1] - b.head[1], foot.head[2] - b.head[2]];
+                const t = [target[0] - b.head[0], target[1] - b.head[1], target[2] - b.head[2]];
+                if (Math.hypot(...a) < 1e-4 || Math.hypot(...t) < 1e-4) continue;
+                const na = Math.hypot(...a), nt = Math.hypot(...t);
+                turnWorld(b, Quaternion.fromTo(a.map(x => x / na), t.map(x => x / nt)));
+            }
+            Quaternion.multiplyInto(foot.rotation, foot.parent.worldRotation.clone.conjugate(), keep);
+            foot.update();
+        });
+        return -drop;
+    };
     const clip = k => CLIPS[k].find(n => m.animation(n));
     const anim = k => { const n = clip(k); return n && m.animation(n); };
     const A = Object.fromEntries(Object.keys(CLIPS).map(k => [k, anim(k)]));
@@ -205,7 +240,18 @@ export async function soldier(gl, characterUrl, gunId) {
             }
             if (!dead && lost) { for (const side of ['L', 'R']) if (lost[`arm${side}`]) dangle(side, (gait?.idle ?? 0) + (side === 'L' ? 1 : 0)); skin?.update(); }
             hide(lost);
-            const c = Math.cos(yaw), s = Math.sin(yaw), sq = 1, fy = f[1] - drop;
+            const c = Math.cos(yaw), s = Math.sin(yaw), sq = 1;
+            // feet on uneven ground (alive, standing, near the eye if given)
+            const ground = arguments[3]?.ground, eye = arguments[3]?.eye;
+            let sink = 0;
+            if (skin && ground && !dead && !ducked && (!eye || Math.hypot(eye[0] - f[0], eye[2] - f[2]) < 40)) {
+                const k = m.skeletonMatrix?.[5] ?? 1;
+                // skin space -> world: model turned by pi round y, then yaw (as drawn below)
+                const toWorld = p => [f[0] + (-c * p[0] - s * p[2]) * k, f[1] + p[1] * k, f[2] + (s * p[0] - c * p[2]) * k];
+                sink = plant(toWorld, ground, f);
+                skin.update();
+            }
+            const fy = f[1] - drop - sink;
             // the model faces +z: turned by pi (dead: on its back)
             m.draw(renderer, Matrix4.create(dead && !fall ? [-c, 0, s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [-c, 0, s, 0, 0, sq, 0, 0, -s, 0, -c, 0, f[0], fy, f[2], 1]));
             if (!gunOff) gun?.draw(renderer, Matrix4.create([c, 0, -s, 0, 0, sq, 0, 0, s, 0, c, 0, f[0], free ? f[1] : fy, f[2], 1]).multiply(free ? Matrix4.create(DROPPED) : carry));
