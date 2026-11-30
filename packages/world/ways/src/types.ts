@@ -15,6 +15,8 @@ export type WaysInput = {
     wet?: (x: number, z: number) => boolean;
     /** water surface height at a wet spot */
     surface?: (x: number, z: number) => number;
+    /** street width cap (m) at (x, z), e.g. inside a town ring (none: the road's own width) */
+    street?: (x: number, z: number) => number | undefined;
     /** debug (the world checker): every piece built is also pushed here: `kind` surface / pad / bridge / portal / track / steps / boardwalk, `id` its road (pad: junction) */
     parts?: { kind: string; id: number; mesh: Mesh }[];
 };

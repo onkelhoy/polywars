@@ -346,7 +346,7 @@ export function buildWays(input: WaysInput, styles: Record<string, ClassStyle> =
                 const pts = part.map(([x, y, z]) => [x, (mouths.some(m => Math.hypot(m[0] - x, m[1] - z) < 16) ? y : Math.max(y, ground(x, z))) + style.lift, z] as Vec3);
                 if (rail) lay(pts);
                 else if (!style.profile && road.class === "path") { if (!far) stairs(part, road.width); }
-                else if (style.profile) add("surface", road.id, sweep(pts, { width: road.width, profile: style.profile, bank: { max: .015, gain: 4 }, step: style.step * coarse, bands: far ? undefined : style.bands, caps: true }));
+                else if (style.profile) add("surface", road.id, sweep(pts, { width: input.street ? pts.map(([x, , z]) => Math.min(road.width, input.street!(x, z) ?? Infinity)) : road.width, profile: style.profile, bank: { max: .015, gain: 4 }, step: style.step * coarse, bands: far ? undefined : style.bands, caps: true }));
             };
             if (!trail || !input.wet) { surface(raw); continue; }
             // trails over wet ground: boardwalk runs

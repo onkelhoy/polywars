@@ -30,6 +30,8 @@ import type { ScatterBatch } from "@polywar/scatter";
 import { merge, type Vec3 } from "@polywar/sweep";
 import type { Mesh } from "@papit/game-mesh";
 
+/** road width inside a town ring (m): a highway narrows to a street */
+const STREET = 5.5;
 /** ways / fences cut into tiles of this many metres (culled, lod picked per tile) */
 const TILE = 192;
 /** tiles further than this (metres, eye to tile edge) draw their far lod; fences none past `FENCE_FAR` */
@@ -330,12 +332,12 @@ export class World {
         this.terrain.material.paths(null);
         const r = this.roads.roads;
         if (!r) return;
-        const w = buildWays({ roads: r.network.roads, junctions: r.network.junctions, ground: (x, z) => this.terrain.groundAt(x, z), wet: (x, z) => this.wetAt(x, z), surface: (x, z) => this.surfaceAt(x, z) });
+        const w = buildWays({ roads: r.network.roads, junctions: r.network.junctions, ground: (x, z) => this.terrain.groundAt(x, z), wet: (x, z) => this.wetAt(x, z), surface: (x, z) => this.surfaceAt(x, z), street: (x, z) => this.settlements.some(t => Math.hypot(t.x - x, t.z - z) < t.radius) ? STREET : undefined });
         // lanes / paths are painted onto the ground (no mesh)
         const d = this.terrain.data;
         if (d) this.terrain.material.paths(this.farmPaint(groundPaint(r.network.roads, d.size, PAINT[this.v.quality])));
         this.structures = w.structures;
-        const far = buildWays({ roads: r.network.roads, junctions: r.network.junctions, ground: (x, z) => this.terrain.groundAt(x, z), wet: (x, z) => this.wetAt(x, z), surface: (x, z) => this.surfaceAt(x, z) }, undefined, 1);
+        const far = buildWays({ roads: r.network.roads, junctions: r.network.junctions, ground: (x, z) => this.terrain.groundAt(x, z), wet: (x, z) => this.wetAt(x, z), surface: (x, z) => this.surfaceAt(x, z), street: (x, z) => this.settlements.some(t => Math.hypot(t.x - x, t.z - z) < t.radius) ? STREET : undefined }, undefined, 1);
         this.wayTiles = this.tile([w.mesh, far.mesh]);
         this.tunnelTiles = w.inside ? this.tile([w.inside]) : [];
         if (w.sleepers.count) this.builtBatches.push({ model: SLEEPER_MODEL, kind: "sleeper", ...w.sleepers });
