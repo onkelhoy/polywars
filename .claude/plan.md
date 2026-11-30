@@ -70,6 +70,8 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - **Village prop lods**: bake them (command in "Notes from phase 2").
 - **Rail grade**: ~150 rail sections > 3% because `ways` lifts the track onto ground raised by town / farm presses (pulling the ground back down made cliffs worse). Fix in `ways`: rail keeps its graded bed (cut / bank the ground to the bed near the track instead of lifting the track). See "Notes from phase 2".
 - **Rail in the session view**: screenshot a mode page (explore) near a station, rail + station must show.
+- **Town streets**: a road keeps one width end to end, so a 7 m highway stays 7 m through a town: narrow it to street width (5.5 m) inside the town ring. Screenshot a town crossing (top down + walk): must look like a street.
+- **Removed lanes**: dead-end lanes dropped in 2.6 still leave a faint cut line in the ground: drop them before the ground is carved.
 - **Done when**: each checked headless once, committed.
 
 ---
