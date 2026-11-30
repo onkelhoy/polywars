@@ -1,5 +1,5 @@
 import { Vector3 } from "@papit/vector";
-import type { Target, Vec3 } from "./types";
+import type { Target, Point3 } from "./types";
 
 /** what we need of a `@papit/rigidbody` body */
 type Body = {
@@ -28,7 +28,7 @@ export function bodyTargets(world: World): Target[] {
         out.push({
             position: body.position, mass: 1 / body.inverseMass,
             size: Math.max(max.x - min.x, max.y - min.y, max.z - min.z) * .5,
-            push(v: Vec3, spin: Vec3) {
+            push(v: Point3, spin: Point3) {
                 body.wake();
                 body.velocity.x += v[0]; body.velocity.y += v[1]; body.velocity.z += v[2];
                 body.angularVelocity.x += spin[0]; body.angularVelocity.y += spin[1]; body.angularVelocity.z += spin[2];
@@ -44,7 +44,7 @@ export function bodyTargets(world: World): Target[] {
  * round), something that moves lets `prop` through (default .45: a jeep shields you a bit, and gets pushed itself).
  */
 export function worldCover(world: World, wall = .15, prop = .45) {
-    return (from: Vec3, to: Vec3, target: Target) => {
+    return (from: Point3, to: Point3, target: Target) => {
         const self = (target as Target & { body?: Body }).body;
         // aim a little over the ground on both ends
         const a = { x: from[0], y: from[1] + .3, z: from[2] }, b = { x: to[0], y: to[1], z: to[2] };

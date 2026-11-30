@@ -1,4 +1,4 @@
-import type { Vec3 } from "./types";
+import type { Point3 } from "./types";
 
 export type KnockdownSetting = {
     /** shell shock 0..1 (`shellShock(kPa)`) from which you go down (default .2) */
@@ -47,10 +47,10 @@ export class Knockdown {
     /** 0..1 after getting up: still dazed (hunched, swaying, slow), fades */
     groggy = 0;
     /** unit, level: the way you fell */
-    direction: Vec3 = [0, 0, 1];
+    direction: Point3 = [0, 0, 1];
     /** on the back (rolls over to get up) */
     back = false;
-    ondown?: (direction: Vec3, shock: number) => void;
+    ondown?: (direction: Point3, shock: number) => void;
     /** the eyes opened after a blink (from landing on): clear some of the daze here (`Daze.clear`) */
     onblink?: () => void;
     /** s since landing */

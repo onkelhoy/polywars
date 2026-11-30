@@ -1,5 +1,5 @@
 import { Vector3 } from "@papit/vector";
-import type { BlastForceSetting, Front, Target, Vec3 } from "./types";
+import type { BlastForceSetting, Front, Target, Point3 } from "./types";
 
 const SOUND = 343;
 
@@ -12,7 +12,7 @@ class PlainFront implements Front {
     pressure(radius = this.radius) { const z = Math.max(.3, radius / this.scale); return 84 / z + 270 / z ** 2 + 700 / z ** 3; }
 }
 
-type Live = { at: Vec3; power: number; scale: number; front: Front; left: { target: Target; distance: number }[]; age: number };
+type Live = { at: Point3; power: number; scale: number; front: Front; left: { target: Target; distance: number }[]; age: number };
 
 /**
  * A blast's push. The front goes out; when it reaches a target, the target gets an impulse from the
@@ -30,7 +30,7 @@ export class BlastForce {
 
     /** `power` kg TNT at `at` */
     blast(at: ArrayLike<number>, power: number) {
-        const p: Vec3 = [at[0], at[1], at[2]], front = this.setting.front?.(power) ?? new PlainFront(power), scale = Math.cbrt(power);
+        const p: Point3 = [at[0], at[1], at[2]], front = this.setting.front?.(power) ?? new PlainFront(power), scale = Math.cbrt(power);
         const left: Live["left"] = [];
         // only what it can still move: past ~40 scaled metres it is a breeze
         const reach = 40 * scale;
@@ -56,7 +56,7 @@ export class BlastForce {
 
     private hit(b: Live, target: Target) {
         const q = target.position, size = Math.max(.05, target.size), strength = this.setting.strength ?? 2;
-        const to: Vec3 = [q.x, q.y, q.z];
+        const to: Point3 = [q.x, q.y, q.z];
         const distance = Math.max(size, Math.hypot(q.x - b.at[0], q.y - b.at[1], q.z - b.at[2]));
         const cover = Math.max(0, Math.min(1, this.setting.cover?.(b.at, to, target) ?? 1));
         if (cover <= 0) return;
@@ -79,8 +79,8 @@ export class BlastForce {
      * Gust at `at` now, m/s: a hard push out as the front passes, then a weaker pull back (the vacuum).
      * Feed grass, smoke wind, loose cloth.
      */
-    wind(at: ArrayLike<number>): Vec3 {
-        const out: Vec3 = [0, 0, 0];
+    wind(at: ArrayLike<number>): Point3 {
+        const out: Point3 = [0, 0, 0];
         for (const b of this.blasts)
         {
             const dx = at[0] - b.at[0], dz = at[2] - b.at[2], h = Math.hypot(dx, dz);

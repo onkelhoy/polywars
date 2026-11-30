@@ -3,7 +3,7 @@ import type { Layer } from "@polywar/smoke";
 import { Vector3 } from "@papit/vector";
 import { ShockFront } from "./front";
 import { icosahedron, icosahedronBary, ring, spike } from "./meshes";
-import type { Blast, Colour, ExplodeOptions, ExplosionLook, ExplosionSetting, FlashLight, SmokeLike, Vec3, View } from "./types";
+import type { Blast, Colour, ExplodeOptions, ExplosionLook, ExplosionSetting, FlashLight, SmokeLike, Point3, View } from "./types";
 
 // hot instance: a xyz radius | tint rgb heat (<0 lit solid, >1.5 white) | stretch xyz seed
 const HOT = 12;
@@ -148,7 +148,7 @@ type Live = Blast & {
     shock: ShockFront; fire: number[][]; spikes: number[][]; dust: Colour; kicked: number; stages: Set<string>;
     fireLife: number; fireball: number; surge: number;
 };
-type Chunk = { p: Vec3; v: Vec3; r: number; seed: number; trail?: { position: Vec3; rate: number; stop(): void }; landed: number; spin: number };
+type Chunk = { p: Point3; v: Point3; r: number; seed: number; trail?: { position: Point3; rate: number; stop(): void }; landed: number; spin: number };
 
 let count = 0;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -187,7 +187,7 @@ export class Explosion {
      * Real chunks for the host to throw (a physics debris system, `@polywar/debris`): called per clod / stone with
      * where, m/s and size m. On the ground they go out sideways (a ground blast is side heavy), off a wall along it.
      */
-    ondebris?: (position: Vec3, velocity: Vec3, size: number, blast: Blast) => void;
+    ondebris?: (position: Point3, velocity: Point3, size: number, blast: Blast) => void;
     readonly blasts: Live[] = [];
     private chunks: Chunk[] = [];
     /** black streaks: grit and small stones, x y z vx vy vz age life */
@@ -282,7 +282,7 @@ export class Explosion {
     explode(at: ArrayLike<number>, options: ExplodeOptions = {}): Blast {
         const power = Math.max(.01, options.power ?? 5), s = Math.cbrt(power), slow = Math.sqrt(s);
         const lw = Math.log10(power);
-        const position: Vec3 = [at[0], at[1], at[2]];
+        const position: Point3 = [at[0], at[1], at[2]];
         // which way it blows: the surface normal, leaned along the bounce of whatever hit
         const sn = options.normal ? new Vector3(options.normal[0], options.normal[1], options.normal[2]).normalize() : new Vector3(0, 1, 0);
         const axis = new Vector3(sn.x, sn.y, sn.z);
@@ -344,7 +344,7 @@ export class Explosion {
      * A scorch on the ground: a ragged low poly burn (dark middle, a lighter churned rim, a few dark rays out),
      * following the ground. Cheap: one buffer for all marks, rebuilt when one is added.
      */
-    private mark(at: Vec3, s: number) {
+    private mark(at: Point3, s: number) {
         if (this.maxMarks <= 0) return;
         const radius = 1.3 * s, n = 14, burn = this.look.char, soil = mix(this.look.dust, this.look.char, .55), tris: number[] = [];
         const y = (x: number, z: number) => this.ground(x, z) + .02 + radius * .002;
@@ -507,7 +507,7 @@ export class Explosion {
                 {
                     const d = new Vector3(jet.x + rand(-.15, .15), jet.y + rand(-.1, .1), jet.z + rand(-.15, .15)).normalize();
                     const v = Math.sqrt(GRAVITY * reach) * rand(.6, 1.15), r = .2 * s ** .7 * rand(.5, 1.3);
-                    const p: Vec3 = [at[0] + d.x * b.fireball * .3, at[1] + b.fireball * .3, at[2] + d.z * b.fireball * .3];
+                    const p: Point3 = [at[0] + d.x * b.fireball * .3, at[1] + b.fireball * .3, at[2] + d.z * b.fireball * .3];
                     const trail = smoke.emitter({ layers: [{ count: 8, direction: [0, 1, 0], spread: .3, speed: [0, .3], life: [6, 10], size: [r * 1.5, r * 7], grow: .4, drag: 1.5, lift: .25, swirl: .3, stretch: .02, colour: mix(L.char, L.smoke, .4), bright: .8, dim: .5 }] }, p);
                     this.chunks.push({ p, v: [d.x * v, d.y * v, d.z * v], r, seed: Math.random() * 100, trail, landed: 0, spin: rand(4, 10) });
                 }

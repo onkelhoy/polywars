@@ -1,12 +1,12 @@
 
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 type Point = { x: number; y: number; z: number };
 export type Colour = [number, number, number];
 
 /** what draws the smoke: `@polywar/smoke`'s `Smoke` fits */
 export type SmokeLike = {
     burst(preset: { layers: any[] }, at: ArrayLike<number>, options?: { scale?: number; colour?: Colour }): void;
-    emitter(preset: { layers: any[] }, at: ArrayLike<number>, options?: { scale?: number }): { position: Vec3; rate: number; stop(): void };
+    emitter(preset: { layers: any[] }, at: ArrayLike<number>, options?: { scale?: number }): { position: Point3; rate: number; stop(): void };
     field(at: ArrayLike<number>, options: { radius: number; height?: number; inward?: number; up?: number; spin?: number; life?: number }): { strength: number; stop(): void };
 };
 
@@ -36,7 +36,7 @@ export type ExplodeOptions = {
 
 /** one explosion going on */
 export type Blast = {
-    position: Vec3;
+    position: Point3;
     power: number;
     /** cube root of power: lengths scale with it */
     scale: number;
@@ -50,7 +50,7 @@ export type Blast = {
     mushroom: number;
     volcano: number;
     /** unit: which way the blast blows out (the normal, leaned by `incoming`) */
-    axis: Vec3;
+    axis: Point3;
     /** on (flat enough) ground: the ground ring, surge and mark */
     grounded: boolean;
     /** the `ExplodeOptions.tag` */
@@ -58,12 +58,12 @@ export type Blast = {
 };
 
 /** a live light for the host's renderer */
-export type FlashLight = { position: Vec3; colour: Colour; intensity: number; range: number };
+export type FlashLight = { position: Point3; colour: Colour; intensity: number; range: number };
 
 /** all live */
 export type ExplosionLook = {
     /** direction to the sun */
-    sun: Vec3;
+    sun: Point3;
     /** shock bubble + ring opacity (0 hides them) */
     shock: number;
     /** how much the shell bends what is behind it (screen fraction, 0 off: no screen copy) */
@@ -98,7 +98,7 @@ export type Target = {
     /** m/s most the push gives it (default none); more than this goes into `hit.over` */
     cap?: number;
     /** hit: Δv m/s and spin rad/s to add, kPa it took */
-    push(velocity: Vec3, spin: Vec3, hit: Hit): void;
+    push(velocity: Point3, spin: Point3, hit: Hit): void;
 };
 
 export type Hit = {
@@ -111,7 +111,7 @@ export type Hit = {
     /** 0..1 how much got through (1 = in the open) */
     cover: number;
     /** unit, from the blast */
-    direction: Vec3;
+    direction: Point3;
     /** m/s past the target's `cap` (0 = none): what knocks a person down instead of throwing them */
     over: number;
 };
@@ -122,7 +122,7 @@ export type BlastForceSetting = {
     /** a front for `power` kg TNT (default: sound speed, Sadovsky pressure) */
     front?: (power: number) => Front;
     /** 0..1 how much of the blast reaches `to` from `from` past walls (default 1) */
-    cover?: (from: Vec3, to: Vec3, target: Target) => number;
+    cover?: (from: Point3, to: Point3, target: Target) => number;
     /** every push, after it is applied (damage is the game's) */
     onhit?: (target: Target, hit: Hit) => void;
     /** impulse multiplier (default 2) */
