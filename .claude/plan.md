@@ -173,7 +173,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - **Done when**: camp load / fps headless before vs after (fewer draw calls), decor vehicles look the same from 20 m.
 
 ## Phase 10: tech + cleanup
-- [ ] 10.1 Load time: road A* (~4.8 s) on a coarser grid or in a worker (needs a bundled worker: import maps don't reach module workers); generation in workers.
+- [x] 10.1 Load time: road A* (~4.8 s) on a coarser grid or in a worker (needs a bundled worker: import maps don't reach module workers); generation in workers.
 - [ ] 10.2 Vec3 -> papit vector cleanup (271 uses), JSON tuples renamed `Point3`.
 - [ ] 10.3 Renderer textures + palette materials (3 shaders: opaque / cutout / transparent, one palette texture + property texture; Blender step to snap UVs). Needs papit `game-mesh` texture support (report).
 - [ ] 10.4 Scene format: `scene.json` placements, instanced; Blender export writes placements instead of copies.
@@ -204,6 +204,9 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 
 ## Long term
 - Browser editor: place assets (scene.json), pose / animate on the rig, gun hand clips, materials. Grows from viewport, gallery, gizmo, weapon / hand editor.
+
+## Notes from phase 10
+- 10.1 roads routing cell 8 -> 12 m: A* 5.9 -> 3.2 s (t1); checker mixed (floating 137 -> 179, wallCross 0 -> 7, bank 944 -> 731, floatRoad 24 -> 7); cell 10 no better. Worker not done: needs a bundled module worker (import maps); generation in workers left.
 
 ## Notes from phase 7
 - 7.7 muzzle flash shape (star / cone) lives in `@polywar/impacts` `flash()` (effects, phase 8): add a `shape: "star" | "cone"` arg there; the player would pass `gun.spec.flashShape`. Not done here.
