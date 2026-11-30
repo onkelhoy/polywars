@@ -56,7 +56,9 @@
     "@polywar/vehicle": "*",
     "@polywar/renderer": "*",
     "@papit/matrix": "*",
-    "@papit/quaternion": "*"
+    "@papit/quaternion": "*",
+    "@polywar/debris": "*",
+    "@papit/rigidbody": "*"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

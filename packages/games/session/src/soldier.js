@@ -133,6 +133,21 @@ export async function soldier(gl, characterUrl, gunId) {
             o.doll = doll; o.dollAge = 0;
             return doll;
         },
+        /**
+         * the rifle as it is carried now (for a loose debris piece when the body dies): world `position` of its centre,
+         * `rotation` quaternion, `local` model -> body, `size` (box)
+         */
+        gunPiece(f, yaw) {
+            if (!gun) return;
+            const c = Math.cos(yaw), s = Math.sin(yaw);
+            const w = Matrix4.create([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, f[0], f[1], f[2], 1]).multiply(carry);
+            const ctr = gun.center, sz = gun.size, v = w.clone.multiply([ctr[0], ctr[1], ctr[2], 1]);
+            const ax = k => { const l = Math.hypot(w[k], w[k + 1], w[k + 2]) || 1; return [w[k] / l, w[k + 1] / l, w[k + 2] / l]; };
+            return { position: [v[0], v[1], v[2]], rotation: quat(ax(0), ax(4), ax(8)), size: sz,
+                local: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -ctr[0], -ctr[1], -ctr[2], 1] };
+        },
+        /** the rifle by its own world matrix (a loose piece) */
+        drawGun(renderer, matrix) { gun?.draw(renderer, Matrix4.create(Array.from(matrix))); },
         /** has the clip (soldier-clips.py) */
         has: k => !!A[k],
         /**
@@ -140,7 +155,7 @@ export async function soldier(gl, characterUrl, gunId) {
          * hurt: s since the last hit (flinch), limp 0..1, died: s since death (fall clip), front: falls forward, aim: 0..1 steady,
          * lost: { armL, legR, footL, ... } severed (hidden from the cut, a cut arm dangles), disarmed: no rifle in the hands (it lies at the feet)
          */
-        draw(renderer, f, yaw, { speed = 0, gait, time = 0, dead = false, ducked = false, hurt, limp = 0, died, front = false, aim = 0, lost, disarmed = false } = {}) {
+        draw(renderer, f, yaw, { speed = 0, gait, time = 0, dead = false, ducked = false, hurt, limp = 0, died, front = false, aim = 0, lost, disarmed = false, gunOff = false } = {}) {
             const c0 = Math.cos(yaw), s0 = Math.sin(yaw);
             if (skin && arguments[3]?.doll) {
                 // limp: the bones follow the ragdoll's points, drawn by its torso; the rifle lies by the right hand
@@ -153,7 +168,7 @@ export async function soldier(gl, characterUrl, gunId) {
                 hide(lost);
                 m.draw(renderer, Matrix4.create(Array.from(doll.body)));
                 const h = doll.doll.at('rHand'), gy = arguments[3].ground?.(h[0], h[2]) ?? h[1];
-                gun?.draw(renderer, Matrix4.create([c0, 0, -s0, 0, 0, 1, 0, 0, s0, 0, c0, 0, h[0], gy, h[2], 1]).multiply(Matrix4.create(DROPPED)));
+                if (!gunOff) gun?.draw(renderer, Matrix4.create([c0, 0, -s0, 0, 0, 1, 0, 0, s0, 0, c0, 0, h[0], gy, h[2], 1]).multiply(Matrix4.create(DROPPED)));
                 return;
             }
             const fall = dead && (front ? A.deathFront : A.deathBack);
@@ -193,7 +208,16 @@ export async function soldier(gl, characterUrl, gunId) {
             const c = Math.cos(yaw), s = Math.sin(yaw), sq = 1, fy = f[1] - drop;
             // the model faces +z: turned by pi (dead: on its back)
             m.draw(renderer, Matrix4.create(dead && !fall ? [-c, 0, s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [-c, 0, s, 0, 0, sq, 0, 0, -s, 0, -c, 0, f[0], fy, f[2], 1]));
-            gun?.draw(renderer, Matrix4.create([c, 0, -s, 0, 0, sq, 0, 0, s, 0, c, 0, f[0], free ? f[1] : fy, f[2], 1]).multiply(free ? Matrix4.create(DROPPED) : carry));
+            if (!gunOff) gun?.draw(renderer, Matrix4.create([c, 0, -s, 0, 0, sq, 0, 0, s, 0, c, 0, f[0], free ? f[1] : fy, f[2], 1]).multiply(free ? Matrix4.create(DROPPED) : carry));
         },
     };
+}
+
+/** rotation matrix columns (unit x, y, z axes) -> quaternion [x, y, z, w] */
+function quat(x, y, z) {
+    const t = x[0] + y[1] + z[2];
+    if (t > 0) { const s = Math.sqrt(t + 1) * 2; return [(y[2] - z[1]) / s, (z[0] - x[2]) / s, (x[1] - y[0]) / s, s / 4]; }
+    if (x[0] > y[1] && x[0] > z[2]) { const s = Math.sqrt(1 + x[0] - y[1] - z[2]) * 2; return [s / 4, (y[0] + x[1]) / s, (z[0] + x[2]) / s, (y[2] - z[1]) / s]; }
+    if (y[1] > z[2]) { const s = Math.sqrt(1 + y[1] - x[0] - z[2]) * 2; return [(y[0] + x[1]) / s, s / 4, (z[1] + y[2]) / s, (z[0] - x[2]) / s]; }
+    const s = Math.sqrt(1 + z[2] - x[0] - y[1]) * 2; return [(z[0] + x[2]) / s, (z[1] + y[2]) / s, s / 4, (x[1] - y[0]) / s];
 }

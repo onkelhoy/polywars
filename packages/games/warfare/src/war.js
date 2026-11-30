@@ -7,6 +7,8 @@ import { Bots } from '@polywar/bots';
 import { Bullets } from '@polywar/ballistics';
 import { jeeps as jeepSetup } from './jeeps.js';
 import { soldier } from '@polywar/session';
+import { Debris } from '@polywar/debris';
+import { Box } from '@papit/rigidbody';
 
 /** a bot's round: 7.92 mm ball, ~3500 J at the muzzle */
 const ROUND = { speed: 760, drag: .0011, life: 2.5, mass: .0128 };
@@ -79,9 +81,19 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     bots.onhurt = b => { b.hurtAt = clock(); };
     // deaths: the body goes limp (a ragdoll from its pose + the hit's push); the host tells the guests the push
     const look = b => sides[b.team === 'axis' ? 0 : 1];
-    const fall = (b, push = [0, 0, 0]) => { if (!b.doll) look(b)?.fall(b, b.mover.feet, b.yaw, { push, ground, cast: (x, y) => shots(x, y) }); };
+    const fall = (b, push = [0, 0, 0]) => { if (!b.rifle) dropRifle(b); if (!b.doll) look(b)?.fall(b, b.mover.feet, b.yaw, { push, ground, cast: (x, y) => shots(x, y) }); };
     // a round's push on a body: its direction, ~1.5 m/s + more for big rounds (3500 J ~ 3.8 m/s)
     const shove = (b, v, joules) => { const L = Math.hypot(...v) || 1, k = 1.5 + joules / 1500; b.push = [v[0] / L * k, v[1] / L * k + .4, v[2] / L * k]; };
+    // the dead drop their rifle: a loose debris piece in the player's physics world (not drawn by the hand)
+    const rifles = new Debris({ world: player.feel.world, ground, cap: MAX_BODIES, life: 180, roll: 3 });
+    const dropRifle = b => {
+        const g = !b.rifle && look(b)?.gunPiece(b.mover.feet, b.yaw);
+        if (!g) return;
+        const p = b.push ?? [0, 0, 0], r = () => Math.random() - .5;
+        b.rifle = rifles.spawn('rifle', { shape: new Box(Math.max(.04, g.size[0]), Math.max(.04, g.size[1]), Math.max(.06, g.size[2])), mass: 4,
+            position: g.position, rotation: g.rotation, local: g.local, velocity: [p[0] * .6 + r(), p[1] * .3 + .8, p[2] * .6 + r()], angularVelocity: [r() * 6, r() * 4, r() * 8], friction: .9, restitution: .1, data: b });
+    };
+    const rifleMatrix = new Float32Array(16);
     bots.ondeath = b => { b.diedAt = clock(); b.fallFront = Math.random() < .4; fall(b, b.push); if (link?.host) link.send('botdeath', { bot: b.id, push: b.push ?? [0, 0, 0] }); if (!guest) tickets[b.team] = Math.max(0, tickets[b.team] - 1); };
     let wasDead = false;
 
@@ -226,6 +238,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
                 if (p && p.bot !== b.data?.bot) { b.through = true; if (!guest) { shove(p.bot, b.velocity, j); bots.hit(p.bot, p.zone, j / 30); } }
             });
             if (!guest) wounds(dt);
+            rifles.update(dt);
             // bodies: settle ~20 s then sleep; past MAX_BODIES the oldest freeze
             const dolls = bots.list.filter(b => b.doll).sort((a, b) => a.dollAge - b.dollAge);
             dolls.forEach((b, i) => { b.dollAge += dt; if (i < MAX_BODIES && b.dollAge < 20) b.doll.update(dt); });
@@ -236,7 +249,8 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         draw() {
             motor?.draw();
             const now = performance.now() / 1000;
-            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, gait: b.gait, hurt: b.hurtAt !== undefined ? now - b.hurtAt : undefined, died: b.diedAt !== undefined ? now - b.diedAt : b.slump === 2 ? now - (b.slumpAt ??= now) : undefined, front: b.fallFront, doll: b.doll, ground, limp: b.limp, lost: b.cut, disarmed: b.disarmed || b.slump > 0, aim: b.state === 'fight' ? 1 : 0, dead: b.state === 'dead' || b.slump === 2, ducked: b.ducked });
+            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, gait: b.gait, hurt: b.hurtAt !== undefined ? now - b.hurtAt : undefined, died: b.diedAt !== undefined ? now - b.diedAt : b.slump === 2 ? now - (b.slumpAt ??= now) : undefined, front: b.fallFront, doll: b.doll, ground, limp: b.limp, lost: b.cut, disarmed: b.disarmed || b.slump > 0, gunOff: !!b.rifle, aim: b.state === 'fight' ? 1 : 0, dead: b.state === 'dead' || b.slump === 2, ducked: b.ducked });
+            for (const p of rifles.pieces) look(p.data)?.drawGun(renderer, rifles.matrix(p, rifleMatrix));
         },
         /** alive per side */
         get count() { const n = t => bots.list.filter(b => b.team === t && b.state !== 'dead').length; return { axis: n('axis'), allies: n('allies') }; },
