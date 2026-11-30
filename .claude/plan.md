@@ -1,7 +1,7 @@
 # Plan
 
 ## Where we are
-Phase 0 (bugs) is done (flight W / S, camp bomber, tank self kill). Phase 1 (package restructure) is done: new folders, `PACKAGES.md`; lobby / room / share merge is in phase 3.1. Next: phase 2.
+Phase 0 (bugs) is done (flight W / S, camp bomber, tank self kill). Phase 1 (package restructure) is done: new folders, `PACKAGES.md`; lobby / room / share merge is in phase 3.1. Next: phase 12 (owner play-test feedback), 4 sessions in parallel.
 Work the phases in order, the tasks in each phase top down. One line status after each task (`done task, n/total, next`).
 
 ## How to use this plan (read first)
@@ -14,6 +14,67 @@ Work the phases in order, the tasks in each phase top down. One line status afte
 - When a task is done: tick it `[x]` here. When a whole phase is done: move its useful notes to `facts.md`, delete the phase from this file.
 
 ---
+
+## Phase 12: alive, clear, fun (owner play-test 2026-11-30; do this before anything else)
+Owner played the modes: can't walk on roads, sees no animals, dead bots stand in odd poses, buildings too small, no clouds / weather, no footsteps, death feels flat, doesn't know what to do, floating castles, too much ground flattened, world feels cold and dead, menu not designed, wants to shoot friends online. Nothing was removed: weather, clouds, footsteps and ambience only ever existed in the camp (`camp/views/camp/weather.js`, `ambience.js`); the modes never got them.
+Rough first pass, verify yourself headless (playwright, `--use-gl=angle --enable-unsafe-swiftshader`, port 4100, `tools/mode-check.mjs`, `tools/camp-eval.mjs`), screenshots described in the status. ~30 min per task max, leftovers under "Notes from phase 12".
+Sessions (4 in parallel): A = 12.1-12.3, B = 12.4-12.6, C = 12.7-12.9, D = 12.10-12.11.
+
+### 12.1 [ ] Weather, clouds, sky and time in the modes (A)
+- **Where**: `packages/games/session` (shared by explore / hunt / warfare), camp `views/camp/weather.js` (copy from it), `@polywar/weather`, `sky`, `precipitation`, `lightning`, `weather-audio`, smoke clouds.
+- **Do**: move what camp `weather.js` does into the session (a `sessionWeather` part, or better a small shared part in `@polywar/weather` that camp and session both use): sky + sun / moon, clouds, rain / snow, thunder + lightning, wet ground, weather audio (rain, wind, under roofs). Settings: `hour`, `timeSpeed` (0 = frozen, 1 = real, 60 = a day in 24 min), `weather` (clear / cloudy / rain / storm / auto). Read them from the URL / menu options; in the pause menu add sliders / selects to change them live. Online: host's time + weather sent to guests.
+- **Done when**: explore screenshot by day with clouds, by night, in a storm with rain + lightning; pause menu changes hour / speed / weather live.
+
+### 12.2 [ ] Sound of a living world (A)
+- **Where**: session, camp `views/camp/ambience.js` (footsteps, crickets, frogs, fireflies), `@polywar/footstep-audio`, `ambience-audio`, `animal-audio`, `assets/audio/animals/crow`, `@polywar/sfx-gen`.
+- **Do**: footsteps for the player in the modes (surface: grass / road / wood / wet; also other players' and bots' steps, 3D). Crickets / frogs / fireflies like the camp. Birds, a LOT by day: crows (have recordings) cawing from trees and flying over in flocks, songbird twitter in trees / bushes (make twitter calls with `sfx-gen` if no recording: several call shapes, random pitch), dawn chorus loudest, quiet at night (owls if easy). Wind in trees. Gunshots scare birds up (flock flies off cawing).
+- **Done when**: a 30 s headless run in explore logs the sounds started (footsteps, birds, crows, crickets at night) and the counts look rich (birds every few seconds by day).
+
+### 12.3 [ ] Animals you see and hear (A)
+- **Where**: `packages/games/session/src/wildlife.js`, `@polywar/animal`, `animal-audio`, `@polywar/ecosystem`.
+- **Do**: find why the owner sees no animals (spawn count, distance, which modes spawn them: explore + hunt + warfare all should, warfare fewer). Herds / flocks near the player within ~150 m, deer / foxes / birds on the ground, farm animals in pens; each makes its sounds (`animal-audio`), flees from shots.
+- **Done when**: screenshot in explore with animals in view within the first minute; counts logged per mode.
+
+### 12.4 [ ] Walk on roads (B)
+- **Where**: session player colliders (`solids.js`), `@polywar/mover`, `@polywar/ways` road beds, world `colliders()` / `cast`.
+- **Do**: reproduce headless: put the player on a road, walk along it and across it, log feet y vs road surface; find what blocks (road slabs as walls? kerb step > `step` .45? bed above ground). Fix so roads are walkable and drivable (ground under the feet = road surface).
+- **Done when**: headless walk along + across 3 roads (town street, highway, bridge) without getting stuck.
+
+### 12.5 [ ] Choose flat spots, flatten little (B)
+- **Where**: `world/world/src/world.ts` (`pressTowns`, `fitSite`, `PLACEMENT`), `@polywar/city`, `settlement`, `castle`, `sites`.
+- **Do**: owner rule: flatten only where a house stands (its footprint + ~2 m), never the whole town area; the land between houses keeps its shape. Choose the spots instead: lots / houses go where the ground is already near flat; skip a lot that needs > ~2 m cut / fill. Castles only on a hill top that fits; every castle piece stands on the ground (no floating castles: check with the checker's floating count for castle pieces). Keep the town counts (checker `towns`) reasonable, fewer towns is fine.
+- **Done when**: checker floating castle pieces 0 on 3 codes; screenshots: a town on a slope with natural ground between houses, a castle on a hill.
+
+### 12.6 [ ] Buildings at human size (B)
+- **Where**: `@polywar/building-builder` (`core.ts` STOREY = 2 cells, door 2 cells = 1.5 m wide), the kit scale where settlements place pieces, player height 1.8 m (`mover` `height`).
+- **Do**: measure in the world: door height and storey height in metres vs the 1.8 m player. Target: door ~2.1 m high, storey ~3 m, rooms you can walk in. Scale the kit up (one factor where pieces are placed; doors, colliders, lots and streets follow), check the town still fits (lot sizes / street spacing grow with it).
+- **Done when**: first person screenshot in front of a house door (door clearly taller than you) and inside a room.
+
+### 12.7 [ ] Death and knock-out you feel (C)
+- **Where**: `@polywar/shock-vision`, `@polywar/health`, session player death / respawn, audio (`@polywar/sfx-gen`, the mixer).
+- **Do**: knock-out and near blasts: tinnitus ringing (high tone fading over seconds), world sound muffled (low-pass on the mixer) then slowly opening, motion blur + blurry vision as now. Death: a heart monitor pulse ("beep ... beep") slowing, then the flat tone; world sound muffles away; screen fades (bright by day, dim at night as now); the camera leaves the head and floats up slowly over your body (third person, looking down at your ragdoll, ~5 s) before the respawn / death screen. Make the beep / flatline / ringing with `sfx-gen` into `assets/audio/effects/`.
+- **Done when**: headless death + knock-out log the sounds and filter; screenshots of the camera above the body.
+
+### 12.8 [ ] Dead bots lie down (C)
+- **Where**: `@polywar/bots`, session `soldier.js` (draw), `@polywar/ragdoll`, sync (guests).
+- **Do**: find the bots that stand in an odd pose (dead but not ragdolled? bleed-out sit pose stuck? guests without the ragdoll? frozen clip at the end?). Every dead bot ends as a ragdoll lying on the ground, host and guest.
+- **Done when**: headless: kill 10 bots by different hits (head, legs, bleed-out, blast), screenshot each 3 s later: all lying.
+
+### 12.9 [ ] Know what to do (C)
+- **Where**: `packages/games/explore`, `hunt`, `warfare`, session HUD / map.
+- **Do**: each mode opens with a short intro card (goal in one line + 3 key controls, dismiss with click / key, "?" shows it again). A HUD objective line always visible (warfare: "Capture the outpost (B): 3 of 5 areas held, tickets 120 / 87"; hunt: "Hunt: 2 deer, 1 fox - find tracks with B"; explore: "Explore: find the castle / the airfield", a few points of interest with a marker). Warfare: area markers on screen (letter + distance, colour by owner), the map shows them, a short "Area B captured" banner, kill feed (who shot whom with what).
+- **Done when**: screenshots of each mode's intro + HUD.
+
+### 12.10 [ ] Menu that looks like the game (D)
+- **Where**: `packages/games/menu`, `packages/ui/*`, papit components (`~/Developer/projects/papit` `.claude/CATALOG.md`: button, input, select, slider, card, tabs, ... use them, theme them).
+- **Do**: a full design pass: frosted glass panels (transparent, `backdrop-filter: blur`, thin light border, soft shadow) over the 3D background; one type scale; strong title; big clear buttons (papit button themed: military / paper-label feel, hover + press states, sounds on hover / click); every screen in the same style: start (offline / online), mode pick (cards with an image / icon + one line each), world setup (size, preset, roads / towns / animals, hour, time speed, weather), loadout, online game list, join by code, settings (mouse, flight, volume, graphics). Smooth transitions between screens. Keep the lobby music.
+- **Done when**: screenshots of every menu screen, all in one consistent style.
+
+### 12.11 [ ] Shoot your friends (D)
+- **Where**: menu online screens, `@polywar/warfare`, session online (`sync.js`, `@polywar/net`), `@polywar/share`, `tools/online-check` (from 4.6).
+- **Do**: make playing with friends easy and fun: host game -> a share link / short code to copy, game list shows open games (name, mode, players, map), join in one click; in game: scoreboard on Tab (kills, deaths, team), kill feed, player name tags on teammates, team pick (or auto), respawn choice (base / held area), free-for-all option besides teams. Bots fill empty slots.
+- **Done when**: two headless pages: host + join via the list, both shoot each other, kill shows in both scoreboards and feeds.
+
 
 ## Phase 2: a world that makes sense
 **Rough first pass (owner rule)**: the "Done when" numbers are targets, not requirements. One honest attempt per task, measure once before / after, commit, tick, move on. Max ~15 minutes per task; leftovers go under "Notes from phase 2".
