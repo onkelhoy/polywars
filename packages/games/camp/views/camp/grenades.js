@@ -6,7 +6,7 @@ import { World, RigidBody, Box } from '@papit/rigidbody';
 import { Smoke } from '@polywar/smoke';
 import { Explosion, ShockFront, shellShock, BlastForce, Daze, Knockdown, bodyTargets, worldCover } from '@polywar/explosion';
 import { ExplosionAudio } from '@polywar/explosion-audio';
-import { Grenade, GRENADES } from '@polywar/weapons';
+import { Grenade, GRENADES, GrenadePouch } from '@polywar/weapons';
 import { Model } from '@polywar/renderer';
 
 export const PIT = [25, 38];
@@ -82,10 +82,10 @@ export async function grenades({ layer, gl, renderer, range, player, playing, bu
         { at: [PIT[0] - 9, PIT[1] + 6], kind: 'stick', take: 4 },
     ];
     for (const c of crates) add([1, .5, .6], 0, [c.at[0], 0, c.at[1]], '#5a4a32');
-    const bag = {};
+    // the pouch (7.12): crates `add`, H cycles the kinds you have (then hands back on the gun), a throw `take`s one
+    const pouch = new GrenadePouch(4);
     let kind = 'mk2', spec = GRENADES.mk2, inHand = false, holding = -1, weight = 0;
     const nearCrate = () => { const f = player.mover.feet; return crates.find(c => Math.hypot(f[0] - c.at[0], f[2] - c.at[1]) < 1.5); };
-    const have = () => Object.keys(bag).filter(k => bag[k] > 0);
     const take = k => { kind = k; spec = GRENADES[k]; inHand = true; holding = -1; };
     const hand = () => {
         const w = layer.camera.worldMatrix, e = [w[12], w[13], w[14]], f = [-w[8], -w[9], -w[10]], r = [w[0], w[1], w[2]];
@@ -98,11 +98,13 @@ export async function grenades({ layer, gl, renderer, range, player, playing, bu
     addEventListener('keydown', e => {
         if (e.repeat || !playing() || busy()) return;
         const k = e.key.toLowerCase(), c = k === 'f' && nearCrate();
-        if (c) { bag[c.kind] = c.take; if (!knock.floored) take(c.kind); return; }
+        if (c) { pouch.add(c.kind, c.take); pouch.selected = pouch.slots.findIndex(s => s.kind === c.kind); if (!knock.floored) take(c.kind); return; }
         if (k !== 'h' || knock.floored || holding >= 0) return;
         // H: through the kinds you have, then hands back on the gun
-        const kinds = have(), i = inHand ? kinds.indexOf(kind) + 1 : 0;
-        if (i < kinds.length) take(kinds[i]); else inHand = false;
+        const kinds = pouch.slots.filter(s => s.count > 0);
+        if (!inHand) { if (pouch.current) take(pouch.current.kind); return; }
+        if (kinds.indexOf(pouch.current) === kinds.length - 1) { inHand = false; pouch.selected = pouch.slots.indexOf(kinds[0]); return; }
+        take(pouch.cycle(1).kind);
     });
     addEventListener('mousedown', e => {
         if (!inHand || !playing() || knock.floored) return;
@@ -115,7 +117,7 @@ export async function grenades({ layer, gl, renderer, range, player, playing, bu
         g.throw(from, dir, holding, player.mover.velocity);
         g.kind = kind;
         live.push(g);
-        bag[kind]--;
+        pouch.take();
         // thrown: the hand goes back to the gun
         holding = -1; inHand = false;
     });
@@ -131,8 +133,9 @@ export async function grenades({ layer, gl, renderer, range, player, playing, bu
             if (knock.hit(speed < 8 ? .22 : Math.max(.3, shock), velocity, r.y, r.x, out)) player.limp(velocity);
             if (shock > .3) player.knockGun(velocity, shock);
         },
+        pouch,
         held: () => inHand || !!nearCrate(),
-        prompt: () => inHand ? (holding >= 0 ? `let go to throw · ${Math.round(new Grenade(spec, setting).speedOf(holding))} m/s · right click: pin back` : `hold fire to throw · H next / gun`) + ` · ${spec.name} ${bag[kind]}` : `F  take ${GRENADES[nearCrate().kind].name} grenades`,
+        prompt: () => inHand ? (holding >= 0 ? `let go to throw · ${Math.round(new Grenade(spec, setting).speedOf(holding))} m/s · right click: pin back` : `hold fire to throw · H next / gun`) + ` · ${pouch.label}` : `F  take ${GRENADES[nearCrate().kind].name} grenades`,
         tick(dt) {
             // knocked down: it drops from the hand (pin still in)
             if (knock.floored) { inHand = false; holding = -1; }
