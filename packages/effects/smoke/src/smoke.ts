@@ -1,6 +1,6 @@
 import type { Layer3D } from "@papit/game-engine";
 import { PRESETS, WHITE } from "./presets";
-import type { BurstOptions, Colour, Emitter, Field, FieldOptions, Layer, PlaceOptions, Preset, SmokeLook, SmokeSetting, Vec3, View } from "./types";
+import type { BurstOptions, Colour, Emitter, Field, FieldOptions, Layer, PlaceOptions, Preset, SmokeLook, SmokeSetting, Point3, View } from "./types";
 
 // puff fields (one Float32Array, STRIDE per puff)
 const PX = 0, PY = 1, PZ = 2, VX = 3, VY = 4, VZ = 5, AGE = 6, LIFE = 7, R0 = 8, R1 = 9, GROW = 10, DRAG = 11, LIFT = 12,
@@ -239,8 +239,8 @@ export class Smoke {
         const p = typeof preset === "string" ? this.presets[preset] : preset;
         const layers = p?.layers ?? [];
         const e = {
-            preset: p ?? { layers: [] }, position: [at[0], at[1], at[2]] as Vec3, rate: 1, scale: options.scale ?? 1,
-            velocity: options.velocity ?? [0, 0, 0] as Vec3, colour: options.colour, carry: layers.map(() => Math.random()), last: layers.map(() => 0), on: true,
+            preset: p ?? { layers: [] }, position: [at[0], at[1], at[2]] as Point3, rate: 1, scale: options.scale ?? 1,
+            velocity: options.velocity ?? [0, 0, 0] as Point3, colour: options.colour, carry: layers.map(() => Math.random()), last: layers.map(() => 0), on: true,
             stop: () => { e.on = false; this.emitters = this.emitters.filter(x => x !== e); },
         };
         this.emitters.push(e);
@@ -552,7 +552,7 @@ function potential(x: number, y: number, z: number, t: number, out: number[], k:
     out[k + 2] = Math.sin(x * .95 + t * .6) * Math.cos(y * 1.4 - t * .9) + .5 * Math.sin(y * 2.2 + z * .8 - t * 1.2);
 }
 const field = new Array(18).fill(0);
-function curl(x: number, y: number, z: number, frequency: number, t: number): Vec3 {
+function curl(x: number, y: number, z: number, frequency: number, t: number): Point3 {
     const e = .1, f = frequency;
     x *= f; y *= f; z *= f;
     potential(x + e, y, z, t, field, 0); potential(x - e, y, z, t, field, 3);
@@ -594,12 +594,12 @@ function tubeRing(sides: number) {
     return new Float32Array(out);
 }
 
-function random3(): Vec3 {
+function random3(): Point3 {
     const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
     return [Math.cos(a) * r, z, Math.sin(a) * r];
 }
 /** a unit direction within `spread` (0..1, 1 = a half sphere) of `n` */
-function cone(n: ArrayLike<number>, spread: number): Vec3 {
+function cone(n: ArrayLike<number>, spread: number): Point3 {
     const r = random3();
     const x = n[0] + r[0] * spread, y = n[1] + r[1] * spread, z = n[2] + r[2] * spread, l = Math.hypot(x, y, z) || 1;
     return [x / l, y / l, z / l];

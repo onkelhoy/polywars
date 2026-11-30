@@ -1,4 +1,4 @@
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 /** sRGB 0..1 (as picked, drawn as is) */
 export type Colour = [number, number, number];
 export type Range = [number, number];
@@ -14,7 +14,7 @@ export type Layer = {
     /** start spread m (default 0) */
     radius?: number;
     /** main way out (default up) */
-    direction?: Vec3;
+    direction?: Point3;
     /** 0 = straight along `direction`, 1 = half sphere (default .3) */
     spread?: number;
     /** m/s straight out from the centre, flat (ring / ground blasts) */
@@ -75,9 +75,9 @@ export type SmokeSetting = {
 /** where the look is set; all live */
 export type SmokeLook = {
     /** direction to the sun (world, unit) */
-    sun: Vec3;
+    sun: Point3;
     /** wind m/s */
-    wind: Vec3;
+    wind: Point3;
     /** shadow side colour multiplier (cool shadows) */
     shade: Colour;
     /** the same for clouds: tinted by the sky */
@@ -104,7 +104,7 @@ export type BurstOptions = {
     /** scales sizes, speeds and spread (default 1) */
     scale?: number;
     /** added to every puff, m/s (a moving source) */
-    velocity?: Vec3;
+    velocity?: Point3;
     /** colour over the preset's */
     colour?: Colour;
     /** 0..1, see-through by the dither (no blending, no sorting: costs nothing). Default 1 */
@@ -113,11 +113,11 @@ export type BurstOptions = {
 
 /** a running source: move it, change its rate, stop it */
 export type Emitter = {
-    position: Vec3;
+    position: Point3;
     /** puffs per second multiplier (default 1) */
     rate: number;
     scale: number;
-    velocity: Vec3;
+    velocity: Point3;
     colour?: Colour;
     stop(): void;
 };
@@ -158,4 +158,4 @@ export type FieldOptions = {
     life?: number;
 };
 /** a live flow; change any field */
-export type Field = Required<Omit<FieldOptions, "life">> & { position: Vec3; strength: number; life: number; stop(): void };
+export type Field = Required<Omit<FieldOptions, "life">> & { position: Point3; strength: number; life: number; stop(): void };
