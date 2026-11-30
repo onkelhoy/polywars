@@ -67,29 +67,37 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         const d = (mx * ex + mz * ez) / Math.hypot(mx, mz);
         if (d > best) { best = d; gate = i; }
     }
+    // the gate segment is exactly one gate piece, centred on `at` (default: the segment middle)
+    const fit = (i: number, at?: [number, number]) => {
+        const a = outline[i], b = outline[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), half = gateSpan(kit.outer) / 2;
+        const [mx, mz] = at ?? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        outline[i] = [mx - (b[0] - a[0]) / l * half, mz - (b[1] - a[1]) / l * half];
+        outline[(i + 1) % n] = [mx + (b[0] - a[0]) / l * half, mz + (b[1] - a[1]) / l * half];
+    };
+    fit(gate);
+    // more gates where roads cross the ring (one per segment, never next to another gate)
+    const gateSet = new Set([gate]);
+    for (const road of area.roads ?? []) for (let k = 0; k + 1 < road.length; k++)
     {
-        // the gate segment is exactly one gate piece between its two towers
-        const a = outline[gate], b = outline[(gate + 1) % n], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]), half = gateSpan(kit.outer) / 2;
-        outline[gate] = [mx - (b[0] - a[0]) / l * half, mz - (b[1] - a[1]) / l * half];
-        outline[(gate + 1) % n] = [mx + (b[0] - a[0]) / l * half, mz + (b[1] - a[1]) / l * half];
+        const [px, pz] = road[k], [qx, qz] = road[k + 1];
+        for (let i = 0; i < n; i++)
+        {
+            const [ax, az] = outline[i], [bx, bz] = outline[(i + 1) % n];
+            const ex = bx - ax, ez = bz - az, rx = qx - px, rz = qz - pz, den = rx * ez - rz * ex;
+            if (Math.abs(den) < 1e-9) continue;
+            const t = ((ax - px) * ez - (az - pz) * ex) / den, u = ((ax - px) * rz - (az - pz) * rx) / den;
+            if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+            if (gateSet.has(i) || gateSet.has((i + 1) % n) || gateSet.has((i + n - 1) % n)) continue;
+            // keep the gate inside the segment (a short segment: centred)
+            const l = Math.hypot(ex, ez), half = gateSpan(kit.outer) / 2 + 1, c = Math.min(Math.max(u * l, half), l - half) / l;
+            fit(i, l > 2 * half ? [ax + ex * c, az + ez * c] : undefined);
+            gateSet.add(i);
+        }
     }
     // gatehouse kits bring their own towers: keep the gate ends free
-    const towers = new Set<number>(kit.outer.gateLength ? [] : [gate, (gate + 1) % n]);
-    const gateEnds = new Set([gate, (gate + 1) % n]);
-    const turn = (i: number) => {
-        const a = outline[(i + n - 1) % n], b = outline[i], c = outline[(i + 1) % n];
-        const d1 = Math.atan2(b[1] - a[1], b[0] - a[0]), d2 = Math.atan2(c[1] - b[1], c[0] - b[0]);
-        return Math.abs(((d2 - d1 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
-    };
-    for (let k = 0; k < n; k++)
-    {
-        const i = (gate + 1 + k) % n;
-        if (gateEnds.has(i) || towers.has(i) || towers.has((i + n - 1) % n) || towers.has((i + 1) % n)) continue;
-        let since = 0;
-        while (since < n && !towers.has((i + n - 1 - since) % n)) since++;
-        if (turn(i) > .45 || since + 1 >= o.towerEvery) towers.add(i);
-    }
-    const ring = walls(outline, ground, kit.outer, { towers, gates: new Set([gate]), closed: true }, rng.fork("walls"));
+    const gateEnds = new Set([...gateSet].flatMap(g => [g, (g + 1) % n]));
+    const towers = new Set<number>(kit.outer.gateLength ? [] : gateEnds);
+    const ring = walls(outline, ground, kit.outer, { towers, gates: gateSet, closed: true }, rng.fork("walls"));
     pieces.push(...ring.pieces);
 
     // ---- frame: v toward the gate ----
@@ -101,6 +109,12 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
     const toward = (du: number, dv: number) => facing(sx * du + fx * dv, sz * du + fz * dv);
     const vg = fl;
     const gates = [{ x: gx, z: gz, yaw: facing(gnx, gnz) }];
+    // road gates: centre + outward normal
+    const extra = [...gateSet].filter(i => i !== gate).map(i => {
+        const [ax, az] = outline[i], [bx, bz] = outline[(i + 1) % n], l = Math.hypot(bx - ax, bz - az);
+        return { x: (ax + bx) / 2, z: (az + bz) / 2, nx: (bz - az) / l, nz: -(bx - ax) / l };
+    });
+    for (const g of extra) gates.push({ x: g.x, z: g.z, yaw: facing(g.nx, g.nz) });
     let back = 0; // wall distance behind the centre
     while (back < R * 2 && inside(outline, ...at(0, -back - 1))) back++;
 
@@ -111,11 +125,14 @@ export function castle(area: CastleArea, ground: Ground, options: Partial<Castle
         // moat starts past the gate's outer face; a plank bridge from the gate floor to the ground beyond, sheared to both heights
         const gd = kit.outer.gateDepth, mo = gd + 4.5;
         edits.push({ kind: "moat", line: grow(mo), width: 3.5, depth: 2.2 });
-        const ax = gx + gnx * (gd - .3), az = gz + gnz * (gd - .3), bx = gx + gnx * (mo + 5), bz = gz + gnz * (mo + 5);
-        const ya = ground.height(gx, gz), yb = ground.height(bx, bz), len = Math.hypot(bx - ax, bz - az);
-        const m = place(ax, ya, az, facing(gnx, gnz), 1, 1, len);
-        m[9] = yb - ya;
-        pieces.push({ piece: C + "PlankBridge", matrix: m });
+        for (const g of [{ x: gx, z: gz, nx: gnx, nz: gnz }, ...extra])
+        {
+            const ax = g.x + g.nx * (gd - .3), az = g.z + g.nz * (gd - .3), bx = g.x + g.nx * (mo + 5), bz = g.z + g.nz * (mo + 5);
+            const ya = ground.height(g.x, g.z), yb = ground.height(bx, bz), len = Math.hypot(bx - ax, bz - az);
+            const m = place(ax, ya, az, facing(g.nx, g.nz), 1, 1, len);
+            m[9] = yb - ya;
+            pieces.push({ piece: C + "PlankBridge", matrix: m });
+        }
     }
     edits.push({ kind: "path", line: [[gx + gnx * (kit.outer.gateDepth + 9), gz + gnz * (kit.outer.gateDepth + 9)], [gx + gnx * 35, gz + gnz * 35]], width: 3.5, paint: "dirt", closed: false });
 

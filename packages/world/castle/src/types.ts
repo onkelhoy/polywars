@@ -6,6 +6,8 @@ export type CastleArea = {
     x: number; z: number; radius: number;
     /** the road comes from here, the gate faces it (default: +Z) */
     entry?: { x: number; z: number };
+    /** roads that run here: a gate where each crosses the ring (none through the walls) */
+    roads?: [number, number][][];
 };
 
 /** one model: asset path under `assets/models` (no `.glb`), column-major 4x4 */
