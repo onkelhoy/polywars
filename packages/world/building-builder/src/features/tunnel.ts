@@ -26,8 +26,9 @@ export const tunnel: Feature = {
         {
             unbay(face, c);
             const [x, z] = face.at(c);
-            for (const y of [0, 1, 2]) ctx.filled.add(key(x, y, z));
-            for (const y of [0, 1, 2]) ctx.bare.add(key(x, y, z));
+            // the arch fills the ground storey; stucco + timber above it
+            for (const y of [0, 1]) ctx.filled.add(key(x, y, z));
+            for (const y of [0, 1]) ctx.bare.add(key(x, y, z));
         }
         // door: two cells, not on the tunnel
         const doors: number[] = [];
@@ -36,7 +37,7 @@ export const tunnel: Feature = {
     },
     build(ctx, rng) {
         const box = ctx.boxes[0], front = ctx.faces[1], back = ctx.faces[3], ti = ctx.features.tunnelAt as number, bi = box.w - 2 - ti;
-        for (const [face, i] of [[front, ti], [back, bi]] as const) { const [x, z] = face.at(i); ctx.put("Stone_Arch_Outer", x, 0, z, face.deg); }
+        for (const [face, i] of [[front, ti], [back, bi]] as const) { const [x, z] = face.at(i); ctx.put("Stone_Arch_Outer_Open", x, 0, z, face.deg); }
         const [x0] = front.at(ti);
         for (let z = 1; z < box.d - 1; z++)
         {
