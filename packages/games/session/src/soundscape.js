@@ -50,7 +50,7 @@ export async function soundscape({ layer, mixer, world, player, air, others = ()
             if (Math.hypot(eye[0] - centre[0], eye[2] - centre[2]) > 160) { centre = [...eye]; amb.sound.emitters(rebuild(centre)); }
             amb.update(dt, { eye, hour, rain, mover: driving ? null : player.mover });
             if (nightness(hour) > .5 && rain < .5) counts.crickets += dt;
-            birds.setListener(eye, [0, 0, -1]);
+            birds.listener = eye; // range check only (the player sets the ear)
             // songbirds: dawn chorus (5-8) loudest, day busy, dusk some, night none; rain quiets them
             const h = hour % 24, dawn = Math.exp(-(((h - 6.5) / 1.3) ** 2)), day = h > 6 && h < 19.5 ? .55 : 0, dusk = Math.exp(-(((h - 19) / 1) ** 2)) * .5;
             const rate = (dawn * 3 + day + dusk) * (1 - Math.min(.9, rain * 1.5)) * 2.2; // calls / s

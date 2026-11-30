@@ -145,7 +145,7 @@ export async function session(settings = {}) {
     if (link && doorsT) { doorsT.onuse = (i, x, z) => link.send('door', { i, x, z }); link.game.onMessage('door', d => doorsT.remote(d.i, d.x, d.z)); }
     if (link) $('#info').value += ` · online ${link.game.code}${link.host ? ' (host)' : ''}`;
     // animals: farm herds + wild game everywhere (`wild` counts per kind)
-    fauna = settings.animals === false ? undefined : await wildlife({ gl, renderer, world, player, hurt,
+    fauna = settings.animals === false ? undefined : await wildlife({ gl, renderer, world, player, hurt, mixer: player.feel.mixer, near: settings.nearAnimals ?? (MODE === 'warfare' ? 2 : 5),
         others: () => parts.flatMap(p => p.others?.() ?? []),
         ...(settings.wild ? { wild: settings.wild } : {}) }).catch(e => { console.warn('animals', e); return undefined; });
     window.fauna = fauna;

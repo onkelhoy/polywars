@@ -5,6 +5,7 @@ import { Animals, PRESETS } from '@polywar/animal';
 import { Model } from '@polywar/renderer';
 import { Matrix4 } from '@papit/matrix';
 import { castCylinder } from '@polywar/ballistics';
+import { AnimalAudio } from '@polywar/animal-audio';
 
 const MODELS = {
     cattle: a => a.sex === 'male' && !a.young ? 'ultimate/Bull' : 'ultimate/Cow', sheep: () => 'farm/Sheep', pig: () => 'farm/Pig', horse: () => 'ultimate/Horse',
@@ -22,8 +23,8 @@ const FOOD = {
 };
 const PEN = { cow: 'cattle', sheep: 'sheep', horse: 'horse', pig: 'pig', chicken: 'chicken' };
 
-/** `wild`: wild groups per kind (hunter mode: more) */
-export async function wildlife({ gl, renderer, world, player, hurt, others = () => [], wild = { deer: 6, wolf: 3, fox: 4, goose: 3, goat: 2 } }) {
+/** `wild`: wild groups per kind (hunter mode: more); `near`: wild groups kept within ~150 m of you (warfare: fewer) */
+export async function wildlife({ gl, renderer, world, player, hurt, others = () => [], wild = { deer: 6, wolf: 3, fox: 4, goose: 3, goat: 2 }, near = 5, mixer }) {
     const terrain = world.terrain, ground = (x, z) => terrain.groundAt(x, z), SIZE = terrain.options.size;
     const models = {};
     await Promise.all([...new Set(Object.values(MODELS).flatMap(f => [f({ sex: 'male' }), f({ sex: 'female' })]))].map(async name => {
@@ -77,6 +78,31 @@ export async function wildlife({ gl, renderer, world, player, hurt, others = () 
             if (best) sim.spawn(p, best[0], best[1]);
         }
     }
+    // around you: keep `near` wild groups within ~150 m (spawn them 70-150 m off where the land suits them, cap +80)
+    const NEAR = Object.keys(wild).filter(id => PRESETS[id] && (id !== 'wolf' || wild.wolf)), farm = new Set(sim.animals);
+    let extra = 0, nearT = 0;
+    const keepNear = () => {
+        const f = player.mover.feet, groups = new Set();
+        for (const a of sim.animals) if (a.alive && !farm.has(a) && Math.hypot(a.x - f[0], a.z - f[2]) < 160) groups.add(a.group ?? a.id);
+        for (let n = groups.size; n < near && extra < 80; n++) {
+            const p = PRESETS[NEAR[Math.random() * NEAR.length | 0]];
+            let best, bv = -1;
+            for (let i = 0; i < 20; i++) {
+                const ang = Math.random() * 6.28, d = 70 + Math.random() * 80, x = f[0] + Math.cos(ang) * d, z = f[2] + Math.sin(ang) * d;
+                if (!adapter.inside(x, z) || terrain.surfaceAt(x, z) !== null) continue;
+                const v = (p.biomes?.[terrain.biomeAt(x, z)] ?? .1) + Math.random() * .3;
+                if (v > bv) { bv = v; best = [x, z]; }
+            }
+            if (!best) break;
+            const before = sim.animals.length; sim.spawn(p, best[0], best[1]); extra += sim.animals.length - before;
+        }
+    };
+    keepNear();
+    // calls (animal-audio): each species its own set, 3D
+    const voices = mixer ? new AnimalAudio({ mixer, alias: { goat: 'goat' } }) : undefined;
+    voices?.preload([...new Set(sim.animals.map(a => a.preset.id))]);
+    let callCount = 0;
+    sim.oncall = (a, kind, range) => { callCount++; voices?.play(a, kind, Math.max(range, 120)); };
     // predators strike you
     sim.onstrike = (a, e, hit) => { if (e.id === 'you') hurt.health.hit(Math.random() < .5 ? 'leg.L' : 'torso', hit.damage * 60); };
     const you = { id: 'you', kind: 'human', x: 0, y: 0, z: 0, danger: .7 };
@@ -88,6 +114,7 @@ export async function wildlife({ gl, renderer, world, player, hurt, others = () 
         /** fn(animal) when your round kills one */
         onkill: undefined,
         get kills() { return kills; },
+        get calls() { return callCount; },
         /** your rounds: the animal it passes */
         cast(from, to) {
             let best = null;
@@ -113,7 +140,10 @@ export async function wildlife({ gl, renderer, world, player, hurt, others = () 
             sim.focus = you;
             sim.entities = [you, ...others()];
             if ((player.shots ?? 0) > lastShots) { lastShots = player.shots; sim.emit({ kind: 'gunshot', x: f[0], y: f[1] + 1.5, z: f[2], loud: 900, source: 'you' }); }
+            if ((nearT -= dt) < 0) { nearT = 5; keepNear(); }
+            if (voices) voices.listener = [...f]; // range check only (the player sets the ear)
             sim.update(Math.min(dt, .1));
+            voices?.update();
             for (const a of sim.animals) { const st = anim.get(a.id); if (st) st.t += dt * (st.rate ?? 1); }
         },
         draw(camera) {
@@ -122,7 +152,7 @@ export async function wildlife({ gl, renderer, world, player, hurt, others = () 
                 const name = MODELS[a.preset.id]?.(a), model = name && models[name];
                 if (!model) continue;
                 const d = Math.hypot(a.x - cx, a.z - cz);
-                if (d > Math.min(400, 120 + a.body.size * 25)) continue;
+                if (d > Math.min(450, 220 + a.body.size * 40)) continue;
                 const k = a.body.size / (model.size[2] || 1), h = a.heading, c = Math.cos(h), sn = Math.sin(h);
                 const v = Math.hypot(a.vx, a.vz), act = a.action;
                 const kind = !a.alive ? 'dead' : sim.time - a.struck < .8 ? 'attack' : v > a.body.walk * 2.2 ? 'run' : v > a.body.walk * .6 ? 'walk' : v > .12 ? 'slow' : act === 'eat' ? 'eat' : act === 'sleep' || act === 'rest' ? 'rest' : 'idle';

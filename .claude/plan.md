@@ -30,7 +30,7 @@ Sessions (4 in parallel): A = 12.1-12.3, B = 12.4-12.6, C = 12.7-12.9, D = 12.10
 - **Do**: footsteps for the player in the modes (surface: grass / road / wood / wet; also other players' and bots' steps, 3D). Crickets / frogs / fireflies like the camp. Birds, a LOT by day: crows (have recordings) cawing from trees and flying over in flocks, songbird twitter in trees / bushes (make twitter calls with `sfx-gen` if no recording: several call shapes, random pitch), dawn chorus loudest, quiet at night (owls if easy). Wind in trees. Gunshots scare birds up (flock flies off cawing).
 - **Done when**: a 30 s headless run in explore logs the sounds started (footsteps, birds, crows, crickets at night) and the counts look rich (birds every few seconds by day).
 
-### 12.3 [ ] Animals you see and hear (A)
+### 12.3 [x] Animals you see and hear (A)
 - **Where**: `packages/games/session/src/wildlife.js`, `@polywar/animal`, `animal-audio`, `@polywar/ecosystem`.
 - **Do**: find why the owner sees no animals (spawn count, distance, which modes spawn them: explore + hunt + warfare all should, warfare fewer). Herds / flocks near the player within ~150 m, deer / foxes / birds on the ground, farm animals in pens; each makes its sounds (`animal-audio`), flees from shots.
 - **Done when**: screenshot in explore with animals in view within the first minute; counts logged per mode.
