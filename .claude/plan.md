@@ -50,7 +50,7 @@ Sessions (4 in parallel): A = 12.1-12.3, B = 12.4-12.6, C = 12.7-12.9, D = 12.10
 - **Do**: measure in the world: door height and storey height in metres vs the 1.8 m player. Target: door ~2.1 m high, storey ~3 m, rooms you can walk in. Scale the kit up (one factor where pieces are placed; doors, colliders, lots and streets follow), check the town still fits (lot sizes / street spacing grow with it).
 - **Done when**: first person screenshot in front of a house door (door clearly taller than you) and inside a room.
 
-### 12.7 [ ] Death and knock-out you feel (C)
+### 12.7 [x] Death and knock-out you feel (C)
 - **Where**: `@polywar/shock-vision`, `@polywar/health`, session player death / respawn, audio (`@polywar/sfx-gen`, the mixer).
 - **Do**: knock-out and near blasts: tinnitus ringing (high tone fading over seconds), world sound muffled (low-pass on the mixer) then slowly opening, motion blur + blurry vision as now. Death: a heart monitor pulse ("beep ... beep") slowing, then the flat tone; world sound muffles away; screen fades (bright by day, dim at night as now); the camera leaves the head and floats up slowly over your body (third person, looking down at your ragdoll, ~5 s) before the respawn / death screen. Make the beep / flatline / ringing with `sfx-gen` into `assets/audio/effects/`.
 - **Done when**: headless death + knock-out log the sounds and filter; screenshots of the camera above the body.
