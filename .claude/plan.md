@@ -72,6 +72,9 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - **Rail in the session view**: screenshot a mode page (explore) near a station, rail + station must show.
 - **Town streets**: a road keeps one width end to end, so a 7 m highway stays 7 m through a town: narrow it to street width (5.5 m) inside the town ring. Screenshot a town crossing (top down + walk): must look like a street.
 - **Removed lanes**: dead-end lanes dropped in 2.6 still leave a faint cut line in the ground: drop them before the ground is carved.
+- **Floating landmarks**: ~30 landmarks (mostly churches) float 1.5-3.5 m; guess: building wider than its pad. Check, size the pad from the real footprint.
+- **Buildings in water**: 9 left; skip lots whose footprint touches water / river.
+- **Town count in the checker**: add `towns` per code to `tools/world-check.mjs` output.
 - **Done when**: each checked headless once, committed.
 
 ---
