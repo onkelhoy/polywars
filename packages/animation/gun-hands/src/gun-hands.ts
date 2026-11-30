@@ -6,27 +6,27 @@
  * the same seed gives the same plan (network safe).
  */
 
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 /** like the player's hand frames: thumb `axis`, `palm` normal (gun space), finger curl `radius` (m) */
-export type Frame = { axis: Vec3; palm: Vec3; radius: number };
+export type Frame = { axis: Point3; palm: Point3; radius: number };
 export type Feed = "mag" | "clip" | "rounds" | "break";
 export type Action = "bolt" | "straight-pull" | "lever" | "pump" | "semi" | "auto" | "pistol" | "break";
 export type Cue = [number, string];
 
 export type GunPoints = {
-    grip: Vec3;
-    fore?: Vec3;
+    grip: Point3;
+    fore?: Point3;
     /** where the mag meets the gun (well) and its bottom */
-    mag?: Vec3;
-    magBottom?: Vec3;
+    mag?: Point3;
+    magBottom?: Point3;
     /** bolt handle / slide rear / pump fore end / lever */
-    bolt?: Vec3;
+    bolt?: Point3;
     /** ejection port (clips / rounds go in here on bolt guns) */
-    eject?: Vec3;
+    eject?: Point3;
 };
 
 export type HandPose = {
-    at: Vec3;
+    at: Point3;
     frame: Frame;
     /** 0 open .. 1 closed round `frame.radius`; -1 flat palm (a slap) */
     close: number;
@@ -38,7 +38,7 @@ export type HandPose = {
     pose?: string;
 };
 
-export type GunTilt = { roll: number; pitch: number; yaw: number; lift: Vec3 };
+export type GunTilt = { roll: number; pitch: number; yaw: number; lift: Point3 };
 
 export type Sample = { hands: [HandPose, HandPose]; gun: GunTilt; /** a mag just fell out of the hand (once) */ dropped?: boolean };
 
@@ -61,9 +61,9 @@ export const CALM: Plan = { tremor: 0, misses: 0, drop: false, short: false, rat
 type Key = { t: number; hand: 0 | 1; pose: HandPose };
 type GunKey = { t: number; tilt: GunTilt };
 
-const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const lerp = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const unit = (a: Vec3): Vec3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const add = (a: Point3, b: Point3): Point3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const lerp = (a: Point3, b: Point3, t: number): Point3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const unit = (a: Point3): Point3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const ease = (t: number) => t * t * (3 - 2 * t);
 const clamp = (t: number) => Math.max(0, Math.min(1, t));
 
@@ -106,7 +106,7 @@ export type GunHandsOptions = {
     /** left handed: mirror x */
     left?: boolean;
     /** where each hand fetches a new mag / rounds (gun space, [trigger, support] side), e.g. from the body's pouch bones */
-    pouch?: [Vec3, Vec3];
+    pouch?: [Point3, Point3];
 };
 
 /** what feeds a gun, by its action + reload timeline */
@@ -121,7 +121,7 @@ export class GunHands {
     readonly o: GunHandsOptions;
     private rest: [HandPose, HandPose];
     /** the support side pouch / body (gun space, rough: where the hand goes off the gun) */
-    private pouch: [Vec3, Vec3];
+    private pouch: [Point3, Point3];
 
     constructor(options: GunHandsOptions) {
         this.o = options;
@@ -167,7 +167,7 @@ export class GunHands {
         if (open === undefined || close === undefined) return this.hold();
         const keys: Key[] = [], gun: GunKey[] = [];
         const p = this.o.points, bolt = p.bolt ?? add(p.eject ?? p.grip, [.04, 0, -.06]);
-        const back: Vec3 = [0, .015, .09];
+        const back: Point3 = [0, .015, .09];
         switch (this.o.action)
         {
             case "pump": {
@@ -220,7 +220,7 @@ export class GunHands {
         const bottom = p.magBottom ?? add(well, [0, pistol ? -.05 : -.14, 0]);
         const sup = this.rest[1], pouch = this.pouch[1];
         const onMag = (y = 0): HandPose => ({ at: add(bottom, [-.01, y, .01]), frame: F.mag, close: .8, weight: 1 });
-        const below: Vec3 = [0, pistol ? -.08 : -.16, .02];
+        const below: Point3 = [0, pistol ? -.08 : -.16, .02];
         // to the mag, pull it out, down + away (drop or pocket), pouch, new one up under the gun, in (slap), home
         this.key(keys, 1, Math.max(0, out - .12), sup);
         this.key(keys, 1, out - .03, onMag());
@@ -247,7 +247,7 @@ export class GunHands {
         const step = (inn - t) / (plan.misses + 1);
         for (let i = 0; i < plan.misses; i++)
         {
-            const side: Vec3 = [(r() - .5) * .05, -.015, (r() - .5) * .06];
+            const side: Point3 = [(r() - .5) * .05, -.015, (r() - .5) * .06];
             this.key(keys, 1, t + step * .6, { ...onMag(-.02), at: add(add(bottom, [-.01, -.02, .01]), side), holds: "mag" });
             this.key(keys, 1, t + step, { ...onMag(-.05), at: add(bottom, [-.01, -.06, .01]), holds: "mag" });
             t += step;
@@ -278,7 +278,7 @@ export class GunHands {
         const p = this.o.points, g = this.rest[0];
         const bolt = p.bolt ?? add(p.eject ?? p.grip, [.04, 0, -.06]);
         const port = add(p.eject ?? add(bolt, [-.03, .01, -.02]), [0, .045, 0]);
-        const k = (at: Vec3, extra: Partial<HandPose> = {}): HandPose => ({ at, frame: F.pinch, close: .6, weight: 1, ...extra });
+        const k = (at: Point3, extra: Partial<HandPose> = {}): HandPose => ({ at, frame: F.pinch, close: .6, weight: 1, ...extra });
         this.key(keys, 0, 0, g);
         this.key(keys, 0, open - .05, k(add(bolt, [.01, 0, 0])));
         this.key(keys, 0, open, k(add(bolt, [.01, .02, .09])));
@@ -409,7 +409,7 @@ export class GunHands {
     }
 }
 
-function tilt(roll = 0, pitch = 0, yaw = 0, lift: Vec3 = [0, 0, 0]): GunTilt { return { roll, pitch, yaw, lift }; }
+function tilt(roll = 0, pitch = 0, yaw = 0, lift: Point3 = [0, 0, 0]): GunTilt { return { roll, pitch, yaw, lift }; }
 
 function blend(a: HandPose, b: HandPose, u: number): HandPose {
     return {
@@ -422,12 +422,12 @@ function blend(a: HandPose, b: HandPose, u: number): HandPose {
 }
 
 function mirror(p: HandPose): HandPose {
-    const m = (v: Vec3): Vec3 => [-v[0], v[1], v[2]];
+    const m = (v: Point3): Point3 => [-v[0], v[1], v[2]];
     return { ...p, at: m(p.at), frame: { ...p.frame, axis: m(p.frame.axis), palm: m(p.frame.palm) } };
 }
 
 /** `model.hands.json` (`tools/blender/packs/gun-export.py`): per frame, per hand (trigger then support) at, thumb axis, palm, close, holds */
-export type BakedFile = { fps: number; clips: Record<string, (Vec3 | number)[][]> };
+export type BakedFile = { fps: number; clips: Record<string, (Point3 | number)[][]> };
 const HELD = [undefined, "mag", "clip", "round"] as const;
 
 /** The owner's hand clips (keyed in the workshop), sampled like the generated paths. `has(clip)` first. */
@@ -445,6 +445,6 @@ export class Baked {
     }
 }
 
-function pose(f: (Vec3 | number)[], o: number, radius: number): HandPose {
-    return { at: f[o] as Vec3, frame: { axis: f[o + 1] as Vec3, palm: f[o + 2] as Vec3, radius }, close: f[o + 3] as number, holds: HELD[f[o + 4] as number], weight: 1 };
+function pose(f: (Point3 | number)[], o: number, radius: number): HandPose {
+    return { at: f[o] as Point3, frame: { axis: f[o + 1] as Point3, palm: f[o + 2] as Point3, radius }, close: f[o + 3] as number, holds: HELD[f[o + 4] as number], weight: 1 };
 }
