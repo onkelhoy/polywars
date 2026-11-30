@@ -174,7 +174,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 
 ## Phase 10: tech + cleanup
 - [x] 10.1 Load time: road A* (~4.8 s) on a coarser grid or in a worker (needs a bundled worker: import maps don't reach module workers); generation in workers.
-- [ ] 10.2 Vec3 -> papit vector cleanup (271 uses), JSON tuples renamed `Point3`.
+- [x] 10.2 Vec3 -> papit vector cleanup (271 uses), JSON tuples renamed `Point3`.
 - [ ] 10.3 Renderer textures + palette materials (3 shaders: opaque / cutout / transparent, one palette texture + property texture; Blender step to snap UVs). Needs papit `game-mesh` texture support (report).
 - [ ] 10.4 Scene format: `scene.json` placements, instanced; Blender export writes placements instead of copies.
 - [x] 10.5 Ground map (one painted RGB map: grass density / height / fog) replacing grass rectangles — check what the world generator makes first.
@@ -213,6 +213,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - 10.5 world already has a cover map (terrain-material `coverMap`: density / dry / height / flowers), left as is. Camp: `assets/maps/camp-ground.png` (1 texel/m, R density, G height, B fog unused yet) + `.json` bounds, baked once by `tools/ground-map.mjs` from range.json zones; camp main.js reads it (zones no longer used). Owner paints the PNG.
 - 10.4 not done: camp export (`training-camp.py` `props()`) already writes placements (range.json `props`, instanced; linked libs + Alt+D meshes). camp.blend has only 59 unshared same-geometry copies (14 tent canvases, 13 Grass.none, 12 Barracks, 8 barrels, 10 targets): mostly breakable / special nodes, small win. A separate `scene.json` needs a decision on what else (world kits?) should use it.
 - 10.3 skipped: papit `game-mesh` still has no glTF images / texture upload / sampling (report below stands: needs base colour texture + UV upload + a sampler in the mesh shader path for the 3 palette shaders).
+- 10.2 rename only: tuple type `Vec3` -> `Point3` in 34 packages (each built + committed, camp loads). Not done: math on tuples -> papit `Vector` (a behaviour change per call site; do it when touching a package).
 
 ## Notes from phase 7
 - 7.7 muzzle flash shape (star / cone) lives in `@polywar/impacts` `flash()` (effects, phase 8): add a `shape: "star" | "cone"` arg there; the player would pass `gun.spec.flashShape`. Not done here.
