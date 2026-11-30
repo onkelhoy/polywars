@@ -1,4 +1,4 @@
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 export type ClothOptions = {
     /** triangles, world: xyz per corner, 3 corners a triangle (no indices: corners closer than `weld` join) */
@@ -10,7 +10,7 @@ export type ClothOptions = {
     /** the ground under x / z (pegs, lying flat) */
     ground?: (x: number, z: number) => number;
     /** points held where they are: pegged edges, the pole's ridge (default: the lowest and the highest band) */
-    pinned?: (p: Vec3, low: number, high: number) => boolean;
+    pinned?: (p: Point3, low: number, high: number) => boolean;
     /** how hard it springs back to its built shape while its frame stands, 0..1 a step (default .04) */
     shape?: number;
     /** asleep after this long this still (s, default 1.5) */

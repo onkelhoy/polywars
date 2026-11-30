@@ -1,4 +1,4 @@
-import type { ClothOptions, Vec3 } from "./types";
+import type { ClothOptions, Point3 } from "./types";
 
 const STEP = 1 / 60;
 
@@ -22,8 +22,8 @@ export class Cloth {
     /** the triangles as point indices, and the springs on their edges (a triangle with a torn edge isn't drawn) */
     private readonly tris: Int32Array;
     private readonly triSprings: Int32Array;
-    readonly lo: Vec3;
-    readonly hi: Vec3;
+    readonly lo: Point3;
+    readonly hi: Point3;
     awake = false;
     standing = true;
     torn = 0;
@@ -34,19 +34,19 @@ export class Cloth {
     constructor(readonly options: ClothOptions) {
         const weld = options.weld ?? .01;
         // subdivide (shared edge midpoints, so no cracks)
-        let tris: Vec3[][] = [];
+        let tris: Point3[][] = [];
         const T = options.triangles;
         for (let i = 0; i < T.length; i += 9) tris.push([[T[i], T[i + 1], T[i + 2]], [T[i + 3], T[i + 4], T[i + 5]], [T[i + 6], T[i + 7], T[i + 8]]]);
         for (let d = 0; d < (options.detail ?? 2); d++)
         {
-            const next: Vec3[][] = [];
-            const mid = (a: Vec3, b: Vec3): Vec3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+            const next: Point3[][] = [];
+            const mid = (a: Point3, b: Point3): Point3 => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
             for (const [a, b, c] of tris) { const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a); next.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]); }
             tris = next;
         }
         // weld
-        const key = (v: Vec3) => v.map(x => Math.round(x / weld)).join();
-        const index = new Map<string, number>(), pts: Vec3[] = [];
+        const key = (v: Point3) => v.map(x => Math.round(x / weld)).join();
+        const index = new Map<string, number>(), pts: Point3[] = [];
         const idx = new Int32Array(tris.length * 3);
         tris.forEach((t, i) => t.forEach((v, k) => {
             const kk = key(v);
@@ -59,7 +59,7 @@ export class Cloth {
         this.o = this.p.slice();
         this.rest = this.p.slice();
         const ys = pts.map(v => v[1]), low = Math.min(...ys), high = Math.max(...ys);
-        const pinned = options.pinned ?? ((v: Vec3, lo: number, hi: number) => v[1] < lo + (hi - lo) * .06 || v[1] > hi - (hi - lo) * .04);
+        const pinned = options.pinned ?? ((v: Point3, lo: number, hi: number) => v[1] < lo + (hi - lo) * .06 || v[1] > hi - (hi - lo) * .04);
         this.pin = Uint8Array.from(pts, v => pinned(v, low, high) ? 1 : 0);
         // springs: every triangle edge once
         const edges = new Map<string, number>(), sp: number[] = [];
@@ -75,8 +75,8 @@ export class Cloth {
         this.triSprings = triSprings;
         this.length = new Float32Array(sp.length / 2);
         for (let s = 0; s < this.length.length; s++) this.length[s] = this.dist(sp[s * 2], sp[s * 2 + 1]);
-        this.lo = [0, 1, 2].map(k => Math.min(...pts.map(v => v[k]))) as Vec3;
-        this.hi = [0, 1, 2].map(k => Math.max(...pts.map(v => v[k]))) as Vec3;
+        this.lo = [0, 1, 2].map(k => Math.min(...pts.map(v => v[k]))) as Point3;
+        this.hi = [0, 1, 2].map(k => Math.max(...pts.map(v => v[k]))) as Point3;
     }
 
     private dist(a: number, b: number) {
@@ -217,7 +217,7 @@ export class Cloth {
     }
 
     /** the segment from -> to against its live triangles: t 0..1 and the point, or null */
-    cast(from: ArrayLike<number>, to: ArrayLike<number>): { t: number; point: Vec3 } | null {
+    cast(from: ArrayLike<number>, to: ArrayLike<number>): { t: number; point: Point3 } | null {
         const lo = this.lo, hi = this.hi;
         if (Math.max(from[0], to[0]) < lo[0] - 1 || Math.min(from[0], to[0]) > hi[0] + 1 || Math.max(from[2], to[2]) < lo[2] - 1 || Math.min(from[2], to[2]) > hi[2] + 1) return null;
         const p = this.p, sp = this.springs, d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
