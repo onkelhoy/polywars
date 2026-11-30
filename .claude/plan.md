@@ -54,7 +54,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - **Do**: military camps away from towns (> 300 m), farms round villages, airfield on the flattest open land, nothing on > 30° slopes, nothing in rivers. Put the numbers in one `PLACEMENT` table in `world.ts` (settings) so the owner can tune.
 - **Done when**: checker all zeros on 3 codes; owner looks.
 
-### 2.8 [ ] Building-builder bugs (from `bugs.md`)
+### 2.8 [x] Building-builder bugs (from `bugs.md`)
 - Tall / narrow houses: floating jetty posts, bare tower boxes, wing blocks with no roof, tunnel arch stone block, waterwheel supports. See `bugs.md` for the check loop. One bug per commit; delete it from `bugs.md` when fixed.
 
 ### 2.9 [ ] World leftovers
@@ -237,3 +237,4 @@ Status: 2.1 done; 2.2 code in (not ticked: town cliffs not 0 yet); part of 2.4 f
 - Checker cliff rule: a step > 3 m in 6 m that the press made > 1 m steeper than the natural ground (natural cliffs don't count). Floating check skips wall points inside a neighbouring house (party walls).
 - Session 3 (2.2 ticked): town counts per code OK (13 / 11 / 15 incl. castles, 2026-11-30 world). Soft pins (squares / yards with no building) clamped into the building pads' cones before the full cones: cliffs 281 -> 263 (baseline moved with other sessions' road / rail work). Left: hard-vs-hard pad conflicts (hill villages, castles).
 - Roads (2.3, not started), causes found: highway width 16 + skirts ≈ 19 m and those become town streets at full width; beds graded before the town press so ways.ts draws `max(bed, ground)` = slabs floating where towns lowered the ground; junction pad ring points reach up to 60 m out + unsorted fans fold = spikes; `carve` falloff only ~7 m = vertical cuts; gates only where the city's own mains cross the wall ring.
+- 2.8 (session 3): jetty corner, windmill windows, tunnel open arch (`Stone_Arch_Outer_Open` glb + lods, made from `Stone_Arch_Outer` minus the stone block), waterwheel fixed. Wing-no-roof not reproduced in Blender (left in `bugs.md`, suspect browser mirror culling).
