@@ -16,6 +16,7 @@ Work the phases in order, the tasks in each phase top down. One line status afte
 ---
 
 ## Phase 2: a world that makes sense
+**Rough first pass (owner rule)**: the "Done when" numbers are targets, not requirements. One honest attempt per task, measure once before / after, commit, tick, move on. Max ~15 minutes per task; leftovers go under "Notes from phase 2".
 Owner screenshots (Desktop, 2026-11-29 23.08-23.11): towns on plateaus with 100 m sheer cliffs, roads 15-20 m wide with broken joins and triangle spikes, a church sunk into a gully, roads cut into cliffs.
 Check every task in `world/views/world` (top down + walk) on 3 world codes; screenshots before / after in the status.
 
