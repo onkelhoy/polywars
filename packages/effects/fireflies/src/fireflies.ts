@@ -1,6 +1,6 @@
-import type { FirefliesOptions, Fly, Vec3 } from "./types";
+import type { FirefliesOptions, Fly, Point3 } from "./types";
 
-type Bug = { home: Vec3; phase: number; speed: number; blink: number; fly: Fly };
+type Bug = { home: Point3; phase: number; speed: number; blink: number; fly: Fly };
 
 /**
  * Fireflies (from arrow-warfare's meadow): drifting, blinking points .5-2 m over allowed ground (grass) round the eye.
@@ -19,7 +19,7 @@ export class Fireflies {
         this.o = { count: 120, radius: 30, color: [.85, 1, .35], ...options };
     }
 
-    update(dt: number, eye: Vec3) {
+    update(dt: number, eye: Point3) {
         this.t += dt;
         const { count, radius } = this.o;
         if (this.night <= .01) { this.list.length = 0; return; }
@@ -47,7 +47,7 @@ export class Fireflies {
     }
 
     /** a new home `r` m from the eye on allowed ground; false when none found */
-    private place(b: Bug, eye: Vec3, r: number) {
+    private place(b: Bug, eye: Point3, r: number) {
         for (let i = 0; i < 8; i++)
         {
             const a = Math.random() * Math.PI * 2, x = eye[0] + Math.cos(a) * r, z = eye[2] + Math.sin(a) * r;
