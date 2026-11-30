@@ -6,18 +6,20 @@ export const waterwheel: Feature = {
     name: "waterwheel", key: "waterwheel",
     fits: ctx => ctx.boxes[0].d >= 4,
     build(ctx, rng) {
-        const faces = [0, 2, 3].map(s => ctx.faces[s]).filter(f => !f.taken && !hidden(ctx, f, f.length >> 1));
+        // the wheel (4.4 m) stays within the face: no clash with an awning / jetty round the corner
+        const faces = [0, 2, 3].map(s => ctx.faces[s]).filter(f => !f.taken && f.length >= 5 && f.role !== "party" && !hidden(ctx, f, f.length >> 1));
         const face = rng.pick(faces);
         if (!face) return;
         face.taken = "waterwheel";
-        const [cx, cz] = face.at(face.length >> 1), [nx, nz] = face.n, at = (d: number) => [cx + nx * d, cz + nz * d] as const;
+        const [ax, az] = face.at(0), m = (face.length - 1) / 2, cx = ax + face.run[0] * m, cz = az + face.run[1] * m, [nx, nz] = face.n, at = (d: number) => [cx + nx * d, cz + nz * d] as const;
         const axle = 1.5, flume = axle + 2.3;
         ctx.put("Waterwheel_1", ...xyz(at(1.5), axle), face.deg);
         ctx.put("Waterwheel_Flume_End", ...xyz(at(1.5), flume), face.deg + 180);
         for (let d = 2.5; d < 6; d++)
         {
             ctx.put("Waterwheel_Flume_Straight", ...xyz(at(d), flume), face.deg);
-            ctx.put("Waterwheel_Flume_Support_Pillar", ...xyz(at(d), 0), face.deg).matrix[5] = flume;
+            // posts reach 2 m into the ground: they stand on sloped land too
+            ctx.put("Waterwheel_Flume_Support_Pillar", ...xyz(at(d), -2), face.deg).matrix[5] = flume + 2;
         }
     },
 };
