@@ -1,19 +1,19 @@
 import type { Layer3D } from "@papit/game-engine";
-import type { LightningLook, LightningOptions, Strike, StrikeOptions, Vec3 } from "./types";
+import type { LightningLook, LightningOptions, Strike, StrikeOptions, Point3 } from "./types";
 
 export const LIGHTNING_LOOK: LightningLook = { core: [1, 1, 1], glow: [.55, .62, 1], width: 1.6, minWidth: .0012 };
 
 /** a segment: from, to, width, when it lights up (s after the start), main channel 1 / branch 0 */
-type Segment = { a: Vec3; b: Vec3; w: number; t: number; main: number };
+type Segment = { a: Point3; b: Point3; w: number; t: number; main: number };
 type Bolt = Strike & { segments: Segment[]; strokes: number[] };
 
 /** pushes a → b as 3 pieces with small sideways kinks (lightning is jagged at every scale) */
-function jagged(out: Segment[], a: Vec3, b: Vec3, w: number, t: number, main: number) {
+function jagged(out: Segment[], a: Point3, b: Point3, w: number, t: number, main: number) {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), k = len * .12, R = Math.random;
     let p = a;
     for (let i = 1; i <= 3; i++)
     {
-        const f = i / 3, q: Vec3 = i === 3 ? b : [a[0] + (b[0] - a[0]) * f + (R() - .5) * k, a[1] + (b[1] - a[1]) * f + (R() - .5) * k, a[2] + (b[2] - a[2]) * f + (R() - .5) * k];
+        const f = i / 3, q: Point3 = i === 3 ? b : [a[0] + (b[0] - a[0]) * f + (R() - .5) * k, a[1] + (b[1] - a[1]) * f + (R() - .5) * k, a[2] + (b[2] - a[2]) * f + (R() - .5) * k];
         out.push({ a: p, b: q, w, t, main });
         p = q;
     }
@@ -77,7 +77,7 @@ export class Lightning {
     /** 0..~1 how bright the sky is from lightning now, seen from the last eye */
     flash = 0;
     /** unit, towards the brightest bolt */
-    flashAt: Vec3 = [0, 1, 0];
+    flashAt: Point3 = [0, 1, 0];
     private o: Required<LightningOptions>;
     private gl: WebGL2RenderingContext;
     private program?: WebGLProgram;
@@ -85,7 +85,7 @@ export class Lightning {
     private vao: WebGLVertexArrayObject;
     private buf: WebGLBuffer;
     private data: Float32Array;
-    private eye: Vec3 = [0, 0, 0];
+    private eye: Point3 = [0, 0, 0];
     private wait = 3;
     private f32 = { view: new Float32Array(16), projection: new Float32Array(16) };
 
@@ -119,32 +119,32 @@ export class Lightning {
         let bolt: Bolt;
         if (kind === "ground")
         {
-            const floor = this.o.ground(x, z), top: Vec3 = [x + (R() - .5) * 400, Math.max(floor + 300, base + 200 * R()), z + (R() - .5) * 400];
+            const floor = this.o.ground(x, z), top: Point3 = [x + (R() - .5) * 400, Math.max(floor + 300, base + 200 * R()), z + (R() - .5) * 400];
             // the leader: steps down, aimed at the touch point, jittered; branches peel off and die in the air
             const leader = .08 + R() * .1;
             // main: zigzags toward the touch point; branches fork sideways off it, keep some of its fall,
             // taper and die in the air; they fork again (3 levels)
-            const walk = (from: Vec3, aim: Vec3 | null, dir: Vec3, width: number, t0: number, main: number, steps: number, depth: number) => {
+            const walk = (from: Point3, aim: Point3 | null, dir: Point3, width: number, t0: number, main: number, steps: number, depth: number) => {
                 let p = from, t = t0, w = width, d = dir;
                 for (let i = 0; i < steps; i++)
                 {
                     const step = (main ? 22 : 14) + R() * (main ? 40 : 26);
                     if (aim)
                     {
-                        const to: Vec3 = [aim[0] - p[0], aim[1] - p[1], aim[2] - p[2]], l = Math.hypot(...to) || 1;
+                        const to: Point3 = [aim[0] - p[0], aim[1] - p[1], aim[2] - p[2]], l = Math.hypot(...to) || 1;
                         if (l < step) { jagged(segments, p, aim, w, t, main); return; }
                         d = [to[0] / l, to[1] / l, to[2] / l];
                     }
                     // a kink each step, kept roughly on course
-                    const k: Vec3 = [d[0] + (R() - .5) * 1.2, d[1] + (R() - .5) * .4, d[2] + (R() - .5) * 1.2], m = Math.hypot(...k) || 1;
-                    const q: Vec3 = [p[0] + k[0] / m * step, p[1] + k[1] / m * step, p[2] + k[2] / m * step];
+                    const k: Point3 = [d[0] + (R() - .5) * 1.2, d[1] + (R() - .5) * .4, d[2] + (R() - .5) * 1.2], m = Math.hypot(...k) || 1;
+                    const q: Point3 = [p[0] + k[0] / m * step, p[1] + k[1] / m * step, p[2] + k[2] / m * step];
                     if (q[1] < this.o.ground(q[0], q[2])) return;
                     t += leader * step / (top[1] - floor);
                     jagged(segments, p, q, w, t, main);
                     if (depth < 3 && R() < (main ? .11 : .07))
                     {
                         const a = R() * Math.PI * 2, out = .8 + R() * .8;
-                        const bd: Vec3 = [d[0] * .4 + Math.cos(a) * out, Math.min(-.25, d[1] * .6), d[2] * .4 + Math.sin(a) * out];
+                        const bd: Point3 = [d[0] * .4 + Math.cos(a) * out, Math.min(-.25, d[1] * .6), d[2] * .4 + Math.sin(a) * out];
                         walk(q, null, bd, w * .4, t, 0, 4 + Math.floor(R() * (main ? 18 : 9)), depth + 1);
                     }
                     if (!main) w *= .92;
@@ -162,14 +162,14 @@ export class Lightning {
             const heading = options.heading ?? R() * Math.PI * 2, length = options.length ?? 6000 + R() * 12000, speed = 18000 + R() * 15000;
             // one trunk crawling near level, gently bending; forks spread off it at an angle, fork again,
             // taper, some sag down a little; everything stays joined to the trunk
-            const walk = (from: Vec3, h: number, len: number, width: number, t0: number, main: number, depth: number) => {
+            const walk = (from: Point3, h: number, len: number, width: number, t0: number, main: number, depth: number) => {
                 let p = from, t = t0, done = 0, w = width, sag = main ? 0 : (R() - .7) * 12;
                 while (done < len && segments.length < this.o.segments)
                 {
                     const step = (main ? 70 : 45) + R() * (main ? 110 : 70);
                     h += (R() - .5) * (main ? .45 : .7);
                     const y = Math.min(base + 150, Math.max(base - 220, p[1] + (R() - .5) * step * .25 + sag));
-                    const q: Vec3 = [p[0] + Math.cos(h) * step, y, p[2] + Math.sin(h) * step];
+                    const q: Point3 = [p[0] + Math.cos(h) * step, y, p[2] + Math.sin(h) * step];
                     t += step / speed;
                     jagged(segments, p, q, w, t, main);
                     done += step;
@@ -179,7 +179,7 @@ export class Lightning {
                     p = q;
                 }
             };
-            const start: Vec3 = [x - Math.cos(heading) * length / 2, base, z - Math.sin(heading) * length / 2];
+            const start: Point3 = [x - Math.cos(heading) * length / 2, base, z - Math.sin(heading) * length / 2];
             walk(start, heading, length, this.look.width * .8, 0, 1, 0);
             const end = segments.reduce((m, s) => Math.max(m, s.t), 0);
             bolt = { kind, position: [x, base, z], age: 0, life: end + .6 + R() * .5, hit: end * .6, segments, strokes: [end * .6, end + .1] };

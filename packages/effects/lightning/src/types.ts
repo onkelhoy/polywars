@@ -1,4 +1,4 @@
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 export type BoltKind = "ground" | "spider";
 
 export type LightningOptions = {
@@ -22,7 +22,7 @@ export type StrikeOptions = {
 export type Strike = {
     kind: BoltKind;
     /** where it touches down (ground) or its middle (spider) */
-    position: Vec3;
+    position: Point3;
     /** seconds since it started */
     age: number;
     /** seconds it lives */
@@ -32,8 +32,8 @@ export type Strike = {
 };
 
 export type LightningLook = {
-    core: Vec3;
-    glow: Vec3;
+    core: Point3;
+    glow: Point3;
     /** main channel width m */
     width: number;
     /** smallest width on screen, as a fraction of distance (keeps far bolts visible) */
