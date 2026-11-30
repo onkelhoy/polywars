@@ -63,6 +63,13 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - Military: bunkers breakable (hook world military pieces into `@polywar/destruction` like the camp does), hill lines with more than 2-3 bunkers, hedgehog stance.
 - Save / load a generated world: bake to a file (skip generation), later send over the network.
 
+### 2.10 [ ] Phase 2 hookups (run after sessions A-C are done: touches their files)
+- **Castle gates**: in `@polywar/settlement` `settlement.ts` add `roads: given.map(s => s.line)` to the `layCastle(...)` call (gate + moat bridge code is in castle already). Check a castle with a road through it gets a gate.
+- **Farm herds**: `wildlife.js` (games/session or the mode that has it) reads `pasture.herd` and fills every pasture incl. chicken runs.
+- **Breakable bunkers**: military pieces are tagged with what they break as; wire them into `@polywar/destruction` on the game side (session), copy the camp's `destruction.js` way. Rough first pass.
+- **Village prop lods**: bake them (command in "Notes from phase 2").
+- **Done when**: each checked headless once, committed.
+
 ---
 
 ## Phase 4b: mode leftovers (run after phase 2: the world settings part touches world code)
