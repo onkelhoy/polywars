@@ -645,12 +645,19 @@ export class World {
             }
         };
         const up = new Float32Array(N), dn = new Float32Array(N);
-        for (let k = 0; k < N; k++)
-        {
-            const p = pin[k], none = Number.isNaN(p);
-            up[k] = none ? Infinity : p; dn[k] = none ? -Infinity : p;
-        }
-        spread(up, true); spread(dn);
+        const cones = (hardOnly: boolean) => {
+            for (let k = 0; k < N; k++)
+            {
+                const p = pin[k], none = Number.isNaN(p) || (hardOnly && low[k] === Infinity);
+                up[k] = none ? Infinity : p; dn[k] = none ? -Infinity : p;
+            }
+            spread(up, true); spread(dn);
+        };
+        // soft pins (squares, yards: no building on them) give way to the building pads' cones first (else a square
+        // pinned far off its houses' height leaves a shelf with a cliff between them)
+        cones(true);
+        for (let k = 0; k < N; k++) if (!Number.isNaN(pin[k]) && low[k] === Infinity && dn[k] <= up[k]) pin[k] = Math.min(up[k], Math.max(dn[k], pin[k]));
+        cones(false);
         if (this.v.check) Object.assign(this, { cones: { up, dn, add, beyond } });
         // no cut below a lake / the sea beside it (the seal would lift that shore back up as a wall): a floor at the level, easing out at BANK
         const shore = new Float32Array(N).fill(-Infinity);
