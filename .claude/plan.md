@@ -177,7 +177,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - [ ] 10.2 Vec3 -> papit vector cleanup (271 uses), JSON tuples renamed `Point3`.
 - [ ] 10.3 Renderer textures + palette materials (3 shaders: opaque / cutout / transparent, one palette texture + property texture; Blender step to snap UVs). Needs papit `game-mesh` texture support (report).
 - [ ] 10.4 Scene format: `scene.json` placements, instanced; Blender export writes placements instead of copies.
-- [ ] 10.5 Ground map (one painted RGB map: grass density / height / fog) replacing grass rectangles — check what the world generator makes first.
+- [x] 10.5 Ground map (one painted RGB map: grass density / height / fog) replacing grass rectangles — check what the world generator makes first.
 - [x] 10.6 Foot planting on uneven ground (leg IK, near the camera).
 - [x] 10.7 Character imports: allied strap spikes (store_soldiers.py), knight helmet offsets.
 - [x] 10.8 Generic destruction: camp `destruction.js` (~1000 lines, tied to `range`) -> a reusable part in `@polywar/destruction` (config / callbacks), camp uses it; then world military pieces (tagged with what they break as) break in the session on blasts (wire grenades / shells in the session if missing). Rough first pass.
@@ -210,6 +210,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - 10.6 `soldier.js` `plant`: feet onto `ground` (passed by warfare / sync), body drops by the lowest foot, CCD thigh + shin, foot keeps its world rotation; `eye` option limits to 40 m (no caller passes it yet). Runs without errors; not seen on a slope headless (owner check).
 - 10.7 knight helmets: `at` y .6 -> .71 (head mesh top 1.47 in Head bone space, helmet half height .84), not seen rendered. Allied strap spikes: model.blend posed (arms / legs bent) has no stretched edges (> 3x): not reproduced; owner: say where / which clip.
 - 10.8 `breakables({ site, kinds, struck, ... })` in @polywar/destruction (moved as is, `@ts-nocheck`), camp a 25 line wrapper, camp loads. Not done: session side (world military pieces need a `site` adapter: props by name, solids add / remove, ground, blasts wired to `wreck.blast`).
+- 10.5 world already has a cover map (terrain-material `coverMap`: density / dry / height / flowers), left as is. Camp: `assets/maps/camp-ground.png` (1 texel/m, R density, G height, B fog unused yet) + `.json` bounds, baked once by `tools/ground-map.mjs` from range.json zones; camp main.js reads it (zones no longer used). Owner paints the PNG.
 
 ## Notes from phase 7
 - 7.7 muzzle flash shape (star / cone) lives in `@polywar/impacts` `flash()` (effects, phase 8): add a `shape: "star" | "cone"` arg there; the player would pass `gun.spec.flashShape`. Not done here.
