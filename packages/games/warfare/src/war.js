@@ -236,7 +236,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         draw() {
             motor?.draw();
             const now = performance.now() / 1000;
-            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, gait: b.gait, hurt: b.hurtAt !== undefined ? now - b.hurtAt : undefined, died: b.diedAt !== undefined ? now - b.diedAt : undefined, front: b.fallFront, doll: b.doll, ground, limp: b.limp, lost: b.cut, disarmed: b.disarmed, aim: b.state === 'fight' ? 1 : 0, dead: b.state === 'dead', ducked: b.ducked });
+            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, gait: b.gait, hurt: b.hurtAt !== undefined ? now - b.hurtAt : undefined, died: b.diedAt !== undefined ? now - b.diedAt : b.slump === 2 ? now - (b.slumpAt ??= now) : undefined, front: b.fallFront, doll: b.doll, ground, limp: b.limp, lost: b.cut, disarmed: b.disarmed || b.slump > 0, aim: b.state === 'fight' ? 1 : 0, dead: b.state === 'dead' || b.slump === 2, ducked: b.ducked });
         },
         /** alive per side */
         get count() { const n = t => bots.list.filter(b => b.team === t && b.state !== 'dead').length; return { axis: n('axis'), allies: n('allies') }; },

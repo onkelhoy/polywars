@@ -36,6 +36,8 @@ export type Bot = Required<Pick<BotSpec, "team" | "role">> & {
     skill: number;
     /** from the wounds (update): limp 0..1 (legs), arms 0..1 hurt (aim shakes, slower fire), disarmed (both arms out: no rifle), down (crawls) */
     limp: number; arms: number; disarmed: boolean; down: boolean;
+    /** bleeding out: 1 sits, 2 lies (no moving, no firing) */
+    slump: number;
     /** speed now (m/s) for the walk / run clip */
     readonly speed: number;
 };
@@ -78,7 +80,7 @@ export class Bots {
         const bot = {
             id: `bot${this.list.length}`, team: spec.team, role: spec.role, spec, mover, health: new Health(),
             yaw: Math.random() * Math.PI * 2, state: (spec.role === "patrol" || spec.role === "assault" ? "patrol" : spec.role === "ally" ? "follow" : "idle") as BotState,
-            lost: 0, aimed: 0, left: 0, cool: 0, leg: 0, limp: 0, arms: 0, disarmed: false, down: false, think: Math.random(), hide: 0, ducked: false, nextCover: 0,
+            lost: 0, aimed: 0, left: 0, cool: 0, leg: 0, limp: 0, arms: 0, disarmed: false, down: false, slump: 0, think: Math.random(), hide: 0, ducked: false, nextCover: 0,
             get speed() { return mover.speed; },
         } as Bot;
         // skill: reaction 1.3 s (0) .. .35 s (1), spread x2 .. x.5, cover chance 30% .. 100%
@@ -133,6 +135,7 @@ export class Bots {
             const f = b.mover.feet, mob = b.health.mobility;
             this.wounds(b);
             if (b.down) b.ducked = true;
+            if (b.slump) { b.mover.update(dt, { x: 0, z: 0 }); continue; }
             // look for enemies a few times a second
             if ((b.think -= dt) <= 0)
             {
@@ -271,6 +274,10 @@ export class Bots {
         b.disarmed = aL >= 1 && aR >= 1;
         b.limp = Math.min(1, Math.max(lL, lR, z.footL.lost || z.footR.lost ? 1 : 0) * 1.4);
         b.down = b.health.mobility.down || (lL >= 1 && lR >= 1);
+        // bleeding out: weak (< 40 hp, still bleeding) sits down, then (< 20) lies there, no more fighting
+        const h = b.health, out = h.bleed > .25 && h.hp < 40;
+        b.slump = out ? (h.hp < 20 ? 2 : 1) : 0;
+        if (b.slump) b.down = true;
     }
 
     /** a spot 3..14 m off where a low body (1 m) can't be seen from the target but standing (1.6 m) sees it; nearest wins */

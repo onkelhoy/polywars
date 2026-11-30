@@ -119,9 +119,10 @@ export async function soldier(gl, characterUrl, gunId) {
             if (!skin) return;
             const g = o.gait ?? {};
             skin.reset();
-            const still = o.ducked && A.crouchIdle || A.idle;
-            if (still) skin.sample(still, g.idle ?? 0, true);
-            if (A.walk && (o.speed ?? 0) > .3) skin.mix(A.walk, (g.phase ?? 0) * A.walk.duration, Math.min(1, o.speed / .8), true);
+            const still = o.ducked && A.crouchIdle || A.idle, lying = o.slump === 2 && A.deathBack;
+            if (lying) skin.sample(lying, lying.duration - .01, false);
+            else if (still) skin.sample(still, g.idle ?? 0, true);
+            if (!lying && A.walk && (o.speed ?? 0) > .3) skin.mix(A.walk, (g.phase ?? 0) * A.walk.duration, Math.min(1, o.speed / .8), true);
             if (hands) for (const h of hands) release(skin, h.arm);
             skin.update();
             const c = Math.cos(yaw), s = Math.sin(yaw);
