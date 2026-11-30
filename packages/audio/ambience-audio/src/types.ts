@@ -1,11 +1,11 @@
 import type { AudioMixer } from "@papit/audio";
 
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 /** Something that sounds all the time: crickets in the grass, frogs at a pond. */
 export type Emitter = {
     name: "crickets" | "frogs";
-    at: Vec3;
+    at: Point3;
     /** 0..1+, default 1 */
     volume?: number;
     /** metres it can be heard to, default 30 (crickets) / 45 (frogs) */

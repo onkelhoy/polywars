@@ -1,5 +1,5 @@
 import type { Voice } from "@papit/audio";
-import type { AmbienceAudioOptions, AmbienceAudioState, Emitter, Vec3 } from "./types";
+import type { AmbienceAudioOptions, AmbienceAudioState, Emitter, Point3 } from "./types";
 
 /** Seconds the crickets sing, and are quiet between (they come in bursts). */
 const CHIRPING: [number, number] = [5, 14];
@@ -52,7 +52,7 @@ export class AmbienceAudio {
         };
     }
 
-    update(dt: number, ears: Vec3) {
+    update(dt: number, ears: Point3) {
         if (!this.loaded) return;
         this.nextChirp -= dt;
         if (this.nextChirp <= 0)
@@ -82,7 +82,7 @@ export class AmbienceAudio {
         return (e.volume ?? 1) * (e.name === "frogs" ? m.frogs : m.crickets * (this.chirping ? 1 : 0));
     }
 
-    private pick(ears: Vec3) {
+    private pick(ears: Point3) {
         const m = this.mix();
         let near = this.list
             .map(emitter => ({ emitter, d: Math.hypot(emitter.at[0] - ears[0], emitter.at[1] - ears[1], emitter.at[2] - ears[2]) }))
