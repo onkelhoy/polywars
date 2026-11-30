@@ -6,25 +6,25 @@ import { SHADERS } from "./shaders";
 import { bindFog } from "@polywar/fog";
 import { SHADOW_UNIFORMS, bindShadows, type ShadowSource } from "@polywar/shadows";
 
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 /**
  * Sun + hemisphere ambient + one point lamp, with fog. Colours are linear.
  * `toon` > 0 quantises sun and lamp into that many bands. A lamp strength of 0 turns it off.
  */
 export type Light = {
-    sunDirection: Vec3;
-    sunColor: Vec3;
+    sunDirection: Point3;
+    sunColor: Point3;
     sunStrength: number;
-    sky: Vec3;
-    ground: Vec3;
+    sky: Point3;
+    ground: Point3;
     ambient: number;
-    lampPosition: Vec3;
-    lampColor: Vec3;
+    lampPosition: Point3;
+    lampColor: Point3;
     lampStrength: number;
     /** metres until the lamp reaches 0 */
     lampRange: number;
-    fogColor: Vec3;
+    fogColor: Point3;
     fogDensity: number;
     /** height fog (`@polywar/fog`): thinning per metre up, 0 = plain distance fog */
     fogFalloff?: number;
@@ -62,7 +62,7 @@ export type View = {
  * Anything that draws itself with its own shader, e.g. a material sample (`GrassPatch`).
  * `size`: bounds x y z, base at y 0, centred on x / z.
  */
-export type Drawable = { size: Vec3 | [number, number, number]; draw(view: View, light: Light, time: number): void; destroy?(): void };
+export type Drawable = { size: Point3 | [number, number, number]; draw(view: View, light: Light, time: number): void; destroy?(): void };
 /** makes a `Drawable` for a layer (each WebGL context needs its own) */
 export type Scene = (layer: Layer3D) => Drawable;
 
@@ -75,7 +75,7 @@ export type DrawOptions = { joints?: Float32Array; tint?: [number, number, numbe
  * `wind`: x z direction + strength, `swayHeight`: model height that sways fully, `fade`: start / end metres (instances shrink away), `time` seconds.
  * `billboard`: each instance turns the mesh's +z to the camera (yaw ignored), for flat far cards.
  */
-export type Instances = { buffer: WebGLBuffer; first: number; count: number; time?: number; wind?: Vec3; swayHeight?: number; fade?: [number, number]; surface?: Partial<Surface>; billboard?: boolean };
+export type Instances = { buffer: WebGLBuffer; first: number; count: number; time?: number; wind?: Point3; swayHeight?: number; fade?: [number, number]; surface?: Partial<Surface>; billboard?: boolean };
 /**
  * Instanced prop surface: `bands` toon bands with `soft` edges 0..1 (0 = light's own `toon` / smooth),
  * `gloss` sun highlight 0..1.
@@ -92,7 +92,7 @@ export const MATRIX_STRIDE = 20;
  * `x y z scale`, `yaw tint sway far`, `halfWidth bottom top topWidth` (1 quad, 0 triangle), `r g b swayHeight`.
  * `fadePart`: last part of each card's `far` where it shrinks away.
  */
-export type Cards = { buffer: WebGLBuffer; first?: number; count: number; time?: number; wind?: Vec3; fadePart?: number; surface?: Partial<Surface> };
+export type Cards = { buffer: WebGLBuffer; first?: number; count: number; time?: number; wind?: Point3; fadePart?: number; surface?: Partial<Surface> };
 export const CARD_STRIDE = 16;
 
 type Program = { program: WebGLProgram; uniforms: Record<string, WebGLUniformLocation | null> };
