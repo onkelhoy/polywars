@@ -81,7 +81,8 @@ export async function session(settings = {}) {
     terrain.onprogress = p => { $('#info').value = `generating · ${p.stage} ${(p.done * 100).toFixed(0)}%`; };
     await new Promise(done => { const was = world.onchange; world.onchange = () => { was?.(); done(); }; });
     $('#code').value = world.code;
-    const ground = (x, z) => terrain.groundAt(x, z);
+    // terrain + bridge decks / tunnel floors (`below`: feet + step)
+    const ground = (x, z, below) => world.groundAt(x, z, below);
 
     // ---- where to start: the airfield (else the middle) ----
     const field = world.military.find(m => m.layout.kind === 'airfield')?.layout;
