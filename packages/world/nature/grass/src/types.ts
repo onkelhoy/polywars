@@ -1,6 +1,6 @@
 import type { Accent, Clouds, Lighting, Patch, Push, Shape, Source, Sway, Vec2, Wind } from "@polywar/grass-material";
 // the look types live in the material
-export type { Accent, Clouds, Light, Lighting, Patch, Push, Pusher, Shape, Source, Sway, Vec2, Vec3, View, Wind } from "@polywar/grass-material";
+export type { Accent, Clouds, Light, Lighting, Patch, Push, Pusher, Shape, Source, Sway, Vec2, Point3, View, Wind } from "@polywar/grass-material";
 
 export type Quality = "low" | "medium" | "high";
 export type Style = "pixel" | "smooth";
