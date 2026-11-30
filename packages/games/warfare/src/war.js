@@ -74,7 +74,9 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         for (let i = 0; i < 3; i++) bots.add({ team: 'allies', role: 'ally', at: at(spawn[0] + 4 + i * 4, spawn[2] + 4 + (i % 2) * 3) });
     }
     // deaths cost tickets (bots here, the player's own death below; guests: the host's count arrives in the snapshot)
-    bots.ondeath = b => { if (!guest) tickets[b.team] = Math.max(0, tickets[b.team] - 1); };
+    const clock = () => performance.now() / 1000;
+    bots.onhurt = b => { b.hurtAt = clock(); };
+    bots.ondeath = b => { b.diedAt = clock(); b.fallFront = Math.random() < .4; if (!guest) tickets[b.team] = Math.max(0, tickets[b.team] - 1); };
     let wasDead = false;
 
     // a jeep with a crew (driver + gunner) on a loop round the outpost: chases you when it spots you
@@ -185,7 +187,8 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         },
         draw() {
             motor?.draw();
-            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, gait: b.gait, dead: b.state === 'dead', ducked: b.ducked });
+            const now = performance.now() / 1000;
+            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, gait: b.gait, hurt: b.hurtAt !== undefined ? now - b.hurtAt : undefined, died: b.diedAt !== undefined ? now - b.diedAt : undefined, front: b.fallFront, aim: b.state === 'fight' ? 1 : 0, dead: b.state === 'dead', ducked: b.ducked });
         },
         /** alive per side */
         get count() { const n = t => bots.list.filter(b => b.team === t && b.state !== 'dead').length; return { axis: n('axis'), allies: n('allies') }; },

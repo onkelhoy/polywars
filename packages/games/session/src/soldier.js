@@ -7,7 +7,12 @@ import { Matrix4 } from '@papit/matrix';
 import { Quaternion } from '@papit/quaternion';
 import { bodyArm, holdRotation, reach, grip, release, WRIST_GRIP, FORE_HAND } from '@polywar/player';
 
-const CLIPS = { idle: ['Idle', 'idle'], walk: ['Walking', 'walk'], run: ['Run', 'run'] };
+// soldier-clips.py names first, the store packs' after
+const CLIPS = {
+    idle: ['Idle', 'idle'], walk: ['rifle-walk', 'Walking', 'walk'], run: ['rifle-run', 'Run', 'run'],
+    crouchIdle: ['crouch-idle'], crouchWalk: ['crouch-walk'], limp: ['limp-walk'], hit: ['hit-react'],
+    deathBack: ['death-back'], deathFront: ['death-front'], aim: ['aim-stand'], aimLow: ['aim-crouch'],
+};
 const CARRY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, .2, 1.28, -.32, 1];
 // crouch (no clip in the pack): the legs bent on top of the pose, hip / knee / ankle (radians, round the body's side axis)
 const CROUCH = { thigh: -1.45, shin: 2.1, foot: -.75 };
@@ -55,7 +60,7 @@ export async function soldier(gl, characterUrl, gunId) {
     };
     const clip = k => CLIPS[k].find(n => m.animation(n));
     const anim = k => { const n = clip(k); return n && m.animation(n); };
-    const A = { idle: anim('idle'), walk: anim('walk'), run: anim('run') };
+    const A = Object.fromEntries(Object.keys(CLIPS).map(k => [k, anim(k)]));
     // stride: metres the body covers in one loop of a clip = 2 x the foot's fore / aft swing (skin space z, scaled)
     const scale = Math.abs(m.skeletonMatrix?.[5] ?? 1) || 1;
     const stride = k => {
@@ -86,23 +91,35 @@ export async function soldier(gl, characterUrl, gunId) {
             g.idle = (g.idle ?? Math.random() * 3) + dt;
             return g;
         },
-        /** feet, yaw (facing -z at 0, the bots' / player's), speed m/s, clip time, dead / ducked */
-        draw(renderer, f, yaw, { speed = 0, gait, time = 0, dead = false, ducked = false } = {}) {
-            if (skin && gait && !dead) {
+        /** has the clip (soldier-clips.py) */
+        has: k => !!A[k],
+        /**
+         * feet, yaw (facing -z at 0, the bots' / player's), speed m/s, gait (step), dead / ducked;
+         * hurt: s since the last hit (flinch), limp 0..1, died: s since death (fall clip), front: falls forward, aim: 0..1 steady
+         */
+        draw(renderer, f, yaw, { speed = 0, gait, time = 0, dead = false, ducked = false, hurt, limp = 0, died, front = false, aim = 0 } = {}) {
+            const fall = dead && (front ? A.deathFront : A.deathBack);
+            const low = ducked && !dead && A.crouchIdle;
+            if (skin && fall) {
+                skin.pose(fall, Math.min(died ?? 1e3, fall.duration - .01), false);
+            } else if (skin && gait && !dead) {
                 // blended: idle by its own clock, walk / run on the shared phase (feet planted)
                 const w = weights(speed), turn = (gait.turning ?? 0) * .5;
                 w.walk = Math.max(w.walk, turn); w.idle *= 1 - turn;
+                const still = low ? (aim > .5 && A.aimLow || A.crouchIdle) : aim > .5 && A.aim || A.idle, step = low ? A.crouchWalk ?? A.walk : A.walk;
                 skin.reset();
-                if (A.idle) skin.sample(A.idle, gait.idle, true);
-                if (A.walk && w.walk > .01) skin.mix(A.walk, gait.phase * A.walk.duration, w.walk / Math.max(1e-3, w.walk + w.idle), true);
+                if (still) skin.sample(still, gait.idle, true);
+                if (step && w.walk > .01) skin.mix(step, gait.phase * step.duration, w.walk / Math.max(1e-3, w.walk + w.idle), true);
+                if (A.limp && limp > .01 && w.walk > .01) skin.mix(A.limp, gait.phase * A.limp.duration, Math.min(1, limp) * w.walk / Math.max(1e-3, w.walk + w.idle), true);
                 if (A.run && w.run > .01) skin.mix(A.run, gait.phase * A.run.duration, w.run / Math.max(1e-3, w.run + w.walk + w.idle), true);
+                if (A.hit && hurt !== undefined && hurt < A.hit.duration) skin.mix(A.hit, hurt, .85 * (1 - hurt / A.hit.duration), false);
                 skin.update();
             } else {
                 const k = speed < .3 ? 'idle' : speed < 3 ? 'walk' : 'run';
                 m.pose(clip(dead ? 'idle' : k), dead ? 0 : time, true);
                 skin?.update?.();
             }
-            const drop = ducked && !dead ? crouch() * (m.skeletonMatrix?.[5] ?? 1) : 0;
+            const drop = ducked && !dead && !low ? crouch() * (m.skeletonMatrix?.[5] ?? 1) : 0;
             if (hands) {
                 if (dead) for (const h of hands) release(skin, h.arm);
                 else for (const h of hands) { const wrist = reach(skin, h.arm, h.at, h.rot, h.pole); grip(skin, h.arm, h.radius, h.trigger && { at: h.trigger, wrist, rotation: h.rot }); }
@@ -110,7 +127,7 @@ export async function soldier(gl, characterUrl, gunId) {
             }
             const c = Math.cos(yaw), s = Math.sin(yaw), sq = 1, fy = f[1] - drop;
             // the model faces +z: turned by pi (dead: on its back)
-            m.draw(renderer, Matrix4.create(dead ? [-c, 0, s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [-c, 0, s, 0, 0, sq, 0, 0, -s, 0, -c, 0, f[0], fy, f[2], 1]));
+            m.draw(renderer, Matrix4.create(dead && !fall ? [-c, 0, s, 0, s, 0, c, 0, 0, -1, 0, 0, f[0], f[1] + .15, f[2], 1] : [-c, 0, s, 0, 0, sq, 0, 0, -s, 0, -c, 0, f[0], fy, f[2], 1]));
             gun?.draw(renderer, Matrix4.create([c, 0, -s, 0, 0, sq, 0, 0, s, 0, c, 0, f[0], dead ? f[1] : fy, f[2], 1]).multiply(dead ? Matrix4.create(DROPPED) : carry));
         },
     };

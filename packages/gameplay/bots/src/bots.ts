@@ -66,6 +66,8 @@ const WALK = 1.6, RUN = 4.2;
 export class Bots {
     readonly list: Bot[] = [];
     ondeath?: (bot: Bot) => void;
+    /** a bot took a hit (flinch, blood) */
+    onhurt?: (bot: Bot, zone: Zone, damage: number) => void;
 
     constructor(readonly setting: BotsSetting) {}
 
@@ -98,6 +100,7 @@ export class Bots {
     hit(bot: Bot, zone: Zone, damage: number) {
         if (bot.state === "dead") return;
         bot.health.hit(zone, damage);
+        this.onhurt?.(bot, zone, damage);
         if ((bot.state as BotState) !== "dead" && bot.state !== "fight") { bot.state = "alert"; bot.lost = 0; bot.yaw += Math.PI * (Math.random() - .5); }
         // shot at: look for cover now
         bot.nextCover = 0;
