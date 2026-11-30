@@ -65,7 +65,7 @@ Sessions (4 in parallel): A = 12.1-12.3, B = 12.4-12.6, C = 12.7-12.9, D = 12.10
 - **Do**: each mode opens with a short intro card (goal in one line + 3 key controls, dismiss with click / key, "?" shows it again). A HUD objective line always visible (warfare: "Capture the outpost (B): 3 of 5 areas held, tickets 120 / 87"; hunt: "Hunt: 2 deer, 1 fox - find tracks with B"; explore: "Explore: find the castle / the airfield", a few points of interest with a marker). Warfare: area markers on screen (letter + distance, colour by owner), the map shows them, a short "Area B captured" banner, kill feed (who shot whom with what).
 - **Done when**: screenshots of each mode's intro + HUD.
 
-### 12.10 [ ] Menu that looks like the game (D)
+### 12.10 [x] Menu that looks like the game (D)
 - **Where**: `packages/games/menu`, `packages/ui/*`, papit components (`~/Developer/projects/papit` `.claude/CATALOG.md`: button, input, select, slider, card, tabs, ... use them, theme them).
 - **Do**: a full design pass: frosted glass panels (transparent, `backdrop-filter: blur`, thin light border, soft shadow) over the 3D background; one type scale; strong title; big clear buttons (papit button themed: military / paper-label feel, hover + press states, sounds on hover / click); every screen in the same style: start (offline / online), mode pick (cards with an image / icon + one line each), world setup (size, preset, roads / towns / animals, hour, time speed, weather), loadout, online game list, join by code, settings (mouse, flight, volume, graphics). Smooth transitions between screens. Keep the lobby music.
 - **Done when**: screenshots of every menu screen, all in one consistent style.
@@ -75,6 +75,9 @@ Sessions (4 in parallel): A = 12.1-12.3, B = 12.4-12.6, C = 12.7-12.9, D = 12.10
 - **Do**: make playing with friends easy and fun: host game -> a share link / short code to copy, game list shows open games (name, mode, players, map), join in one click; in game: scoreboard on Tab (kills, deaths, team), kill feed, player name tags on teammates, team pick (or auto), respawn choice (base / held area), free-for-all option besides teams. Bots fill empty slots.
 - **Done when**: two headless pages: host + join via the list, both shoot each other, kill shows in both scoreboards and feeds.
 
+
+## Notes from phase 12
+- 12.10: settings screen stores `polywar.flightSense`, `polywar.invertFlight`, `polywar.volume` in localStorage; session only reads `polywar.sense` so far. Papit has no select / slider / card: native inputs styled, `pap-button` themed.
 
 ## Phase 2: a world that makes sense
 **Rough first pass (owner rule)**: the "Done when" numbers are targets, not requirements. One honest attempt per task, measure once before / after, commit, tick, move on. Max ~15 minutes per task; leftovers go under "Notes from phase 2".

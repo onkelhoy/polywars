@@ -67,7 +67,8 @@
     "@papit/matrix": "*",
     "@polywar/skeleton": "*",
     "@papit/audio": "*",
-    "@polywar/terrain": "*"
+    "@polywar/terrain": "*",
+    "@polywar/weapons": "*"
   },
   "peerDependencies": {
     "react": "^19"

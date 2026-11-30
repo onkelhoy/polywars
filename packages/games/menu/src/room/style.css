@@ -85,3 +85,12 @@ h2 {
 footer {
     justify-content: flex-end;
 }
+
+/* glass look (matches the menu sheet) */
+:host { color-scheme: dark; }
+input:not([type=checkbox]):not([type=range]), select {
+    font: inherit; background: rgba(0, 0, 0, .3); color: inherit; border: 1px solid rgba(255, 255, 255, .22); border-radius: 6px; padding: .3rem .5rem;
+}
+input::placeholder { color: rgba(243, 239, 228, .45); }
+input[type=checkbox] { accent-color: #d9b45a; }
+pap-button { --button-primary: #d9b45a; --button-text: #1d1a12; --text-inverse: #1d1a12; border-radius: 6px; font-weight: 600; }

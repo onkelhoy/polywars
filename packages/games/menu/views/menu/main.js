@@ -32,5 +32,6 @@ menu.addEventListener('game', e => {
     location.href = `${PAGES.warfare}?game=${game.code}#${meta.world ?? ''}`;
 });
 // dev server: package views; published site (bin/site.mjs): camp/ beside the menu
+window.guns = import('@polywar/weapons').then(m => { menu.guns = Object.entries(m.GUNS).map(([id, g]) => ({ id, name: g.name ?? id })).sort((a, b) => a.name.localeCompare(b.name)); }).catch(() => {});
 const DEV = location.pathname.includes('/packages/');
 menu.addEventListener('camp', () => { window.music.stop(); location.href = DEV ? '/packages/games/camp/views/camp/' : 'camp/'; });

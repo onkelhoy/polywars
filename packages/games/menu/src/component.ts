@@ -5,9 +5,10 @@ import type { Game, Net } from "@polywar/net";
 
 // local
 import sheet from "./style.css" with { type: "css" };
-import { FIELDS, SETUP, WORLD_FIELDS, type Setup } from "./setup";
+import { FIELDS, SETUP, TIME_FIELDS, WORLD_FIELDS, type Setup } from "./setup";
+import { blip } from "./blip";
 
-export type Screen = "start" | "mode" | "net" | "setup" | "online" | "room";
+export type Screen = "start" | "mode" | "net" | "setup" | "loadout" | "online" | "room" | "settings";
 export type Mode = "explore" | "hunt" | "warfare";
 export type PlayDetail = { mode: Mode; online: boolean; settings: Setup; game?: Game };
 
@@ -26,13 +27,26 @@ const UI: Record<keyof Setup, [string, string[] | [number, number, number] | "ch
     planes: ["Planes", "check"],
     amount: ["Animal amount", ["few", "normal", "many"]],
     predators: ["Predators", "check"],
-    hour: ["Time of day (-1 = now)", [-1, 23, 1]],
+    hour: ["Hour (-1 = now)", [-1, 23, 1]],
+    timeSpeed: ["Time speed (60 = day in 24 min)", [0, 240, 1]],
+    weather: ["Weather", ["auto", "clear", "cloudy", "rain", "storm", "snow"]],
+    guns: ["Guns", "seed"],
+    quality: ["Graphics", ["low", "medium", "high"]],
 };
 
-const MODES: { id: Mode; name: string; text: string }[] = [
-    { id: "explore", name: "Explore", text: "Walk, drive and fly the land. Offline." },
-    { id: "hunt", name: "Hunt", text: "Track animals in the wild. Offline." },
-    { id: "warfare", name: "Warfare", text: "Fight for the land, offline with bots or online." },
+const MODES: { id: Mode; name: string; text: string; icon: string }[] = [
+    { id: "explore", name: "Explore", text: "Walk, drive and fly the land.", icon: "⛰" },
+    { id: "hunt", name: "Hunt", text: "Track animals in the wild.", icon: "🦌" },
+    { id: "warfare", name: "Warfare", text: "Fight for the land, with bots or friends online.", icon: "⚔" },
+];
+/** gun slots on the loadout screen */
+const SLOTS = ["Primary", "Sidearm", "Third"];
+/** settings kept per browser (keys the game pages read) */
+const PREFS = [
+    { key: "polywar.sense", label: "Mouse sensitivity", min: .2, max: 3, step: .05, value: 1 },
+    { key: "polywar.flightSense", label: "Flight sensitivity", min: .2, max: 3, step: .05, value: 1 },
+    { key: "polywar.invertFlight", label: "Invert flight pitch", check: true, value: 0 },
+    { key: "polywar.volume", label: "Master volume", min: 0, max: 1, step: .05, value: 1 },
 ];
 
 /**
@@ -49,6 +63,8 @@ export class Menu extends CustomElement {
     static sheet = sheet;
 
     @property({ attribute: false }) net: Net | null = null;
+    /** guns for the loadout screen (property only) */
+    @property({ attribute: false, rerender: true }) guns: { id: string; name: string }[] = [];
     /** volume + mute shown on the start screen (a `MenuMusic`) */
     @property({ attribute: false, rerender: true }) music: { volume: number; muted: boolean } | null = null;
     @property({ type: String, rerender: true, after: function (this: Menu) { this.changed(); } }) screen: Screen = "start";
@@ -75,6 +91,7 @@ export class Menu extends CustomElement {
         if (screen === this.screen) return;
         this.trail.push(this.screen);
         this.screen = screen;
+        this.slide(1);
     }
 
     back() {
@@ -82,6 +99,8 @@ export class Menu extends CustomElement {
         if (!last) return;
         if (this.screen === "room") this.game?.leave?.();
         this.screen = last;
+        this.slide(-1);
+        blip("back");
     }
 
     /** Settings the setup screen gives. */
@@ -96,6 +115,26 @@ export class Menu extends CustomElement {
         const room = this.shadowRoot?.querySelector<HTMLElement & { game: Game | null }>("pw-room");
         if (room && room.game !== this.game) room.game = this.game;
         return result;
+    }
+
+    /** slide the sheet in from the side (dir 1 = forward) */
+    private slide(dir: number) {
+        requestAnimationFrame(() => this.shadowRoot?.querySelector(".sheet")?.animate(
+            [{ opacity: 0, transform: `translateX(${dir * 40}px) scale(.98)` }, { opacity: 1, transform: "none" }],
+            { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" }));
+    }
+
+    @bind
+    private handleOver(event: Event) {
+        const hit = (event.target as HTMLElement).closest?.("pap-button, button, .card");
+        if (hit && hit !== this.hovered) blip("hover");
+        this.hovered = hit;
+    }
+    private hovered: Element | null = null;
+
+    @bind
+    private handleDown(event: Event) {
+        if ((event.target as HTMLElement).closest?.("pap-button, button, .card")) blip("click");
     }
 
     private changed() {
@@ -126,6 +165,8 @@ export class Menu extends CustomElement {
         const key = input.name as keyof Setup;
         if (!(key in SETUP)) return;
         const base = SETUP[key];
+        const out = input.parentElement?.querySelector("output");
+        if (out) out.value = input.value;
         (this.setup as any)[key] = typeof base === "boolean" ? input.checked : typeof base === "number" ? Number(input.value) : input.value;
         save(this.setup);
         this.requestUpdate();
@@ -157,8 +198,7 @@ export class Menu extends CustomElement {
         const id = (event.target as HTMLElement).closest<HTMLElement>("[data-mode]")?.dataset.mode as Mode | undefined;
         if (!id) return;
         this.mode = id;
-        this.online = false;
-        this.go(id === "warfare" ? "net" : "setup");
+        this.go("setup");
     }
 
     @bind
@@ -171,10 +211,12 @@ export class Menu extends CustomElement {
 
     private renderStart() {
         return html`
-            <h1>Polywar</h1>
+            <h1>Polywar<small>low poly war</small></h1>
             <nav>
-                <pap-button data-main @click="${() => this.go("mode")}">Play</pap-button>
+                <pap-button data-main @click="${() => { this.online = false; this.go("mode"); }}">Play offline</pap-button>
+                <pap-button @click="${() => { this.online = true; this.mode = "warfare"; this.go("online"); }}">Play online</pap-button>
                 <pap-button variant="outline" @click="${() => this.dispatchEvent(new CustomEvent("camp", { bubbles: true, composed: true }))}">Training camp</pap-button>
+                <pap-button variant="outline" @click="${() => this.go("settings")}">Settings</pap-button>
             </nav>
             ${this.music ? html`
                 <label class="music">
@@ -189,7 +231,7 @@ export class Menu extends CustomElement {
         return html`
             <h2>Mode</h2>
             <ul class="modes" @click="${this.handleMode}">
-                ${MODES.map((mode, i) => html`<li><button data-mode="${mode.id}" ${i === 0 && "data-main"}><b>${mode.name}</b><span>${mode.text}</span></button></li>`)}
+                ${MODES.map((mode, i) => html`<li><button class="card" data-mode="${mode.id}" ${i === 0 && "data-main"}><i>${mode.icon}</i><b>${mode.name}</b><span>${mode.text}</span></button></li>`)}
             </ul>
         `;
     }
@@ -209,11 +251,64 @@ export class Menu extends CustomElement {
             <h2>Setup · ${this.mode}${this.online ? " · host" : ""}</h2>
             <form class="setup" @change="${this.handleSetup}" @submit="${(e: Event) => e.preventDefault()}">
                 <fieldset><legend>World</legend>${WORLD_FIELDS.map(key => this.renderField(key))}</fieldset>
+                <fieldset><legend>Time &amp; weather</legend>${TIME_FIELDS.map(key => this.renderField(key))}</fieldset>
                 <fieldset><legend>${this.mode}</legend>${FIELDS[this.mode].map(key => this.renderField(key))}</fieldset>
                 <slot name="setup"></slot>
             </form>
-            <nav><pap-button data-main @click="${() => this.play()}">${this.online ? "Host" : "Play"}</pap-button></nav>
+            <nav class="row">
+                <pap-button variant="outline" @click="${() => this.go("loadout")}">Loadout</pap-button>
+                <pap-button data-main @click="${() => this.play()}">${this.online ? "Host" : "Play"}</pap-button>
+            </nav>
         `;
+    }
+
+    private renderLoadout() {
+        const picked = this.setup.guns.split(",");
+        return html`
+            <h2>Loadout</h2>
+            <form class="setup loadout" @change="${this.handleGun}" @submit="${(e: Event) => e.preventDefault()}">
+                ${SLOTS.map((slot, i) => html`<label>${slot} <select name="${String(i)}">
+                    ${this.guns.map(gun => html`<option value="${gun.id}" ${gun.id === picked[i] && "selected"}>${gun.name}</option>`)}
+                </select></label>`)}
+            </form>
+            <nav><pap-button data-main @click="${() => this.back()}">Done</pap-button></nav>
+        `;
+    }
+
+    @bind
+    private handleGun(event: Event) {
+        const select = event.target as HTMLSelectElement;
+        const guns = this.setup.guns.split(",");
+        guns[Number(select.name)] = select.value;
+        this.setup.guns = guns.join(",");
+        save(this.setup);
+    }
+
+    private renderSettings() {
+        return html`
+            <h2>Settings</h2>
+            <form class="setup prefs" @input="${this.handlePref}" @submit="${(e: Event) => e.preventDefault()}">
+                <fieldset><legend>Controls &amp; sound</legend>
+                ${PREFS.map(p => {
+                    const value = Number(localStorage.getItem(p.key) ?? p.value);
+                    return p.check
+                        ? html`<label class="check"><input type="checkbox" name="${p.key}" ${value && "checked"} /> ${p.label}</label>`
+                        : html`<label>${p.label} <span class="range"><input type="range" name="${p.key}" min="${String(p.min)}" max="${String(p.max)}" step="${String(p.step)}" value="${String(value)}" /><output>${String(value)}</output></span></label>`;
+                })}
+                </fieldset>
+                <fieldset><legend>Graphics</legend>${this.renderField("quality")}</fieldset>
+            </form>
+            <nav><pap-button data-main @click="${() => this.back()}">Done</pap-button></nav>
+        `;
+    }
+
+    @bind
+    private handlePref(event: Event) {
+        const input = event.target as HTMLInputElement;
+        if (input.name === "quality") { this.handleSetup(event); return; }
+        localStorage.setItem(input.name, input.type === "checkbox" ? (input.checked ? "1" : "0") : input.value);
+        const out = input.parentElement?.querySelector("output");
+        if (out) out.value = input.value;
     }
 
     private renderField(key: keyof Setup) {
@@ -250,10 +345,12 @@ export class Menu extends CustomElement {
             screen === "net" ? this.renderNet() :
             screen === "setup" ? this.renderSetup() :
             screen === "online" ? this.renderOnline() :
+            screen === "loadout" ? this.renderLoadout() :
+            screen === "settings" ? this.renderSettings() :
             screen === "room" ? this.renderRoom() :
             this.renderStart();
         return html`
-            <section class="sheet" data-screen="${screen}">
+            <section class="sheet" data-screen="${screen}" @pointerover="${this.handleOver}" @pointerdown="${this.handleDown}">
                 ${screen === "start" ? "" : html`<button class="back" @click="${this.back}" aria-label="back">← Back</button>`}
                 ${body}
             </section>
