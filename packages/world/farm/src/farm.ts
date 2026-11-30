@@ -6,7 +6,7 @@ import { fences, yardFence, cutFences } from "./fences";
 import { paths, trail } from "./paths";
 import { hedges } from "./hedges";
 import { dress } from "./props";
-import type { FarmArea, FarmGround, FarmLayout, FarmOptions, FarmPiece } from "./types";
+import type { FarmArea, FarmGround, FarmLayout, FarmOptions, FarmPiece, Line } from "./types";
 
 const P = (asset: string, w: number, d: number, more: Partial<FarmPiece> = {}): FarmPiece => ({ asset, w, d, ...more });
 const DOOR = Math.PI;
@@ -61,6 +61,14 @@ export function generateFarm(area: FarmArea, ground: FarmGround, options: Partia
         let x = 0, z = 0;
         for (const [px, pz] of poly) { x += px / poly.length; z += pz / poly.length; }
         layout.props.push({ asset: "props/village/bale", x, z, yaw: bales.float(0, Math.PI * 2), scale: 1 });
+    }
+    // herds: middle cell of each pasture, centre of a run
+    for (const p of layout.pastures) {
+        const pts = p.run ?? (p.cells.length ? [[cells[p.cells[p.cells.length >> 1]].x, cells[p.cells[p.cells.length >> 1]].z]] as Line : []);
+        if (!pts.length) continue;
+        let x = 0, z = 0;
+        for (const [px, pz] of pts) { x += px / pts.length; z += pz / pts.length; }
+        p.herd = { x, z, count: p.run ? 4 : Math.min(8, 2 + p.cells.length) };
     }
     return layout;
 }

@@ -94,7 +94,7 @@ export type Prop = { asset: string; x: number; z: number; yaw: number; scale: nu
 
 export type Building = { asset: string; x: number; z: number; y: number; yaw: number; w: number; d: number };
 export type Field = { cells: number[]; crop: string };
-export type Pasture = { cells: number[]; animal: Animal; /** a fenced run (no cells) */ run?: Line };
+export type Pasture = { cells: number[]; animal: Animal; /** a fenced run (no cells) */ run?: Line; /** where the herd starts (set by `generateFarm`) + how many */ herd?: { x: number; z: number; count: number } };
 /** polyline, xz metres */
 export type Line = [number, number][];
 
