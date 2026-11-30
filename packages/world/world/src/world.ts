@@ -27,7 +27,7 @@ import { fence } from "@polywar/bridges";
 import { Placements } from "@polywar/placements";
 import { furnish } from "@polywar/ways";
 import type { ScatterBatch } from "@polywar/scatter";
-import { merge, type Vec3 } from "@polywar/sweep";
+import { merge, type Point3 } from "@polywar/sweep";
 import type { Mesh } from "@papit/game-mesh";
 
 /** road width inside a town ring (m): a highway narrows to a street */
@@ -115,7 +115,7 @@ export class World {
     /** everything placed on the world (bridges, portals, trail props, ...): one record, saved / sent per player changes */
     readonly placements = new Placements();
     /** bridges and tunnel mouths built on the roads (where nature and trail props react) */
-    structures: { kind: string; road: number; x: number; y: number; z: number; to: Vec3 }[] = [];
+    structures: { kind: string; road: number; x: number; y: number; z: number; to: Point3 }[] = [];
     private v: WorldView;
     private data?: TerrainData;
     /** sites + roads, built inside the terrain pipeline (before erosion) */
@@ -387,7 +387,7 @@ export class World {
             // rail stations where a line ends at a town (`@polywar/rail`)
             const rails = r.network.roads.filter(w => w.class === "rail");
             const ends = r.network.junctions.filter(j => j.site !== undefined && rails.some(w => w.from === j.id || w.to === j.id));
-            for (const st of stations(rails.map(w => w.points as Vec3[]), ends, (x, z) => this.terrain.groundAt(x, z))) P.add("structures", "station:small", st.x, st.y, st.z, st.yaw, 1, { side: st.side, length: st.length });
+            for (const st of stations(rails.map(w => w.points as Point3[]), ends, (x, z) => this.terrain.groundAt(x, z))) P.add("structures", "station:small", st.x, st.y, st.z, st.yaw, 1, { side: st.side, length: st.length });
             const { items, fences } = furnish({
                 ways: r.network.roads, spots: this.roads.sites, ground: (x, z) => this.terrain.groundAt(x, z), clear: roadEdge(r, 10),
                 mouths: this.structures.filter(s => s.kind === "portal").map(s => ({ x: s.x, y: s.y, z: s.z, dx: s.to[0] - s.x, dz: s.to[2] - s.z })),
@@ -397,7 +397,7 @@ export class World {
         }
         P.applyChanges();
         // generated fences (posts on the ground, rails follow the slope)
-        const runs = P.all().filter(p => p.kind === "fence:run").map(p => fence(p.params!.points as Vec3[]));
+        const runs = P.all().filter(p => p.kind === "fence:run").map(p => fence(p.params!.points as Point3[]));
         this.dropTiles(this.fenceTiles);
         for (const p of P.all()) if (p.kind === "station:small") runs.push(stationMesh({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, side: p.params!.side as number, length: p.params!.length as number }));
         this.fenceTiles = runs.length ? this.tile([merge(runs)]) : [];
@@ -837,11 +837,11 @@ export class World {
      * A segment (a round, a sight line) against the settlements' solid boxes: the first hit (`t` 0..1 along it, the
      * point, the face normal, `surface` plaster / stone / wood), or null.
      */
-    cast(from: Vec3, to: Vec3): { t: number; point: Vec3; normal: Vec3; surface: string } | null {
+    cast(from: Point3, to: Point3): { t: number; point: Point3; normal: Point3; surface: string } | null {
         const C = 8, L = Math.hypot(to[0] - from[0], to[2] - from[2]), steps = Math.max(1, Math.ceil(L / (C / 2)));
         if (steps > 400) return null;
         this.colliders(from[0], from[2]);
-        let best: { t: number; point: Vec3; normal: Vec3; surface: string } | null = null;
+        let best: { t: number; point: Point3; normal: Point3; surface: string } | null = null;
         const seen = new Set<PlacedBox>();
         for (let k = 0; k <= steps; k++) {
             const x = from[0] + (to[0] - from[0]) * k / steps, z = from[2] + (to[2] - from[2]) * k / steps;
@@ -850,7 +850,7 @@ export class World {
                 seen.add(b);
                 // into the box's own frame (turned round its centre by -yaw)
                 const cx = (b.min[0] + b.max[0]) / 2, cz = (b.min[2] + b.max[2]) / 2, c = Math.cos(b.yaw), sn = Math.sin(b.yaw);
-                const un = (p: Vec3): Vec3 => { const dx = p[0] - cx, dz = p[2] - cz; return [cx + dx * c - dz * sn, p[1], cz + dx * sn + dz * c]; };
+                const un = (p: Point3): Point3 => { const dx = p[0] - cx, dz = p[2] - cz; return [cx + dx * c - dz * sn, p[1], cz + dx * sn + dz * c]; };
                 const a = un(from), e = un(to), d = [e[0] - a[0], e[1] - a[1], e[2] - a[2]];
                 let t0 = 0, t1 = 1, axis = -1, sign = 1;
                 let miss = false;
@@ -863,9 +863,9 @@ export class World {
                     if (t0 > t1) miss = true;
                 }
                 if (miss || axis < 0 || (best && t0 >= best.t)) continue;
-                const n: Vec3 = [0, 0, 0]; n[axis] = sign;
+                const n: Point3 = [0, 0, 0]; n[axis] = sign;
                 // the normal back into the world
-                const normal: Vec3 = [n[0] * c + n[2] * sn, n[1], -n[0] * sn + n[2] * c];
+                const normal: Point3 = [n[0] * c + n[2] * sn, n[1], -n[0] * sn + n[2] * c];
                 best = { t: t0, point: [from[0] + (to[0] - from[0]) * t0, from[1] + (to[1] - from[1]) * t0, from[2] + (to[2] - from[2]) * t0], normal, surface: (b as any).part === "wall" ? "plaster" : "wood" };
             }
         }
