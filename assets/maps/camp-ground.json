@@ -1,0 +1,15 @@
+{
+  "min": [
+    -200,
+    -960
+  ],
+  "max": [
+    200,
+    160
+  ],
+  "channels": {
+    "r": "grass density",
+    "g": "grass height",
+    "b": "fog"
+  }
+}

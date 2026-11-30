@@ -114,9 +114,23 @@ for (const l of range.data.lights ?? []) renderer.lights.add({ ...l });
 // ?night = hour 23 in the weather (camp/weather.js)
 
 // ---- grass (@polywar/grass) by range.json zones: none wins over short over tall; planted round the camera ----
-const zones = range.data.grass ?? [];
-const inZone = (kind, x, z) => zones.some(g => g.kind === kind && x >= g.min[0] && x <= g.max[0] && z >= g.min[1] && z <= g.max[1]);
-const GROW = { tall: { density: 1, height: 1, dry: 0, flowers: 0 }, short: { density: .7, height: .4, dry: 0, flowers: 0 }, none: { density: 0, height: 0, dry: 0, flowers: 0 } };
+// ground map (assets/maps/camp-ground.png, painted; tools/ground-map.mjs baked it from the old zones): R grass density, G height, B fog
+const groundMap = await (async () => {
+    const meta = await (await fetch('/assets/maps/camp-ground.json')).json();
+    const img = await createImageBitmap(await (await fetch('/assets/maps/camp-ground.png')).blob());
+    const cv = new OffscreenCanvas(img.width, img.height), cx = cv.getContext('2d');
+    cx.drawImage(img, 0, 0);
+    const px = cx.getImageData(0, 0, img.width, img.height).data, w = img.width, h = img.height;
+    const sx = w / (meta.max[0] - meta.min[0]), sz = h / (meta.max[1] - meta.min[1]);
+    return (x, z) => {
+        const i = Math.floor((x - meta.min[0]) * sx), j = Math.floor((z - meta.min[1]) * sz);
+        if (i < 0 || j < 0 || i >= w || j >= h) return [1, 1, 0];
+        const k = (j * w + i) * 4; return [px[k] / 255, px[k + 1] / 255, px[k + 2] / 255];
+    };
+})();
+const bare = (x, z) => groundMap(x, z)[0] < .05;
+const NONE = { density: 0, height: 0, dry: 0, flowers: 0 }, TALL = { density: 1, height: 1, dry: 0, flowers: 0 };
+const growAt = (x, z) => { const [d, hgt] = groundMap(x, z); return { density: d, height: hgt, dry: 0, flowers: 0 }; };
 // the look: exactly the grass view's (saved from it: assets/grass/range.json)
 const grassLook = await (await fetch('/assets/grass/range.json')).json();
 const grass = new Grass(layer, grassLook);
@@ -180,7 +194,7 @@ let bake = true;
     grass.plant({
         area: { x: lo[0], z: lo[1], width: hi[0] - lo[0], depth: hi[1] - lo[1] },
         height: (x, z) => range.ground(x, z),
-        grow: (x, z) => GROW[craters.inside(x, z) || (inZone('none', x, z) && !roofed(x, z)) || covered(x, z) ? 'none' : inZone('short', x, z) ? 'short' : 'tall'],
+        grow: (x, z) => craters.inside(x, z) || (bare(x, z) && !roofed(x, z)) || covered(x, z) ? NONE : bare(x, z) ? TALL : growAt(x, z),
         window: 215,
     });
 }
@@ -477,7 +491,7 @@ const dust = new Dust({
         if (s === 'wood' || s === 'metal') return undefined;
         if (s === 'stone') return DUST_GROUND.stone;
         // grass grows everywhere but the 'none' zones (lanes, yards): those are the bare dirt
-        return inZone('none', x, z) ? DUST_GROUND.dirt : DUST_GROUND.grass;
+        return bare(x, z) ? DUST_GROUND.dirt : DUST_GROUND.grass;
     },
 });
 window.dust = dust;
@@ -972,7 +986,7 @@ const weather = campWeather({ layer, renderer, surfaces: [ground, grass.material
     cover: (x, y, z) => { const hit = shots([x, y, z], [x, y - 80, z]); return hit ? hit.point[1] : null; } });
 window.weather = weather;
 // ---- ambience (camp/ambience.js): crickets, frogs, fireflies, footsteps ----
-const ambience = campAmbience({ layer, mixer: player.feel.mixer, ground: (x, z) => range.ground(x, z), grassy: (x, z) => !inZone('none', x, z) && !covered(x, z) });
+const ambience = campAmbience({ layer, mixer: player.feel.mixer, ground: (x, z) => range.ground(x, z), grassy: (x, z) => !bare(x, z) && !covered(x, z) });
 window.ambience = ambience;
 // menu: weather, time of day, time runs (kept in localStorage; URL ?weather / ?hour win)
 {
