@@ -119,7 +119,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
         if ((wave -= dt) <= 0) { wave = 90 + Math.random() * 60; orders(); }
     }
     const api = {
-        bots, post, motor, areas, tickets,
+        bots, post, motor, areas, tickets, looks: sides,
         /** the winning side once the round is over */
         get result() { return result; },
         /** host: areas + tickets for the guests */
@@ -180,12 +180,12 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
                 const p = bots.pierce(from, b.position);
                 if (p && p.bot !== b.data?.bot) { b.through = true; if (!guest) bots.hit(p.bot, p.zone, j / 30); }
             });
-            for (const b of bots.list) { const sp = guest ? b.netSpeed ?? 0 : b.speed; b.clipTime = (b.clipTime ?? Math.random() * 3) + dt * (sp > 3 ? sp / 7 : Math.max(.6, sp / 3.2)); }
+            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].step(b.gait ??= {}, guest ? b.netSpeed ?? 0 : b.speed, b.yaw, dt);
             if (bullets.list.length) player.impacts.tracers([...(player.bullets?.list ?? []), ...bullets.list].filter(b => b.tracer));
         },
         draw() {
             motor?.draw();
-            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, time: b.clipTime ?? 0, dead: b.state === 'dead', ducked: b.ducked });
+            for (const b of bots.list) sides[b.team === 'axis' ? 0 : 1].draw(renderer, b.mover.feet, b.yaw, { speed: guest ? b.netSpeed ?? 0 : b.speed, gait: b.gait, dead: b.state === 'dead', ducked: b.ducked });
         },
         /** alive per side */
         get count() { const n = t => bots.list.filter(b => b.team === t && b.state !== 'dead').length; return { axis: n('axis'), allies: n('allies') }; },

@@ -54,12 +54,54 @@ export async function soldier(gl, characterUrl, gunId) {
         return Math.max(0, lowest() - was);
     };
     const clip = k => CLIPS[k].find(n => m.animation(n));
+    const anim = k => { const n = clip(k); return n && m.animation(n); };
+    const A = { idle: anim('idle'), walk: anim('walk'), run: anim('run') };
+    // stride: metres the body covers in one loop of a clip = 2 x the foot's fore / aft swing (skin space z, scaled)
+    const scale = Math.abs(m.skeletonMatrix?.[5] ?? 1) || 1;
+    const stride = k => {
+        const a = A[k];
+        if (!a || !skin) return k === 'run' ? 2.6 : 1.4;
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < 32; i++) {
+            skin.pose(a, i / 32 * a.duration, true);
+            const z = skin.armature.find('foot.L')?.head[2] ?? 0;
+            lo = Math.min(lo, z); hi = Math.max(hi, z);
+        }
+        return Math.max(.6, 2 * (hi - lo) * scale);
+    };
+    const STRIDE = { walk: stride('walk'), run: stride('run') };
+    // gait weights by speed: idle -> walk (0 .. .8 m/s), walk -> run (2 .. 3.8 m/s)
+    const weights = speed => { const w = Math.min(1, speed / .8), r = Math.max(0, Math.min(1, (speed - 2) / 1.8)); return { walk: w * (1 - r), run: w * r, idle: 1 - w }; };
     return {
+        stride: STRIDE,
+        /** advance one body's gait (`g` = { phase, yaw }) by distance moved, not time: phase += speed dt / stride; turning in place takes small steps */
+        step(g, speed, yaw, dt) {
+            const turnRate = g.yaw === undefined ? 0 : Math.abs(Math.atan2(Math.sin(yaw - g.yaw), Math.cos(yaw - g.yaw))) / Math.max(dt, 1e-3);
+            g.yaw = yaw;
+            const w = weights(speed), L = STRIDE.walk * (1 - w.run) + STRIDE.run * w.run;
+            // in place: a step per ~1.2 rad of turning
+            const pace = speed > .15 ? speed / L : turnRate > .8 ? turnRate * .3 / STRIDE.walk : 0;
+            g.turning = speed < .3 && turnRate > .8 ? Math.min(1, (g.turning ?? 0) + dt * 4) : Math.max(0, (g.turning ?? 0) - dt * 3);
+            g.phase = ((g.phase ?? Math.random()) + pace * dt) % 1;
+            g.idle = (g.idle ?? Math.random() * 3) + dt;
+            return g;
+        },
         /** feet, yaw (facing -z at 0, the bots' / player's), speed m/s, clip time, dead / ducked */
-        draw(renderer, f, yaw, { speed = 0, time = 0, dead = false, ducked = false } = {}) {
-            const k = speed < .3 ? 'idle' : speed < 3 ? 'walk' : 'run';
-            m.pose(clip(dead ? 'idle' : k), dead ? 0 : time, true);
-            skin?.update?.();
+        draw(renderer, f, yaw, { speed = 0, gait, time = 0, dead = false, ducked = false } = {}) {
+            if (skin && gait && !dead) {
+                // blended: idle by its own clock, walk / run on the shared phase (feet planted)
+                const w = weights(speed), turn = (gait.turning ?? 0) * .5;
+                w.walk = Math.max(w.walk, turn); w.idle *= 1 - turn;
+                skin.reset();
+                if (A.idle) skin.sample(A.idle, gait.idle, true);
+                if (A.walk && w.walk > .01) skin.mix(A.walk, gait.phase * A.walk.duration, w.walk / Math.max(1e-3, w.walk + w.idle), true);
+                if (A.run && w.run > .01) skin.mix(A.run, gait.phase * A.run.duration, w.run / Math.max(1e-3, w.run + w.walk + w.idle), true);
+                skin.update();
+            } else {
+                const k = speed < .3 ? 'idle' : speed < 3 ? 'walk' : 'run';
+                m.pose(clip(dead ? 'idle' : k), dead ? 0 : time, true);
+                skin?.update?.();
+            }
             const drop = ducked && !dead ? crouch() * (m.skeletonMatrix?.[5] ?? 1) : 0;
             if (hands) {
                 if (dead) for (const h of hands) release(skin, h.arm);

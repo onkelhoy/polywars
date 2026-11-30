@@ -61,14 +61,14 @@ export async function online({ gl, renderer, player, hurt, character, host, meta
             return true;
         },
         update(dt) {
-            for (const o of others.values()) o.time += dt * Math.max(.6, o.speed / 3.2);
+            for (const o of others.values()) look?.step?.(o.gait ??= {}, o.speed ?? 0, o.yaw ?? 0, dt);
             if ((send -= dt) > 0) return;
             send = RATE;
             game.broadcast('me', me());
             if (game.isHost && fight) { game.broadcast('bots', fight.snapshot()); if (fight.motor) game.broadcast('jeeps', fight.jeepSnap()); if (fight.frontSnap) game.broadcast('front', fight.frontSnap()); }
         },
         draw() {
-            for (const o of others.values()) if (o.at[1] > -900) look.draw(renderer, o.at, o.yaw, { speed: o.speed, time: o.time, dead: o.dead });
+            for (const o of others.values()) if (o.at[1] > -900) look.draw(renderer, o.at, o.yaw, { speed: o.speed, gait: o.gait, dead: o.dead });
         },
     };
 }
