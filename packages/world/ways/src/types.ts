@@ -1,6 +1,6 @@
 import type { Mesh } from "@papit/game-mesh";
 import type { Profile } from "@polywar/sweep";
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 /** what ways read of a road network (`@polywar/ways` `Network` fits) */
 export type Way = { id: number; class: string; points: [number, number, number][]; width: number; spans: { kind: string; from: number; to: number }[]; /** roads of one chain join into one sweep */ chain?: number };
@@ -22,7 +22,7 @@ export type WaysInput = {
 };
 
 /** a bridge, boardwalk or tunnel mouth that was built (`kind`: `bridge-<type>`, `boardwalk`, `portal`) */
-export type Structure = { kind: string; road: number; x: number; y: number; z: number; to: Vec3 };
+export type Structure = { kind: string; road: number; x: number; y: number; z: number; to: Point3 };
 
 export type ClassStyle = {
     profile: Profile | null; step: number; lift: number; bands?: { every: number; shade: number };

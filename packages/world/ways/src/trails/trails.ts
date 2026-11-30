@@ -1,4 +1,4 @@
-import type { Item, TrailOptions, TrailWorld, Vec3 } from "./types";
+import type { Item, TrailOptions, TrailWorld, Point3 } from "./types";
 
 export const TRAIL_DEFAULTS: TrailOptions = {
     seed: 1,
@@ -21,8 +21,8 @@ const yawAlong = (dx: number, dz: number) => Math.atan2(-dz, dx);
 const yawFacing = (dx: number, dz: number) => Math.atan2(dx, dz);
 
 /** walk a polyline every `step` m: point, unit direction */
-function walk(points: Vec3[], step: number, start = 0) {
-    const out: { p: Vec3; d: [number, number]; at: number }[] = [];
+function walk(points: Point3[], step: number, start = 0) {
+    const out: { p: Point3; d: [number, number]; at: number }[] = [];
     let total = 0, next = start;
     for (let i = 0; i < points.length - 1; i++)
     {
@@ -44,11 +44,11 @@ function walk(points: Vec3[], step: number, start = 0) {
  * signposts where trails leave bigger roads, fences along trail edges above drops, street lamps on roads inside villages and cities,
  * rocks around tunnel mouths. Pure: returns items; the caller records them (`@polywar/placements`).
  */
-export function furnish(world: TrailWorld, options: Partial<TrailOptions> = {}): { items: Item[]; fences: Vec3[][] } {
+export function furnish(world: TrailWorld, options: Partial<TrailOptions> = {}): { items: Item[]; fences: Point3[][] } {
     const o = { ...TRAIL_DEFAULTS, ...options, assets: { ...TRAIL_DEFAULTS.assets, ...options.assets }, fence: { ...TRAIL_DEFAULTS.fence, ...options.fence } };
     let s = (o.seed * 2654435761) >>> 0 || 1;
     const rnd = () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 >>> 0) / 4294967296);
-    const out: Item[] = [], fences: Vec3[][] = [], g = world.ground;
+    const out: Item[] = [], fences: Point3[][] = [], g = world.ground;
     // never on a way (its own or any other): a prop needs `free` m to the nearest edge
     const free = (x: number, z: number, m = .8) => !world.clear || world.clear(x, z) >= m;
     const put = (kind: string, x: number, z: number, yaw: number, scale = 1) => { if (free(x, z, kind === o.assets.bench ? 1.2 : .8)) out.push({ kind, x, y: g(x, z), z, yaw, scale }); };
@@ -58,11 +58,11 @@ export function furnish(world: TrailWorld, options: Partial<TrailOptions> = {}):
 
     for (const w of world.ways)
     {
-        const pts = w.points as Vec3[];
+        const pts = w.points as Point3[];
         if (pts.length < 2) continue;
         const trail = o.trails.includes(w.class), half = w.width / 2;
         // index of the nearest original point (to skip bridges / tunnels)
-        const index = (p: Vec3) => { let b = 0, bd = Infinity; for (let i = 0; i < pts.length; i += 2) { const d = Math.hypot(pts[i][0] - p[0], pts[i][2] - p[2]); if (d < bd) { bd = d; b = i; } } return b; };
+        const index = (p: Point3) => { let b = 0, bd = Infinity; for (let i = 0; i < pts.length; i += 2) { const d = Math.hypot(pts[i][0] - p[0], pts[i][2] - p[2]); if (d < bd) { bd = d; b = i; } } return b; };
 
         if (trail)
         {
@@ -94,7 +94,7 @@ export function furnish(world: TrailWorld, options: Partial<TrailOptions> = {}):
             }
             // fences above drops: one side only (the drop side; none on a ridge with drops both ways), posts on the ground
             {
-                let run: Vec3[] = [], runSide = 0;
+                let run: Point3[] = [], runSide = 0;
                 const flush = () => { if (run.length >= 3) fences.push(run); run = []; runSide = 0; };
                 for (const c of walk(pts, o.fence.length, 0))
                 {
@@ -130,7 +130,7 @@ export function furnish(world: TrailWorld, options: Partial<TrailOptions> = {}):
     for (const w of world.ways)
     {
         if (!o.trails.includes(w.class)) continue;
-        const pts = w.points as Vec3[];
+        const pts = w.points as Point3[];
         for (const [p, q] of [[pts[0], pts[1]], [pts[pts.length - 1], pts[pts.length - 2]]])
         {
             if (!p || !q) continue;

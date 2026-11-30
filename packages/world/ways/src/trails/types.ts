@@ -1,8 +1,8 @@
-import type { Vec3 } from "../types";
-export type { Vec3 };
+import type { Point3 } from "../types";
+export type { Point3 };
 
 /** a road / path as the trails see it (`@polywar/ways` `Road` fits) */
-export type TrailWay = { id: number; class: string; points: Vec3[] | [number, number, number][]; width: number; spans?: { kind: string; from: number; to: number }[] };
+export type TrailWay = { id: number; class: string; points: Point3[] | [number, number, number][]; width: number; spans?: { kind: string; from: number; to: number }[] };
 /** a site (`@polywar/sites` `Site` fits) */
 export type Spot = { kind: string; x: number; z: number; radius: number };
 
