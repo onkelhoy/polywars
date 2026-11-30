@@ -1,4 +1,4 @@
-import type { Crater, CratersOptions, Tri, TileMesh, Vec3 } from "./types";
+import type { Crater, CratersOptions, Tri, TileMesh, Point3 } from "./types";
 
 const key = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768);
 
@@ -30,7 +30,7 @@ export class Craters {
         this.tile = options.tile ?? 24;
         // shared vertices (the soup's copies welded), so a split edge splits both sides
         const verts = new Map<string, V>();
-        const vert = (p: Vec3) => {
+        const vert = (p: Point3) => {
             const k = `${p[0].toFixed(3)},${p[1].toFixed(3)},${p[2].toFixed(3)}`;
             let v = verts.get(k);
             if (!v) verts.set(k, v = { x: p[0], y: p[1], z: p[2], dy: 0, burnt: false });
@@ -87,7 +87,7 @@ export class Craters {
      * a blast of `power` kg TNT at `at` (on or a bit over the ground): a bowl that scales with the charge's cube root
      * (a grenade a hand wide dimple, a 2.5 kg shell ~1 m, 50 kg ~3 m). Higher than its radius over the ground: none.
      */
-    blast(at: Vec3, power: number, groundY: number) {
+    blast(at: Point3, power: number, groundY: number) {
         const w = Math.cbrt(Math.max(power, 1e-4));
         const radius = Math.min(this.options.maxRadius ?? 6, .8 * w), over = Math.max(0, at[1] - groundY);
         if (over > radius) return null;
@@ -205,7 +205,7 @@ export class Craters {
         const grass: number[] = [], gn: number[] = [], scorch: number[] = [], sn: number[] = [];
         for (const t of this.tris.get(k) ?? [])
         {
-            const [pa, pb, pc] = t.v.map(v => [v.x, v.y + v.dy, v.z] as Vec3);
+            const [pa, pb, pc] = t.v.map(v => [v.x, v.y + v.dy, v.z] as Point3);
             const u = sub(pb, pa), v = sub(pc, pa);
             let n = cross(u, v);
             if (n[1] < 0) n = [-n[0], -n[1], -n[2]];
@@ -220,8 +220,8 @@ export class Craters {
     }
 }
 
-const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const sub = (a: Point3, b: Point3): Point3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a: Point3, b: Point3): Point3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 function bary(t: [V, V, V], x: number, z: number): [number, number, number] | null {
     const [a, b, c] = t, d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);

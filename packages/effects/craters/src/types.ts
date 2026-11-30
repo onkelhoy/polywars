@@ -1,8 +1,8 @@
-export type Vec3 = [number, number, number];
-export type Tri = [Vec3, Vec3, Vec3];
+export type Point3 = [number, number, number];
+export type Tri = [Point3, Point3, Point3];
 
 /** one dent: centre on the ground, bowl radius and depth (m) */
-export type Crater = { at: Vec3; radius: number; depth: number };
+export type Crater = { at: Point3; radius: number; depth: number };
 
 export type CratersOptions = {
     /** tile size for re-meshing (m, default 24) */
