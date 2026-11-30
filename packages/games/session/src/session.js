@@ -4,7 +4,6 @@
 import '@polywar/viewport';
 import { Camera } from '@papit/game-engine';
 import { Renderer, Model } from '@polywar/renderer';
-import { Sky } from '@polywar/sky';
 import { Matrix4 } from '@papit/matrix';
 import { loadNature } from '@polywar/nature-assets';
 import { World } from '@polywar/world';
@@ -16,6 +15,7 @@ import { Vehicles } from '@polywar/vehicle';
 import { castGround, nearest } from '@polywar/ballistics';
 import { online } from './sync.js';
 import { wildlife } from './wildlife.js';
+import { atmos } from './atmos.js';
 import { militarySolids } from './solids.js';
 import { townDoors } from './towndoors.js';
 export { soldier } from './soldier.js';
@@ -69,12 +69,6 @@ export async function session(settings = {}) {
     renderer.light.fogColor = linear('#a9bfd3');
     renderer.light.sunDirection = [.45, .64, .62];
     const SKY = [...renderer.light.fogColor.map(c => Math.pow(c, 1 / 2.2)), 1];
-    // time of day (?hour=22 / settings.hour): the sky draws and lights the world (night = dark, moon); none: the fixed day look
-    let HOUR = settings.hour ?? (q.has('hour') ? +q.get('hour') : undefined);
-    if (HOUR !== undefined && HOUR < 0) { const d = new Date(); HOUR = d.getHours() + d.getMinutes() / 60; }
-    const sky = HOUR !== undefined ? new Sky(layer) : undefined;
-    if (sky) { const clear = { ...renderer.light }; sky.state.cover = .2; sky.setTime(HOUR); sky.light(clear, renderer.light); }
-
     // ---- the world: generated, then wait until it stands ----
     const t0 = performance.now();
     const nature = await loadNature();
@@ -131,6 +125,10 @@ export async function session(settings = {}) {
     }, { exit: () => document.body.classList.remove('playing'), hit: (bullet, hit) => link?.hit(bullet, hit) || fauna?.hit(bullet, hit) || parts.some(p => p.hit?.(bullet, hit)) }, spawn);
     window.player = player;
     await player.ready;
+    // weather + time (atmos.js): sky, clouds, rain, lightning, its sound; pause menu sets it
+    const air = await atmos({ layer, renderer, mixer: player.feel.mixer, world, settings });
+    window.weather = air.weather;
+    const sky = air.sky;
     const planes = planeSetup({ cars, player, shots, nades: undefined, range: { ground }, hit: () => {} });
     window.planes = planes;
     const hurt = campHealth({ player, range: { cast: shots }, spawn, dev: false, renderer, sky });
@@ -141,6 +139,7 @@ export async function session(settings = {}) {
     const host = settings.host ?? q.get('host'), code = settings.game ?? q.get('game');
     link = code || host ? await online({ gl, renderer, player, hurt, character, host, code, meta: { world: world.code, mode: MODE } }).catch(e => { console.warn('online', e); return undefined; }) : undefined;
     window.link = link;
+    air.link(link);
     if (link && doorsT) { doorsT.onuse = (i, x, z) => link.send('door', { i, x, z }); link.game.onMessage('door', d => doorsT.remote(d.i, d.x, d.z)); }
     if (link) $('#info').value += ` · online ${link.game.code}${link.host ? ' (host)' : ''}`;
     // animals: farm herds + wild game everywhere (`wild` counts per kind)
@@ -238,7 +237,7 @@ export async function session(settings = {}) {
     demo.look([spawn[0] - 30, spawn[1] + 14, spawn[2] + 30], spawn);
 
     // ---- loop ----
-    const ticks = [];
+    const ticks = [], drawTicks = [], afterDraws = [];
     const hud = {
         prompt: $('#prompt'), ammo: $('#ammo'), goal: $('#goal'), info: $('#info'),
         /** the mode's status line under the prompt (a function, called every frame) */
@@ -255,10 +254,16 @@ export async function session(settings = {}) {
         hud.prompt.value = (nearPlane() ? 'E  fly the fighter\n' : '') + (hud.line?.() ?? '');
         hud.ammo.value = `${g.spec.name}\n${g.reloading > 0 ? 'reloading…' : `${g.rounds} / ${g.spec.magazine}`}`;
     };
+    let lastDraw = performance.now();
     demo.draw = camera => {
+        const now = performance.now(), frame = Math.min(.1, (now - lastDraw) / 1000); lastDraw = now;
+        air.weather.step(camera, frame, driving ? { vehicle: 1 } : {}, driving ? .8 : 0);
+        for (const fn of drawTicks) fn(camera, frame);
         renderer.begin(camera, SKY);
-        if (sky) { sky.draw(camera); renderer.reset(); }
+        air.weather.drawSky(camera);
         drawAll(camera);
+        air.weather.drawAfter(camera);
+        for (const fn of afterDraws) fn(camera);
         if (!document.body.classList.contains('playing')) { renderer.reset(); return; }
         if (driving) { player.impacts.draw(camera); renderer.reset(); }
         else player.draw(camera);
@@ -268,7 +273,9 @@ export async function session(settings = {}) {
 
     const s = {
         mode: MODE, settings, world, terrain, ground, player, hurt, health: hurt.health, fleet, cars, planes, fauna, link, doors: doorsT,
-        layer, gl, renderer, demo, hud, spawn, field,
+        layer, gl, renderer, demo, hud, spawn, field, air,
+        /** fn(camera, dt) each frame before drawing; fn(camera) after the world */
+        drawTicks, afterDraws,
         /** rounds through ground, planes and houses (no bodies): for bots */
         groundShots, shots, colliders: playerColliders,
         get driving() { return driving; },

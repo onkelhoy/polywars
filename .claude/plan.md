@@ -20,7 +20,7 @@ Owner played the modes: can't walk on roads, sees no animals, dead bots stand in
 Rough first pass, verify yourself headless (playwright, `--use-gl=angle --enable-unsafe-swiftshader`, port 4100, `tools/mode-check.mjs`, `tools/camp-eval.mjs`), screenshots described in the status. ~30 min per task max, leftovers under "Notes from phase 12".
 Sessions (4 in parallel): A = 12.1-12.3, B = 12.4-12.6, C = 12.7-12.9, D = 12.10-12.11.
 
-### 12.1 [ ] Weather, clouds, sky and time in the modes (A)
+### 12.1 [x] Weather, clouds, sky and time in the modes (A)
 - **Where**: `packages/games/session` (shared by explore / hunt / warfare), camp `views/camp/weather.js` (copy from it), `@polywar/weather`, `sky`, `precipitation`, `lightning`, `weather-audio`, smoke clouds.
 - **Do**: move what camp `weather.js` does into the session (a `sessionWeather` part, or better a small shared part in `@polywar/weather` that camp and session both use): sky + sun / moon, clouds, rain / snow, thunder + lightning, wet ground, weather audio (rain, wind, under roofs). Settings: `hour`, `timeSpeed` (0 = frozen, 1 = real, 60 = a day in 24 min), `weather` (clear / cloudy / rain / storm / auto). Read them from the URL / menu options; in the pause menu add sliders / selects to change them live. Online: host's time + weather sent to guests.
 - **Done when**: explore screenshot by day with clouds, by night, in a storm with rain + lightning; pause menu changes hour / speed / weather live.
