@@ -60,7 +60,7 @@ Sessions (4 in parallel): A = 12.1-12.3, B = 12.4-12.6, C = 12.7-12.9, D = 12.10
 - **Do**: find the bots that stand in an odd pose (dead but not ragdolled? bleed-out sit pose stuck? guests without the ragdoll? frozen clip at the end?). Every dead bot ends as a ragdoll lying on the ground, host and guest.
 - **Done when**: headless: kill 10 bots by different hits (head, legs, bleed-out, blast), screenshot each 3 s later: all lying.
 
-### 12.9 [ ] Know what to do (C)
+### 12.9 [x] Know what to do (C)
 - **Where**: `packages/games/explore`, `hunt`, `warfare`, session HUD / map.
 - **Do**: each mode opens with a short intro card (goal in one line + 3 key controls, dismiss with click / key, "?" shows it again). A HUD objective line always visible (warfare: "Capture the outpost (B): 3 of 5 areas held, tickets 120 / 87"; hunt: "Hunt: 2 deer, 1 fox - find tracks with B"; explore: "Explore: find the castle / the airfield", a few points of interest with a marker). Warfare: area markers on screen (letter + distance, colour by owner), the map shows them, a short "Area B captured" banner, kill feed (who shot whom with what).
 - **Done when**: screenshots of each mode's intro + HUD.
