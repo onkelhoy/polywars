@@ -77,6 +77,19 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - **Done when**: each item checked headless (`tools/mode-check.mjs`), two-player round confirmed.
 - Warfare bot skill setting: done in phase 5 (bots get a `skill` 0..1: reaction, aim spread, how often they take cover).
 
+## Phase 5b: wound leftovers
+### 5.7 [ ] Finish phase 5 (the owner checks nothing: verify yourself)
+- **Where**: `@polywar/health`, `@polywar/bots`, `@polywar/session` / `warfare` (soldier draw, sync), `@polywar/shock-vision`, `@polywar/reflex`, `@polywar/weapons` `GrenadePouch`, camp `views/camp/grenades.js`.
+- **Do**:
+  - Your own body: hit zones affect the player too (arm hit = aim shakes, both arms = can't aim / drops the gun, leg = limp, both legs = down / crawl, every hit flinches the view), from the player's `Health` zones.
+  - A dead bot's rifle falls as a loose debris piece (`@polywar/debris`), not drawn by the hand.
+  - Lights into the reflex: pass lamps, fires, explosions, flares, sun and moon (position + brightness) so staring at a light raises the arm (~1.5 s), a near blast quick.
+  - Night check + tune: headless with night (`?hour=22` / `sky.setTime(22)`; if the sky stays bright, find why and fix the night setting in the mode pages), screenshots of bleeding / death / waking by day and night; tune `shock-vision` numbers so night = blurry / groggy, not bright, unless looking at a light.
+  - Online: limp, lost limbs and bleeding sent to the other players (bot snapshot carries them; remote players too).
+  - 7.12 grenade selector: camp `grenades.js` takes from `GrenadePouch` (crates `add`, H `cycle`, HUD `label`); same in warfare if grenades exist there.
+  - Verify what phase 5 couldn't: foot sliding (screenshots every 50 ms of a walking bot, feet must stay planted), the dangling cut arm (third person close screenshot), bleeding out to death (speed up time headless: `dt` x 10 or a test hook).
+- **Done when**: each item checked headless with screenshots described in the status.
+
 ## Phase 6: vehicles + destruction
 - [x] 6.1 Crash / fling / blast shock -> health damage (thresholds in `nades.fling`, `Vehicle.crashAt`).
 - [x] 6.2 Bug: after a bike crash the rider once shot up high (fling / ragdoll launch). Reproduce in camp, fix.
