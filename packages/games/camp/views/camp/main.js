@@ -8,6 +8,7 @@ import { GUNS } from '@polywar/weapons';
 import { armory } from './armory.js';
 import { surroundings } from './surroundings.js';
 import { trees } from './trees.js';
+import { tankTracks } from './tracks.js';
 import { Player, WeaponEditor } from '@polywar/player';
 import { Optic } from '@polywar/viewmodel';
 import { CHARACTERS } from '@polywar/characters';
@@ -506,6 +507,8 @@ const withCars = (x, z) => {
 player.mover.setting.colliders = withCars;
 // the glass goes last (after the grass tufts): drawn earlier its depth would hide the grass behind it
 const GLASS = ['Window'];
+// tank track links (views/camp/tracks.js)
+const links = tankTracks(gl);
 function drawCars() {
     climb?.draw();
     for (const c of cars)
@@ -521,6 +524,7 @@ function drawCars() {
         const cm = harm ? harm.bent(c, car.matrix(carMatrix)) : car.matrix(carMatrix);
         m.draw(renderer, cm, { tint: harm?.tint(c) }, { skip: c.lost ? GLASS.concat(c.lost) : GLASS });
         stars.draw(c, cm);
+        links.draw(renderer, c, cm);
     }
 }
 let PROP_DISC;
