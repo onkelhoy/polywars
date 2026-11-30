@@ -1,4 +1,4 @@
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 /** a point light: linear colour, strength, metres until it reaches 0 */
-export type PointLight = { position: Vec3; color: Vec3; strength: number; range: number; on?: boolean };
+export type PointLight = { position: Point3; color: Point3; strength: number; range: number; on?: boolean };
