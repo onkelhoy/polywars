@@ -77,8 +77,13 @@ window.campModel = model;
 }
 // ---- props (range.json `props`): each model loaded once, all copies instanced (@polywar/scatter) ----
 const props = new Scatter(renderer, (name, lod) => lod ? undefined : range.propUrl(name), { lods: [], distance: { prop: 2500 }, fade: .05, surface: { bands: 0, soft: 0 } });
-await props.place(range.propBatches());
+// decor vehicles (parked trucks, guns: `assets/models/vehicles/*` props): own scatter with low poly lods (lod.py .3 / .1) from 50 / 150 m
+const DECOR = b => b.model.includes('/vehicles/');
+const decor = new Scatter(renderer, (name, lod) => lod ? `/${name}.lod${lod}.glb` : range.propUrl(name), { lods: [.02, .06], distance: { prop: 2500 }, fade: .05, surface: { bands: 0, soft: 0 } });
+await props.place(range.propBatches().filter(b => !DECOR(b)));
+await decor.place(range.propBatches().filter(DECOR));
 window.props = props;
+window.decor = decor;
 // rigged props (tanks): a few, drawn one by one in rest pose
 const rigged = await Promise.all(range.riggedProps().map(async ([url, at]) => [await Model.load(gl, url), at.map(m => Matrix4.create(m))]));
 // a hamlet to walk into (camp/houses.js): its walls / doors join the camp's colliders
@@ -91,6 +96,7 @@ const colliders = (x, z) => { const a = range.colliders(x, z), b = hamlet.collid
 const drawWorld = view => {
     model.draw(renderer, identity, {}, NO_TERRAIN);
     props.draw(view, performance.now() / 1000);
+    decor.draw(view, performance.now() / 1000);
     forest?.draw(view, performance.now() / 1000);
     for (const [m, at] of rigged) for (const a of at) m.draw(renderer, a);
     wreck?.draw();

@@ -34,6 +34,31 @@ def split(body, root=1.2, parent=None):
         c = mw @ f.calc_center_median()
         reach = max((mw @ v.co).x * (1 if c.x > 0 else -1) for v in f.verts)
         return (inband(c) and abs(c.x) > root) or (c.y > band[0] and reach > root + .6), c.x
+    # loose parts left on the body beside the root in the wing band (gear legs / doors hung under the wing root): they go
+    # with the wing, else they float under the body once the wing is shot away
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+    extra, seen = set(), set()
+    for f0 in bm.faces:
+        if f0.index in seen or wing_face(f0)[0]:
+            continue
+        island, todo = [], [f0]
+        seen.add(f0.index)
+        while todo:
+            f = todo.pop(); island.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g.index not in seen:
+                        seen.add(g.index); todo.append(g)
+        ps = [mw @ v.co for f in island for v in f.verts]
+        xs = [p.x for p in ps]
+        c = sum(ps, Vector()) / len(ps)
+        if (min(xs) > root * .45 or max(xs) < -root * .45) and inband(c) and len(island) < len(bm.faces) * .05:
+            extra.update(f.index for f in island)
+    bm.free()
+    if extra:
+        plain = wing_face
+        wing_face = lambda f: (True, (mw @ f.calc_center_median()).x) if f.index in extra else plain(f)
+        print("WINGS gear bits", len(extra), "faces")
     out = []
     for side, name in ((-1, "Wing.L"), (1, "Wing.R")):
         o = body.copy(); o.data = body.data.copy(); o.name = name

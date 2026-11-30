@@ -889,7 +889,7 @@ export async function campDestruction({ gl, renderer, range, props, model, hide,
             if (replace) {
                 replace = false;
                 // the woken copies out of the instanced props
-                const batches = range.propBatches().map(b => {
+                const batches = range.propBatches().filter(b => !b.model.includes('/vehicles/')).map(b => {
                     if (!kinds.has(b.model) && !protos.has(b.model)) return b;
                     const keep = [...Array(b.count).keys()].filter(i => !gone.has(`${b.model}#${i}`) && ![...hidden].some(c => c.name === b.model && c.i === i));
                     const data = new Float32Array(keep.length * 8);
