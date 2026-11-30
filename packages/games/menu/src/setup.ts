@@ -15,6 +15,9 @@ export type Setup = {
     skill: number;
     vehicles: boolean;
     planes: boolean;
+    /** online warfare: team pick + free-for-all */
+    team: "auto" | "allies" | "axis";
+    ffa: boolean;
     /** hunt */
     amount: "few" | "normal" | "many";
     predators: boolean;
@@ -30,7 +33,7 @@ export type Setup = {
 
 export const SETUP: Setup = {
     size: "medium", preset: "grassland", roads: true, towns: "few", rail: true, animals: true, seed: 1,
-    bots: 16, skill: .5, vehicles: true, planes: true, amount: "normal", predators: true, hour: -1, timeSpeed: 60, weather: "auto", guns: "kar98k,m1911,mp40", quality: "medium",
+    bots: 16, skill: .5, vehicles: true, planes: true, team: "auto", ffa: false, amount: "normal", predators: true, hour: -1, timeSpeed: 60, weather: "auto", guns: "kar98k,m1911,mp40", quality: "medium",
 };
 
 export const SIZES: Record<Setup["size"], number> = { small: 1536, medium: 3072, large: 6144 };
@@ -39,7 +42,7 @@ export const AMOUNT: Record<Setup["amount"], number> = { few: .5, normal: 1, man
 
 /** which fields each mode shows (world fields are shown for every mode) */
 export const FIELDS: Record<Mode, (keyof Setup)[]> = {
-    warfare: ["animals", "bots", "skill", "vehicles", "planes"],
+    warfare: ["animals", "bots", "skill", "vehicles", "planes", "team", "ffa"],
     hunt: ["amount", "predators"],
     explore: ["animals", "vehicles"],
 };

@@ -208,6 +208,7 @@ export class Lobby extends CustomElement {
         return html`
             <li key="${game.code}" class="game">
                 <span class="name">${game.password ? "🔒 " : ""}${game.name}</span>
+                <span class="meta">${[(game as any).meta?.mode, (game as any).meta?.ffa ? "free-for-all" : "teams", (game as any).meta?.size ?? "medium", (game as any).meta?.preset ?? "grassland"].filter(Boolean).join(" · ")}</span>
                 <span class="count">${game.players}/${game.max}</span>
                 ${asking ? html`<input data-password="${game.code}" type="password" placeholder="password" aria-label="password" />` : ""}
                 <pap-button size="small" variant="outline" data-code="${game.code}" ${(this.busy || game.players >= game.max) && "disabled"}>Join</pap-button>

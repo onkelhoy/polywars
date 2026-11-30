@@ -4,6 +4,7 @@ import { session, worldMap } from '@polywar/session';
 import { CHARACTERS } from '@polywar/characters';
 import { war } from './war.js';
 import { brief, letter } from './brief.js';
+import { versus } from './versus.js';
 
 /** setup: the menu's (readSetup): bots, skill, vehicles, planes, animals */
 export async function warfare(setup = {}) {
@@ -18,6 +19,8 @@ export async function warfare(setup = {}) {
         others: () => fight.bots.list.filter(b => b.state !== 'dead').map(b => ({ id: b.id, kind: 'human', x: b.mover.feet[0], y: b.mover.feet[1], z: b.mover.feet[2], danger: .7 })),
         feet: () => fight.bots.list.filter(b => b.state !== 'dead' && !b.ride).map(b => b.mover.feet),
     });
+    // online: scoreboard (Tab), player kill feed, name tags, share code / link
+    if (s.link) { const vs = s.versus = versus(s, s.feed); s.add({ draw: view => vs.draw(view) }); }
     const COLOR = { axis: '#d33', allies: '#39f' };
     const map = s.map = worldMap(s, { marks: () => fight.areas.map((a, i) => ({ x: a.x, z: a.z, r: 7, color: COLOR[a.owner], label: `${letter(i)} ${a.name}` })) });
     s.key('m', () => map.toggle());

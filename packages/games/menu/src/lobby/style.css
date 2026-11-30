@@ -125,3 +125,4 @@ input:not([type=checkbox]):not([type=range]), select {
 input::placeholder { color: rgba(243, 239, 228, .45); }
 input[type=checkbox] { accent-color: #d9b45a; }
 pap-button { --button-primary: #d9b45a; --button-text: #1d1a12; --text-inverse: #1d1a12; border-radius: 6px; font-weight: 600; }
+.game .meta { opacity: .65; font-size: .85em; flex: 1 1 100%; order: 5; }

@@ -25,6 +25,8 @@ const UI: Record<keyof Setup, [string, string[] | [number, number, number] | "ch
     skill: ["Bot skill", [0, 1, .05]],
     vehicles: ["Vehicles", "check"],
     planes: ["Planes", "check"],
+    team: ["Team (online)", ["auto", "allies", "axis"]],
+    ffa: ["Free-for-all (online)", "check"],
     amount: ["Animal amount", ["few", "normal", "many"]],
     predators: ["Predators", "check"],
     hour: ["Hour (-1 = now)", [-1, 23, 1]],

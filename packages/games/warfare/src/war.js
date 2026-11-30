@@ -23,9 +23,9 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     const sites = world.military.map(m => m.layout).filter(l => l.kind !== 'airfield');
     sites.sort((a, b) => Math.hypot(a.area.x - spawn[0], a.area.z - spawn[2]) - Math.hypot(b.area.x - spawn[0], b.area.z - spawn[2]));
     const post = sites[0]?.area ?? { x: spawn[0] + 300, z: spawn[2], radius: 40 };
-    const me = { id: 'player', team: 'allies', get at() { return player.mover.feet; }, get alive() { return !hurt.health.dead; }, eye: 1.65 };
+    const me = { id: 'player', get team() { return link && !link.ffa ? link.team ?? 'allies' : 'allies'; }, get at() { return player.mover.feet; }, get alive() { return !hurt.health.dead; }, eye: 1.65 };
     // online: the other players are allies the bots see too (host side)
-    const mates = () => [...(link?.others ?? new Map())].map(([id, o]) => ({ id, team: 'allies', at: o.at, alive: !o.dead, eye: 1.65 }));
+    const mates = () => [...(link?.others ?? new Map())].map(([id, o]) => ({ id, team: link.ffa ? 'allies' : o.team ?? 'allies', at: o.at, alive: !o.dead, eye: 1.65 }));
     const guest = link && !link.host;
     // kill feed (12.9): who shot whom with what; `api.onkill({ killer, victim, weapon, killerTeam, victimTeam, you })`, `api.onnews(text)`
     let onkill, onnews, myKiller;
