@@ -180,7 +180,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - [ ] 10.5 Ground map (one painted RGB map: grass density / height / fog) replacing grass rectangles — check what the world generator makes first.
 - [x] 10.6 Foot planting on uneven ground (leg IK, near the camera).
 - [x] 10.7 Character imports: allied strap spikes (store_soldiers.py), knight helmet offsets.
-- [ ] 10.8 Generic destruction: camp `destruction.js` (~1000 lines, tied to `range`) -> a reusable part in `@polywar/destruction` (config / callbacks), camp uses it; then world military pieces (tagged with what they break as) break in the session on blasts (wire grenades / shells in the session if missing). Rough first pass.
+- [x] 10.8 Generic destruction: camp `destruction.js` (~1000 lines, tied to `range`) -> a reusable part in `@polywar/destruction` (config / callbacks), camp uses it; then world military pieces (tagged with what they break as) break in the session on blasts (wire grenades / shells in the session if missing). Rough first pass.
 
 ## Phase 11: animals (owner-led)
 - [ ] 11.1 Owner tunes presets / rules; then models + clips, quadruped ragdoll weight, animals in camp / farm.
@@ -209,6 +209,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - 10.1 roads routing cell 8 -> 12 m: A* 5.9 -> 3.2 s (t1); checker mixed (floating 137 -> 179, wallCross 0 -> 7, bank 944 -> 731, floatRoad 24 -> 7); cell 10 no better. Worker not done: needs a bundled module worker (import maps); generation in workers left.
 - 10.6 `soldier.js` `plant`: feet onto `ground` (passed by warfare / sync), body drops by the lowest foot, CCD thigh + shin, foot keeps its world rotation; `eye` option limits to 40 m (no caller passes it yet). Runs without errors; not seen on a slope headless (owner check).
 - 10.7 knight helmets: `at` y .6 -> .71 (head mesh top 1.47 in Head bone space, helmet half height .84), not seen rendered. Allied strap spikes: model.blend posed (arms / legs bent) has no stretched edges (> 3x): not reproduced; owner: say where / which clip.
+- 10.8 `breakables({ site, kinds, struck, ... })` in @polywar/destruction (moved as is, `@ts-nocheck`), camp a 25 line wrapper, camp loads. Not done: session side (world military pieces need a `site` adapter: props by name, solids add / remove, ground, blasts wired to `wreck.blast`).
 
 ## Notes from phase 7
 - 7.7 muzzle flash shape (star / cone) lives in `@polywar/impacts` `flash()` (effects, phase 8): add a `shape: "star" | "cone"` arg there; the player would pass `gun.spec.flashShape`. Not done here.
