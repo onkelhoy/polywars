@@ -1,4 +1,4 @@
-import type { Cast, Hit, Vec3 } from "./types";
+import type { Cast, Hit, Point3 } from "./types";
 
 /** the nearest hit of several casts */
 export function nearest(...casts: Cast[]): Cast {
@@ -13,13 +13,13 @@ export function nearest(...casts: Cast[]): Cast {
     };
 }
 
-const lerp = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const lerp = (a: Point3, b: Point3, t: number): Point3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /**
  * A segment against a height field `ground(x, z)`: marched every `step` metres, the crossing found by bisection,
  * the normal from the slope there.
  */
-export function castGround(ground: (x: number, z: number, below?: number) => number, from: Vec3, to: Vec3, step = 1, surface = "ground"): Hit | null {
+export function castGround(ground: (x: number, z: number, below?: number) => number, from: Point3, to: Point3, step = 1, surface = "ground"): Hit | null {
     const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
     const n = Math.max(1, Math.ceil(length / step));
     // layered ground (a bunker's earth roof over its floor): per step only the surface at or under the ray there
@@ -51,7 +51,7 @@ export function castGround(ground: (x: number, z: number, below?: number) => num
 }
 
 /** a segment against an axis aligned box */
-export function castBox(min: Vec3, max: Vec3, from: Vec3, to: Vec3): Hit | null {
+export function castBox(min: Point3, max: Point3, from: Point3, to: Point3): Hit | null {
     let enter = 0, exit = 1, axis = -1, sign = 0;
     for (let k = 0; k < 3; k++)
     {
@@ -64,14 +64,14 @@ export function castBox(min: Vec3, max: Vec3, from: Vec3, to: Vec3): Hit | null 
         if (enter > exit) return null;
     }
     if (axis < 0) return null; // started inside
-    const normal: Vec3 = [0, 0, 0];
+    const normal: Point3 = [0, 0, 0];
     normal[axis] = sign;
     return { t: enter, point: lerp(from, to, enter), normal };
 }
 
 /** a segment against a sphere */
-export function castSphere(centre: Vec3, radius: number, from: Vec3, to: Vec3): Hit | null {
-    const d: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], f: Vec3 = [from[0] - centre[0], from[1] - centre[1], from[2] - centre[2]];
+export function castSphere(centre: Point3, radius: number, from: Point3, to: Point3): Hit | null {
+    const d: Point3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], f: Point3 = [from[0] - centre[0], from[1] - centre[1], from[2] - centre[2]];
     const a = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], b = 2 * (f[0] * d[0] + f[1] * d[1] + f[2] * d[2]), c = f[0] * f[0] + f[1] * f[1] + f[2] * f[2] - radius * radius;
     const disc = b * b - 4 * a * c;
     if (disc < 0 || c < 0) return null;
@@ -82,7 +82,7 @@ export function castSphere(centre: Vec3, radius: number, from: Vec3, to: Vec3): 
 }
 
 /** a segment against an upright cylinder (with caps) */
-export function castCylinder(x: number, z: number, radius: number, bottom: number, top: number, from: Vec3, to: Vec3): Hit | null {
+export function castCylinder(x: number, z: number, radius: number, bottom: number, top: number, from: Point3, to: Point3): Hit | null {
     let best: Hit | null = null;
     const dx = to[0] - from[0], dz = to[2] - from[2], fx = from[0] - x, fz = from[2] - z;
     const a = dx * dx + dz * dz, b = 2 * (fx * dx + fz * dz), c = fx * fx + fz * fz - radius * radius;

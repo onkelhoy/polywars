@@ -1,10 +1,10 @@
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 /** Where a segment met something. `t` 0..1 along the segment. */
 export type Hit = {
     t: number;
-    point: Vec3;
-    normal: Vec3;
+    point: Point3;
+    normal: Point3;
     /** what it is made of, for the host's particles / decals / sounds ("ground", "wood", "metal", "flesh", ...) */
     surface?: string;
     /** whatever the host hangs on it (a target, a player id) */
@@ -16,12 +16,12 @@ export type Hit = {
 };
 
 /** finds the first hit on the segment from -> to, or null */
-export type Cast = (from: Vec3, to: Vec3) => Hit | null;
+export type Cast = (from: Point3, to: Point3) => Hit | null;
 
 export type Shot = {
-    from: Vec3;
+    from: Point3;
     /** unit direction */
-    direction: Vec3;
+    direction: Point3;
     /** m/s */
     speed: number;
     /** quadratic drag per metre */
@@ -35,10 +35,10 @@ export type Shot = {
 };
 
 export type Bullet = Shot & {
-    position: Vec3;
-    velocity: Vec3;
+    position: Point3;
+    velocity: Point3;
     /** where it was a step ago (a tracer's tail) */
-    previous: Vec3;
+    previous: Point3;
     /** metres flown */
     travelled: number;
     age: number;

@@ -1,4 +1,4 @@
-import type { Bullet, Cast, Hit, Shot, Vec3 } from "./types";
+import type { Bullet, Cast, Hit, Shot, Point3 } from "./types";
 
 export const GRAVITY = 9.81;
 /** seconds per step: the same everywhere so every client flies the same bullet */
@@ -49,7 +49,7 @@ export class Bullets {
         // dv/dt = -drag·|v|·v (per metre drag, so the slow-down is per distance), minus gravity
         const slow = Math.exp(-(b.drag ?? 0) * speed * dt);
         v[0] *= slow; v[1] = v[1] * slow - this.gravity * dt; v[2] *= slow;
-        const to: Vec3 = [p[0] + v[0] * dt, p[1] + v[1] * dt, p[2] + v[2] * dt];
+        const to: Point3 = [p[0] + v[0] * dt, p[1] + v[1] * dt, p[2] + v[2] * dt];
         b.previous[0] = p[0]; b.previous[1] = p[1]; b.previous[2] = p[2];
         const m = (b as any).mark ??= [p[0], p[1], p[2]];
         (b as any).n = ((b as any).n ?? 0) + 1;
