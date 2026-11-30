@@ -1,0 +1,1 @@
+import '@polywar/shock-vision';
