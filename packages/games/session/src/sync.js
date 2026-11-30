@@ -31,7 +31,9 @@ export async function online({ gl, renderer, player, hurt, character, host, meta
     game.onMessage('bothit', data => fight?.remoteHit(data));
     game.onMessage('botdeath', data => fight?.remoteDeath?.(data));
     game.on('left', p => others.delete(p?.id ?? p));
-    const me = () => ({ at: [...player.mover.feet], yaw: player.yaw, dead: hurt.health.dead });
+    // wounds (5.7): limp 0..1, lost limbs, bleeding (others draw them, drip blood under you)
+    const me = () => { const h = hurt.health; return { at: [...player.mover.feet], yaw: player.yaw, dead: h.dead, limp: Math.round((1 - h.mobility.speed) * 10) / 10,
+        lost: Object.fromEntries(Object.entries(h.zones).filter(([, z]) => z.lost).map(([k]) => [k, true])), bleed: Math.round(h.bleed * 10) / 10 }; };
     return {
         game, others,
         get host() { return game.isHost; },
@@ -69,6 +71,12 @@ export async function online({ gl, renderer, player, hurt, character, host, meta
                 if (o.dead && !o.doll && o.at[1] > -900 && ground) look.fall(o, o.at, o.yaw, { ground });
                 if (!o.dead) o.doll = undefined;
                 if (o.doll && (o.dollAge += dt) < 20) o.doll.update(dt);
+                // bleeding: a drip under them now and then
+                if (ground && (o.bleed ?? 0) > .2 && o.at[1] > -900 && (o.drip = (o.drip ?? 1) - dt * Math.min(4, o.bleed)) <= 0) {
+                    o.drip = 1;
+                    const x = o.at[0] + (Math.random() - .5) * .4, z = o.at[2] + (Math.random() - .5) * .4;
+                    player.impacts?.mark([x, ground(x, z), z], [0, 1, 0], .05 + Math.min(.1, o.bleed * .03), [.22, .02, .02], [.32, .05, .04]);
+                }
             }
             if ((send -= dt) > 0) return;
             send = RATE;
@@ -76,7 +84,7 @@ export async function online({ gl, renderer, player, hurt, character, host, meta
             if (game.isHost && fight) { game.broadcast('bots', fight.snapshot()); if (fight.motor) game.broadcast('jeeps', fight.jeepSnap()); if (fight.frontSnap) game.broadcast('front', fight.frontSnap()); }
         },
         draw() {
-            for (const o of others.values()) if (o.at[1] > -900) look.draw(renderer, o.at, o.yaw, { speed: o.speed, gait: o.gait, dead: o.dead, doll: o.doll, ground: player.setting?.ground });
+            for (const o of others.values()) if (o.at[1] > -900) look.draw(renderer, o.at, o.yaw, { speed: o.speed, gait: o.gait, dead: o.dead, doll: o.doll, ground: player.setting?.ground, limp: o.limp ?? 0, lost: o.lost, disarmed: !!(o.lost?.armL && o.lost?.armR) });
         },
     };
 }

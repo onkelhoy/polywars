@@ -141,6 +141,7 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
     // wounds: a severed piece flies off (a small chunk), bleeding bodies drip a dark trail, the dead leave a pool
     const BLOOD = [.22, .02, .02], RIM = [.32, .05, .04];
     const PART = { armL: ['forearm.L', .5], armR: ['forearm.R', .5], legL: ['shin.L', .9], legR: ['shin.R', .9], footL: ['foot.L', 1.6], footR: ['foot.R', 1.6] };
+    const CUTS = Object.keys(PART);
     function wounds(dt) {
         const fx = player.impacts;
         if (!fx) return;
@@ -191,7 +192,9 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
             else bots.hit(p.bot, p.zone, damage);
         },
         /** host: bot states for the guests */
-        snapshot: () => bots.list.map(b => [Math.round(b.mover.feet[0] * 100) / 100, Math.round(b.mover.feet[2] * 100) / 100, Math.round(b.yaw * 100) / 100, b.state, Math.round(b.speed * 10) / 10, Math.round(b.health.hp), b.ducked ? 1 : 0, b.team]),
+        snapshot: () => bots.list.map(b => [Math.round(b.mover.feet[0] * 100) / 100, Math.round(b.mover.feet[2] * 100) / 100, Math.round(b.yaw * 100) / 100, b.state, Math.round(b.speed * 10) / 10, Math.round(b.health.hp), b.ducked ? 1 : 0, b.team,
+            // wounds (5.7): limp, lost limbs (bits by CUTS), sitting / lying, no rifle, bleeding
+            Math.round((b.limp ?? 0) * 10) / 10, CUTS.reduce((m, k, i) => m | (b.health.zones[k].lost ? 1 << i : 0), 0), b.slump ?? 0, b.disarmed ? 1 : 0, Math.round(b.health.bleed * 10) / 10]),
         /** host: the jeeps (position, rotation, velocity) */
         jeepSnap: () => (motor?.list ?? []).map(j => { const b = j.car.body, r = v => Math.round(v * 100) / 100; return [...[b.position.x, b.position.y, b.position.z].map(r), ...Array.from(b.rotation).map(v => Math.round(v * 1e4) / 1e4), ...[b.velocity.x, b.velocity.y, b.velocity.z].map(r)]; }),
         /** guest: the host's jeeps (the physics carries them on between updates) */
@@ -205,7 +208,11 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
             });
         },
         /** guest: take the host's bot states */
-        apply(list) { list.forEach(([x, z, yaw, state, speed, , ducked, team], i) => { const b = bots.list[i] ?? bots.add({ team, role: 'patrol', at: [x, ground(x, z), z] }); b.mover.place(x, z); b.yaw = yaw; b.state = state; b.netSpeed = speed; b.ducked = !!ducked; }); },
+        apply(list) { list.forEach(([x, z, yaw, state, speed, hp, ducked, team, limp = 0, cuts = 0, slump = 0, disarmed = 0, bleed = 0], i) => {
+            const b = bots.list[i] ?? bots.add({ team, role: 'patrol', at: [x, ground(x, z), z] }); b.mover.place(x, z); b.yaw = yaw; b.state = state; b.netSpeed = speed; b.ducked = !!ducked;
+            b.limp = limp; b.slump = slump; b.disarmed = !!disarmed; b.health.hp = hp; b.health.bleed = bleed;
+            CUTS.forEach((k, j) => { if (cuts & 1 << j) b.health.zones[k].lost = true; });
+        }); },
         /** guest: a round the host's bot fired (flies here too, hurts me) */
         shot({ from, dir, tracer, bot }) { bullets.fire({ from, direction: dir, speed: ROUND.speed, drag: ROUND.drag, life: ROUND.life, tracer, data: { mass: ROUND.mass, bot: bots.list.find(b => b.id === bot) } }); },
         /** host: a guest's round on a bot */
@@ -237,7 +244,8 @@ export async function war({ gl, renderer, ground, world, player, hurt, shots, sp
                 const p = bots.pierce(from, b.position);
                 if (p && p.bot !== b.data?.bot) { b.through = true; if (!guest) { shove(p.bot, b.velocity, j); bots.hit(p.bot, p.zone, j / 30); } }
             });
-            if (!guest) wounds(dt);
+            // guests too: the host's cuts / bleeding (snapshot) fly off and drip here
+            wounds(dt);
             rifles.update(dt);
             // bodies: settle ~20 s then sleep; past MAX_BODIES the oldest freeze
             const dolls = bots.list.filter(b => b.doll).sort((a, b) => a.dollAge - b.dollAge);
