@@ -2,7 +2,7 @@ import { Random } from "@papit/random";
 import { BAKED, DEFAULTS as HOUSE, building } from "@polywar/building-builder";
 import { simplex } from "@polywar/noise";
 import { cityGround } from "./ground";
-import { Buckets, bounds, circle, facing, inside, mul, overlap, place, rect, segDist } from "./math";
+import { Buckets, bounds, circle, facing, inside, lineDist, mul, overlap, place, rect, segDist } from "./math";
 import { backyard } from "@polywar/backyard";
 import type { Settings, SideRole } from "@polywar/building-builder";
 import type { CityArea, CityEdit, CityKind, CityLayout, CityOptions, CitySize, Ground, Landmark, Line, Lot, Placement, Prop, Street, StreetKind } from "./types";
@@ -26,6 +26,10 @@ const SIZES: Record<CitySize, { R: number; mains: number; rings: number[]; alley
     city: { R: 200, mains: 6, rings: [.33, .66], alleys: 90, square: 17, marks: ["square", "church", "hall", "market", "library", "university", "monument", "monument", "stage", "park", "park"] },
 };
 const WIDTH: Record<StreetKind, number> = { main: 5, ring: 4, lane: 3, alley: 2.2 };
+/** landmark / square pads: at most PAD_CUT m cut or fill over the footprint + PAD_GROW m */
+const PAD_CUT = 4, PAD_GROW = 4;
+/** lots closer than TERRACE_GAP m step at most TERRACE_STEP m */
+const TERRACE_GAP = 3, TERRACE_STEP = 1.5;
 
 /**
  * An organic town grown on the ground: main roads wander out from the square following the slope, rings join them,
@@ -38,6 +42,9 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     const S = SIZES[o.size], rng = new Random(o.seed);
     const R = area.poly ? area.radius : Math.min(area.radius, S.R), cx = area.x, cz = area.z;
     const h = (x: number, z: number) => ground.height(x, z);
+    /** nothing built on water: corners, edges every ~3 m and the middle */
+    const wet = ground.water && ((x: number, z: number) => ground.water!(x, z));
+    const edge = (poly: Line): Line => { const out: Line = []; let cx = 0, cz = 0; for (let i = 0; i < poly.length; i++) { const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % poly.length], m = Math.ceil(Math.hypot(bx - ax, bz - az) / 3); cx += ax / poly.length; cz += az / poly.length; for (let k = 1; k < m; k++) out.push([ax + (bx - ax) * k / m, az + (bz - az) * k / m]); } out.push([cx, cz]); return out; };
     const n1 = simplex(o.seed * 7 + 1), n2 = simplex(o.seed * 7 + 2), wig = simplex(o.seed * 7 + 3);
     const hc = h(cx, cz);
     const kept = (x: number, z: number) => o.avoid.every(a => Math.hypot(x - a.x, z - a.z) > a.r);
@@ -118,12 +125,23 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     // ---- the main square ----
     const skip = new Set(o.skip), marks = S.marks.filter(m => !skip.has(m));
     const sqR = S.square * (o.kind === "village" ? .7 : 1);
+    // a pad needs at most PAD_CUT m cut / fill over its footprint + PAD_GROW m (else another spot, or none)
+    const rise = (poly: Line, grow = PAD_GROW) => {
+        let lo = Infinity, hi = -Infinity;
+        const [x0, z0, x1, z1] = [Math.min(...poly.map(p => p[0])) - grow, Math.min(...poly.map(p => p[1])) - grow, Math.max(...poly.map(p => p[0])) + grow, Math.max(...poly.map(p => p[1])) + grow];
+        for (let z = z0; z <= z1 + .01; z += Math.max(1.5, (z1 - z0) / 8)) for (let x = x0; x <= x1 + .01; x += Math.max(1.5, (x1 - x0) / 8))
+            if (inside(poly, x, z) || lineDist(poly, x, z, true) <= grow) { const y = h(x, z); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+        return { lo, hi, y: (lo + hi) / 2, ok: hi - lo <= PAD_CUT * 2 };
+    };
+    const sqPad = rise(circle(cx, cz, sqR, 9, .12, o.seed));
+    if (!sqPad.ok) marks.splice(marks.indexOf("square"), 1);
+    const hs = sqPad.y;
     if (marks.includes("square"))
     {
         const sq = circle(cx, cz, sqR, 9, .12, o.seed);
         addSolid(sq);
-        edits.push({ kind: "paint", poly: sq, paint: "cobble" }, { kind: "flatten", poly: sq, y: hc, blend: 6 });
-        landmarks.push({ kind: "square", x: cx, z: cz, poly: sq, y: hc });
+        edits.push({ kind: "paint", poly: sq, paint: "cobble" }, { kind: "flatten", poly: sq, y: hs, blend: 6 });
+        landmarks.push({ kind: "square", x: cx, z: cz, poly: sq, y: hs });
         addStreet([...sq, sq[0]], "ring");
     }
 
@@ -204,6 +222,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     const free = (poly: Line) => {
         const b = bounds(poly), shrunk = shrink(poly, .25);
         for (const p of solids.near(b.x0, b.z0, b.x1, b.z1)) if (overlap(shrunk, p)) return false;
+        if (wet && (poly.some(([x, z]) => wet(x, z)) || edge(poly).some(([x, z]) => wet(x, z)))) return false;
         return poly.every(([x, z]) => urban(x, z)) && clearOfStreets(poly);
     };
     /** frontage at arc point (x, z) with tangent (tx, tz), side ±1: a w x d rect set back `gap` from the street */
@@ -234,12 +253,14 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
         {
             const p = frontage(f.x, f.z, f.tx, f.tz, f.side, f.s.width / 2, w, d, gap);
             const sc = score(p.x, p.z, f.s);
-            if (sc >= bs || !free(p.poly)) continue;
+            if (sc >= bs || !free(p.poly) || !rise(p.poly).ok) continue;
             bs = sc; best = p;
         }
         return best;
     }
     const flat = (poly: Line, blend = 2.5) => { const y = Math.min(...poly.map(([x, z]) => h(x, z))); edits.push({ kind: "flatten", poly, y, blend }); return y; };
+    /** a landmark's pad: the middle of its ground (half cut, half fill) */
+    const pad = (poly: Line, blend = 3) => { const y = rise(poly, 0).y; edits.push({ kind: "flatten", poly, y, blend }); return y; };
     const distC = (x: number, z: number) => Math.hypot(x - cx, z - cz) / R;
 
     /** a kit building: exactly w x d (walls), local +Z (front) toward yaw; sides: +X, front, -X, back (see building-builder SideRole) */
@@ -275,7 +296,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
             const s = o.size === "city" ? 1.35 : 1, w = 10 * s, d = 25 * s;
             const p = fit(w, d, (x, z) => distC(x, z) * 3 + lr.float(0, .3), 1.5);
             if (!p) continue;
-            const y = flat(p.poly, 4), [x, z] = local(p.x, p.z, p.yaw, 0, -1.4 * s);
+            const y = pad(p.poly, 4), [x, z] = local(p.x, p.z, p.yaw, 0, -1.4 * s);
             piece(C + "Church", x, z, p.yaw, s, y - .1); mark(m, p.x, p.z, p.poly, y);
             // graveyard behind
             for (let i = 0; i < 5; i++) { const [gx, gz] = local(p.x, p.z, p.yaw, lr.float(-w / 2, w / 2) * 1.4, -d / 2 - lr.float(1, 5)); if (free(rect(gx, gz, 0, 1, 1))) put(C + (lr.chance(.5) ? "Gravestone" : "GraveCross"), gx, gz, p.yaw + lr.float(-8, 8)); }
@@ -284,7 +305,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
         {
             const p = fit(15, 11, (x, z) => distC(x, z) * 4 + lr.float(0, .2), 1);
             if (!p) continue;
-            const y = flat(p.poly, 3); piece(C + "Hall", p.x, p.z, p.yaw, 1, y - .1); mark(m, p.x, p.z, p.poly, y);
+            const y = pad(p.poly, 3); piece(C + "Hall", p.x, p.z, p.yaw, 1, y - .1); mark(m, p.x, p.z, p.poly, y);
             for (const side of [-1, 1]) { const [bx, bz] = local(p.x, p.z, p.yaw, side * 5, 6.5); put(V + "banner", bx, bz, p.yaw); }
         }
         else if (m === "library")
@@ -292,7 +313,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
             // stone, rounded windows, three storeys, rich quarter near the centre
             const p = fit(12, 9, (x, z) => distC(x, z) * 2 - wealth(x, z) * 3 + lr.float(0, .3), 1);
             if (!p) continue;
-            const y = flat(p.poly); house(p.x, p.z, y, p.yaw, 12, 9, 3, 1, lr, { stone: "on", timber: "off", windows: "Rounded", jetty: "off", chimney: "off" }); mark(m, p.x, p.z, p.poly, y);
+            const y = pad(p.poly); house(p.x, p.z, y, p.yaw, 12, 9, 3, 1, lr, { stone: "on", timber: "off", windows: "Rounded", jetty: "off", chimney: "off" }); mark(m, p.x, p.z, p.poly, y);
             for (const side of [-1, 1]) { const [bx, bz] = local(p.x, p.z, p.yaw, side * 3, 5.6); put(V + "bench", bx, bz, p.yaw); }
         }
         else if (m === "university")
@@ -301,7 +322,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
             const W = 28, D = 24;
             const p = fit(W, D, (x, z) => Math.abs(distC(x, z) - .8) * 6 - wealth(x, z) * 2 + lr.float(0, .5), 2);
             if (!p) continue;
-            const y = flat(p.poly, 4), ex = { stone: "on", timber: "off", windows: "Rounded", jetty: "off" } as const;
+            const y = pad(p.poly, 4), ex = { stone: "on", timber: "off", windows: "Rounded", jetty: "off" } as const;
             { const [x, z] = local(p.x, p.z, p.yaw, 0, -D / 2 + 4.5); house(x, z, y, p.yaw, 26, 9, 3, 1, lr, ex); }
             for (const side of [-1, 1]) { const [x, z] = local(p.x, p.z, p.yaw, side * (W / 2 - 4), 3); house(x, z, y, p.yaw + side * 90, 14, 8, 2, 1, lr, ex); }
             for (let i = 0; i < 4; i++) { const [x, z] = local(p.x, p.z, p.yaw, (i - 1.5) * 4.5, 6); put(TREES[lr.int(0, TREES.length)], x, z, lr.float(0, 360), lr.float(1.2, 1.5), y); }
@@ -315,7 +336,7 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
             const r = m === "park" ? 9 : 7;
             const p = fit(r * 2, r * 2, (x, z) => (m === "park" ? Math.abs(distC(x, z) - .55) : distC(x, z)) * 4 - (m === "park" ? wealth(x, z) : 0) + lr.float(0, 1.2), .5);
             if (!p) continue;
-            const y = flat(p.poly, 3), sq = circle(p.x, p.z, r, 9, .1, lr.float(0, 9));
+            const y = pad(p.poly, 3), sq = circle(p.x, p.z, r, 9, .1, lr.float(0, 9));
             edits.push({ kind: "paint", poly: sq, paint: m === "park" ? "gravel" : "cobble" }); mark(m, p.x, p.z, p.poly, y);
             // memorial: one big old tree, stone lanterns round it, benches facing it
             if (m === "monument") { put(TREES[lr.int(0, TREES.length)], p.x, p.z, lr.float(0, 360), 2.6, y); for (let i = 0; i < 4; i++) { const [x, z] = local(p.x, p.z, i * 90 + 45, 0, 4.2); put(V + (i % 2 ? "bench" : "stone-lantern"), x, z, i * 90 + 45 + 180, 1, y); } }
@@ -326,19 +347,19 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
     // ---- the square: market stalls ring, well in the middle, lamps ----
     if (marks.includes("square"))
     {
-        put(V + "well", cx, cz, rng.float(0, 360), 1.3, hc);
+        put(V + "well", cx, cz, rng.float(0, 360), 1.3, hs);
         const stalls = marks.includes("market") ? Math.round(sqR * .9) : 2;
         for (let i = 0; i < stalls; i++)
         {
             const a = i / stalls * Math.PI * 2 + rng.float(-.1, .1), r = sqR * rng.float(.55, .7), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-            put(rng.chance(.35) ? C + "MarketTent" : STALLS[rng.int(0, STALLS.length)], x, z, facing(cx - x, cz - z), 1, hc);
-            if (rng.chance(.6)) put(V + rng.pick(["barrel", "crate", "sack", "basket"])!, x + rng.float(-1.5, 1.5), z + rng.float(-1.5, 1.5), rng.float(0, 360), 1, hc);
+            put(rng.chance(.35) ? C + "MarketTent" : STALLS[rng.int(0, STALLS.length)], x, z, facing(cx - x, cz - z), 1, hs);
+            if (rng.chance(.6)) put(V + rng.pick(["barrel", "crate", "sack", "basket"])!, x + rng.float(-1.5, 1.5), z + rng.float(-1.5, 1.5), rng.float(0, 360), 1, hs);
         }
-        for (let i = 0; i < 4; i++) { const a = a0 + i * Math.PI / 2 + .4, x = cx + Math.cos(a) * sqR * .9, z = cz + Math.sin(a) * sqR * .9; put(V + "street-lamp", x, z, 0, 1, hc); }
+        for (let i = 0; i < 4; i++) { const a = a0 + i * Math.PI / 2 + .4, x = cx + Math.cos(a) * sqR * .9, z = cz + Math.sin(a) * sqR * .9; put(V + "street-lamp", x, z, 0, 1, hs); }
     }
 
     // ---- houses along every street: main roads first (they get the shops). Lots first, then the houses (they need their neighbours) ----
-    type Plan = { p: ReturnType<typeof frontage>; w: number; d: number; floors: number; rich: number; dens: number; use: Lot["use"]; s: Street; side: number; gable: boolean; y: number; prev?: Plan; next?: Plan };
+    type Plan = { p: ReturnType<typeof frontage>; w: number; d: number; floors: number; rich: number; dens: number; use: Lot["use"]; s: Street; side: number; gable: boolean; y: number; edit: CityEdit & { y: number }; prev?: Plan; next?: Plan };
     const order = [...streets].sort((a, b) => RANK[a.kind] - RANK[b.kind]);
     const hr = rng.fork("houses"), plans: Plan[] = [];
     for (const s of order) for (const side of [1, -1])
@@ -376,13 +397,31 @@ export function city(area: CityArea, ground: Ground, options: Partial<CityOption
             const big = o.size !== "hamlet";
             const use: Lot["use"] = villa ? "villa" : big && main && dens > .35 && hr.chance(.32) ? "shop" : main && dens > .3 && hr.chance(big ? .1 : .05) ? "inn" : "house";
             addSolid(placed.poly);
-            const plan: Plan = { p: placed, w, d, floors, rich, dens, use, s, side, gable, y: flat(placed.poly, dens > .6 ? 1.5 : 2.5) };
+            const y = flat(placed.poly, dens > .6 ? 1.5 : 2.5), plan: Plan = { p: placed, w, d, floors, rich, dens, use, s, side, gable, y, edit: edits[edits.length - 1] as CityEdit & { y: number } };
             if (last && Math.abs(arc + u - end) < .05) { plan.prev = last; last.next = plan; }
             plans.push(plan); last = plan;
             // joined in the centre, gaps outward, wide gardens at the edge
             const gap = dens > .62 ? 0 : dens > .4 ? hr.pick([0, 0, 1, 2])! : hr.float(2, 4 + (1 - dens) * 10);
             end = arc + u + w;
             u += w + gap;
+        }
+    }
+    // terraces: lots within TERRACE_GAP m of each other step at most TERRACE_STEP m (the lower one is raised: its pad filled)
+    {
+        const near = new Buckets<Plan>(16);
+        for (const q of plans) { const b = bounds(q.p.poly); near.add(q, b.x0 - TERRACE_GAP, b.z0 - TERRACE_GAP, b.x1 + TERRACE_GAP, b.z1 + TERRACE_GAP); }
+        const gap = (a: Plan, b: Plan) => Math.min(...a.p.poly.map(([x, z]) => lineDist(b.p.poly, x, z, true)), ...b.p.poly.map(([x, z]) => lineDist(a.p.poly, x, z, true)));
+        const pairs: [Plan, Plan][] = [];
+        for (const a of plans) { const bb = bounds(a.p.poly); for (const b of near.near(bb.x0, bb.z0, bb.x1, bb.z1)) if (a !== b && plans.indexOf(a) < plans.indexOf(b) && !pairs.some(([x, y]) => x === a && y === b) && gap(a, b) < TERRACE_GAP) pairs.push([a, b]); }
+        for (let pass = 0; pass < 6; pass++)
+        {
+            let moved = false;
+            for (const [a, b] of pairs)
+            {
+                const [lo, hi] = a.y < b.y ? [a, b] : [b, a];
+                if (hi.y - lo.y > TERRACE_STEP + .01) { lo.y = hi.y - TERRACE_STEP; lo.edit.y = lo.y; moved = true; }
+            }
+            if (!moved) break;
         }
     }
     // build: a side against a neighbour as tall is a party wall (nothing built), against a lower one a blank wall

@@ -3,7 +3,7 @@ export type Placement = { piece: string; matrix: number[]; /** wall paint (rende
 /** an instanceable model: yaw in degrees (local +Z toward (sin, cos)) */
 export type Prop = { asset: string; x: number; y: number; z: number; yaw: number; scale: number };
 export type Line = [number, number][];
-export type Ground = { height(x: number, z: number): number };
+export type Ground = { height(x: number, z: number): number; /** optional: nothing is built where true */ water?(x: number, z: number): boolean };
 
 /** hamlet (a few houses) .. city (rings, university, cathedral) */
 export type CitySize = "hamlet" | "village" | "town" | "city";

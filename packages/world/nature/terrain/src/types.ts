@@ -154,6 +154,8 @@ export type TerrainData = {
     rivers: River[];
     /** n², 1 = no ground drawn here (tunnel mouths; set by hooks in `fix`) */
     holes?: Uint8Array;
+    /** n², 1 = the near mesh keeps this node (flattened pads: houses stand on the exact ground; set by hooks in `fix`) */
+    sharp?: Uint8Array;
     seaLevel: number;
 };
 

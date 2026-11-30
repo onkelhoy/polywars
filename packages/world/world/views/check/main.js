@@ -112,9 +112,14 @@ function run() {
         const r = Math.max(1, Math.min(b.w, b.d) / 2 - .2), poly = Array.from({ length: 12 }, (_, k) => [b.x + Math.cos(k / 12 * 6.283) * r, b.z + Math.sin(k / 12 * 6.283) * r]);
         buildings.push({ what: 'farm ' + b.asset.split('/').pop(), poly, y: H(b.x, b.z), slope: .28, solid: true, farm: true });
     }
+    // a wall point inside a neighbouring building (party walls of row houses) is hidden: not counted
+    const near = new Buckets(16);
+    for (const b of buildings) if (b.solid) { b.grown = shrink(b.poly, -.6); let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const [x, z] of b.grown) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); } near.add(b, x0, z0, x1, z1); }
+    const hidden = (b, x, z) => near.near(x, z).some(o => o !== b && inside(o.grown, x, z));
     for (const b of buildings)
     {
-        const pts = edge(b.poly), [cx, cz] = centroid(b.poly);
+        const pts = edge(b.poly).filter(([x, z]) => !hidden(b, x, z)), [cx, cz] = centroid(b.poly);
+        if (!pts.length) continue;
         if (b.solid)
         {
             let lo = Infinity, hi = -Infinity, loAt = null, hiAt = null;
@@ -149,7 +154,8 @@ function run() {
                     {
                         const q = k + o, step = Math.abs(g[k] - g[q]);
                         if (d.water[q] || step <= 3) continue;
-                        if (Math.abs(g[k] - u[k]) < .5 && Math.abs(g[q] - u[q]) < .5) continue;
+                        // only steps the press made (or made steeper by > 1 m): natural slopes are not the town's fault
+                        if (step - Math.abs(u[k] - u[q]) < 1) continue;
                         m.put(x, z, `${step.toFixed(1)} m in ${(k2 * cell).toFixed(0)} m (${s.layout.kind})`, step);
                     }
                 }

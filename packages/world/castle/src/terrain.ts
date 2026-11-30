@@ -7,10 +7,12 @@ export type CastleGrid = { n: number; cell: number; size: number; height: Float3
 
 /**
  * Presses a castle into a terrain grid: its ground edits (flattened yards, paths) out to `reach` metres past the walls,
- * the moat as one lake (one water level all round, a smooth bed so the shore is one clean line).
+ * the moat as one lake (one water level all round, a smooth bed so the shore is one clean line; none when the ground
+ * along it rises > 4 m).
  * `base(x, z)`: the ground the castle was laid out on. Returns the ground with the edits (paint per point).
+ * `yards` false: the moat only (the caller pressed the yards itself).
  */
-export function pressCastle(d: CastleGrid, layout: CastleLayout, base: (x: number, z: number) => number, reach = 30) {
+export function pressCastle(d: CastleGrid, layout: CastleLayout, base: (x: number, z: number) => number, reach = 30, yards = true) {
     const edits = castleGround({ height: base }, layout.edits), h0 = d.size / 2, o = layout.outline;
     let cx = 0, cz = 0, R = 0;
     for (const [x, z] of o) { cx += x / o.length; cz += z / o.length; }
@@ -20,7 +22,7 @@ export function pressCastle(d: CastleGrid, layout: CastleLayout, base: (x: numbe
         j0: Math.max(0, Math.floor((cz - r + h0) / d.cell)), j1: Math.min(d.n - 1, Math.ceil((cz + r + h0) / d.cell)),
     });
     const b = box(R + reach);
-    for (let j = b.j0; j <= b.j1; j++) for (let i = b.i0; i <= b.i1; i++)
+    if (yards) for (let j = b.j0; j <= b.j1; j++) for (let i = b.i0; i <= b.i1; i++)
     {
         const x = i * d.cell - h0, z = j * d.cell - h0;
         if (Math.hypot(x - cx, z - cz) <= R + reach) d.height[j * d.n + i] = edits.height(x, z);
@@ -30,7 +32,10 @@ export function pressCastle(d: CastleGrid, layout: CastleLayout, base: (x: numbe
     {
         const W = moat.width + 1.5;
         let level = Infinity;
-        for (const [x, z] of moat.line) level = Math.min(level, base(x, z));
+        let top = -Infinity;
+        for (const [x, z] of moat.line) { level = Math.min(level, base(x, z)); top = Math.max(top, base(x, z)); }
+        // one level all round only on level ground: on a slope it would dig a trench down the high side (a dry ditch then)
+        if (top - level > 4) return edits;
         level -= .6;
         for (let j = b.j0; j <= b.j1; j++) for (let i = b.i0; i <= b.i1; i++)
         {

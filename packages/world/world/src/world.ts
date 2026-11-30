@@ -119,6 +119,8 @@ export class World {
     /** `check` view only: the height grid before the roads were carved / before towns, camps and farms were pressed in */
     natural?: Float32Array;
     unpressed?: Float32Array;
+    /** `check` view only: right after the towns were pressed (before camps / farms / seal) */
+    pressed?: Float32Array;
     /** made on first use of `view.wire` */
     private wire?: Wire;
     /** after the nature is grown (terrain or ecosystem change) */
@@ -445,24 +447,7 @@ export class World {
             if (room < FARM_MIN) continue;
             lay(s.x, s.z, room, s.id + 1);
         }
-        // last (farm pads press after the towns)
-        // houses sit on their floor: the nodes within a cell of a ground row wall / doorway / door take the lowest
-        // piece base there (the node grid is coarser than a house, so the lot press alone left the ground heaped
-        // above floors at the doors, or houses floating)
-        {
-            const floor = new Map<number, number>();
-            for (const p of this.settlements.flatMap(c => c.layout.pieces)) {
-                const name = p.piece.slice(p.piece.lastIndexOf("/") + 1);
-                if (!/^(Stucco_Block|Stucco_Doorway|Stone_to_Stucco_Doorway|Stucco_Window|Stone_Wall|Kit_Window|Wall_Prop_Door)/.test(name)) continue;
-                const m = p.matrix, px = m[12], py = m[13], pz = m[14];
-                for (let j = Math.max(0, Math.floor((pz - d.cell + h0) / d.cell)); j <= Math.min(d.n - 1, Math.ceil((pz + d.cell + h0) / d.cell)); j++)
-                for (let i = Math.max(0, Math.floor((px - d.cell + h0) / d.cell)); i <= Math.min(d.n - 1, Math.ceil((px + d.cell + h0) / d.cell)); i++) {
-                    const k = j * d.n + i, was = floor.get(k);
-                    if (was === undefined || py < was) floor.set(k, py);
-                }
-            }
-            for (const [k, y] of floor) if (!d.water[k]) d.height[k] = y;
-        }
+        // houses stand on their pads: `pressTowns` pins each building's pad a cell wider (the old per-piece floor press is gone)
     }
 
     /**
@@ -482,6 +467,25 @@ export class World {
             return (base[k] * (1 - u) + base[k + 1] * u) * (1 - v) + (base[k + d.n] * (1 - u) + base[k + d.n + 1] * u) * v;
         };
         const wet = (x: number, z: number) => d.water[Math.round((z + h0) / d.cell) * d.n + Math.round((x + h0) / d.cell)] > 0;
+        /** highest - lowest dry ground within r of (x, z) (rings every 8 m); Infinity with a natural cliff in the inner 80% */
+        const range = (x: number, z: number, r: number) => {
+            let lo = Infinity, hi = -Infinity;
+            for (let rr = 0; rr <= r; rr += 8)
+            {
+                const m = Math.max(1, Math.round(rr * Math.PI / 4));
+                for (let k = 0; k < m; k++) { const px = x + Math.cos(k / m * Math.PI * 2) * rr, pz = z + Math.sin(k / m * Math.PI * 2) * rr; if (wet(px, pz)) continue; const y = height(px, pz); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+            }
+            // a natural cliff inside (a step > CLIFF m over 6 m) counts as too rough
+            const k2 = Math.max(1, Math.round(6 / d.cell)), R2 = r * .8, CLIFF = 10;
+            for (let j = Math.max(0, Math.floor((z - R2 + h0) / d.cell)); j <= Math.min(d.n - 1 - k2, Math.ceil((z + R2 + h0) / d.cell)); j += k2)
+                for (let i = Math.max(0, Math.floor((x - R2 + h0) / d.cell)); i <= Math.min(d.n - 1 - k2, Math.ceil((x + R2 + h0) / d.cell)); i += k2)
+                {
+                    const k = j * d.n + i;
+                    if (d.water[k] || Math.hypot(i * d.cell - h0 - x, j * d.cell - h0 - z) > R2) continue;
+                    if ((!d.water[k + k2] && Math.abs(base[k] - base[k + k2]) > CLIFF) || (!d.water[k + k2 * d.n] && Math.abs(base[k] - base[k + k2 * d.n]) > CLIFF)) return Infinity;
+                }
+            return hi > lo ? hi - lo : 0;
+        };
         const ways = this.roads.roads?.network.roads ?? [];
         const sites = this.roads.sites.filter(s => s.kind === "city" || s.kind === "village").sort((a, b) => b.weight - a.weight);
         /** a hill near (x, z): high over the land round it, flat enough on top, dry */
@@ -513,24 +517,144 @@ export class World {
                 else kind = site.radius >= 110 && rng.chance(.5) ? "city" : "town";
             }
             // room: off the map edge and the settlements already there
-            let room = { hamlet: 45, village: 75, town: 130, city: 200, castle: 170, hill: 170 }[kind];
-            room = Math.min(room, h0 - Math.max(Math.abs(x), Math.abs(z)) - 30);
-            for (const c of this.settlements) room = Math.min(room, Math.hypot(c.x - x, c.z - z) - c.radius - 30);
+            const roomAt = (k: SettlementKind, x: number, z: number) => {
+                let r = { hamlet: 45, village: 75, town: 130, city: 200, castle: 170, hill: 170 }[k];
+                r = Math.min(r, h0 - Math.max(Math.abs(x), Math.abs(z)) - 30);
+                for (const c of this.settlements) r = Math.min(r, Math.hypot(c.x - x, c.z - z) - c.radius - 30);
+                return r;
+            };
+            let room = roomAt(kind, x, z);
             if (room < 30) continue;
+            // rough ground: the flattest spot near, else smaller; castle / hill towns that don't fit become towns; none when too rough
+            {
+                let fit = this.fitSite(kind, x, z, room, range, wet);
+                if (!fit && (kind === "castle" || kind === "hill")) { kind = "town"; x = site.x; z = site.z; room = roomAt(kind, x, z); fit = room >= 30 ? this.fitSite(kind, x, z, room, range, wet) : null; }
+                if (!fit) continue;
+                ({ x, z, room } = fit);
+                room = Math.min(room, roomAt(kind, x, z));
+                if (room < 30) continue;
+            }
             let entry: { x: number; z: number } | undefined, near = Infinity;
             for (const w of ways) for (const p of w.points) { const dd = Math.hypot(p[0] - x, p[2] - z); if (dd > 25 && dd < near) { near = dd; entry = { x: p[0], z: p[2] }; } }
             const streets = ways.map(w => ({ line: w.points.filter(p => Math.hypot(p[0] - x, p[2] - z) < room * 1.3).map(p => [p[0], p[2]] as [number, number]), width: w.width })).filter(w => w.line.length > 1);
             const layout = settlement({ x, z, radius: room, entry }, { height, water: wet }, { seed: site.id * 31 + 7, kind, farms: true, streets });
-            const ground = settlementGround({ height }, layout), R = layout.radius * 1.3 + 10;
-            for (let j = Math.max(0, Math.floor((z - R + h0) / d.cell)); j <= Math.min(d.n - 1, Math.ceil((z + R + h0) / d.cell)); j++)
-                for (let i = Math.max(0, Math.floor((x - R + h0) / d.cell)); i <= Math.min(d.n - 1, Math.ceil((x + R + h0) / d.cell)); i++)
-                {
-                    const px = i * d.cell - h0, pz = j * d.cell - h0;
-                    if (Math.hypot(px - x, pz - z) < R) d.height[j * d.n + i] = ground.height(px, pz);
-                }
-            // the castle's moat as one lake
-            if (layout.castle) pressCastle(d, layout.castle, height);
+            const ground = settlementGround({ height }, layout);
             this.settlements.push({ layout, ground, x, z, radius: layout.radius });
+        }
+        this.pressTowns(d, base);
+        if (this.v.check) this.pressed = d.height.slice();
+        // the castles' moats as one lake each (their yards are pressed with the towns)
+        for (const s of this.settlements) if (s.layout.castle) pressCastle(d, s.layout.castle, height, 30, false);
+    }
+
+    /** metres between the lowest and highest dry ground within each kind's span: above the limit the town doesn't sit on the land */
+    private static readonly ROUGH = { hamlet: 25, village: 25, town: 40, city: 40, castle: 40, hill: 60 } as const;
+    private static readonly SPAN = { hamlet: 38, village: 70, town: 125, city: 200, castle: 110, hill: 120 } as const;
+    private static readonly SMALLEST = { hamlet: 25, village: 35, town: 60, city: 90, castle: 170, hill: 170 } as const;
+
+    /**
+     * A settlement spot on gentle land: the site or the flattest spot within a third of its room (hill towns stay on
+     * their hill), then the room shrunk (10 m steps) till the ground's rise fits `ROUGH`. Null when it doesn't fit.
+     */
+    private fitSite(kind: SettlementKind, x: number, z: number, room: number, range: (x: number, z: number, r: number) => number, wet: (x: number, z: number) => boolean) {
+        const span = (r: number) => kind === "castle" || kind === "hill" ? World.SPAN[kind] : Math.min(r, World.SPAN[kind]);
+        const limit = World.ROUGH[kind];
+        let best = range(x, z, span(room)), bx = x, bz = z;
+        if (best > limit && kind !== "hill") for (const f of [.15, .3]) for (let a = 0; a < 8; a++)
+        {
+            const px = x + Math.cos(a * Math.PI / 4) * room * f, pz = z + Math.sin(a * Math.PI / 4) * room * f;
+            if (wet(px, pz)) continue;
+            const r = range(px, pz, span(room));
+            if (r < best) { best = r; bx = px; bz = pz; }
+        }
+        let r = room;
+        while (r >= World.SMALLEST[kind] && range(bx, bz, span(r)) > limit) r -= 10;
+        return r >= World.SMALLEST[kind] ? { x: bx, z: bz, room: r } : null;
+    }
+
+    /**
+     * Presses all settlements into the height grid at once: flattened pads (lots, squares, yards) keep their height,
+     * building pads one cell wider (their walls stand on it), other edits (moats) are added; round the pads the ground
+     * slopes at most `BANK` (cones from every pad: no cliffs, no plateaus); past each settlement the change fades
+     * `FADE` m per m back to the land (so deep cuts on steep land fade slowly too). Overlapping settlements keep each other's pads.
+     */
+    private pressTowns(d: { n: number; cell: number; size: number; height: Float32Array }, base: Float32Array) {
+        const { n, cell } = d, h0 = d.size / 2, N = n * n, BANK = .38, FADE = .1, REACH = 200;
+        const pin = new Float32Array(N).fill(NaN), low = new Float32Array(N).fill(Infinity), add = new Float32Array(N), beyond = new Float32Array(N).fill(Infinity);
+        const box = (x0: number, z0: number, x1: number, z1: number, f: (k: number, x: number, z: number) => void) => {
+            for (let j = Math.max(0, Math.floor((z0 + h0) / cell)); j <= Math.min(n - 1, Math.ceil((z1 + h0) / cell)); j++)
+                for (let i = Math.max(0, Math.floor((x0 + h0) / cell)); i <= Math.min(n - 1, Math.ceil((x1 + h0) / cell)); i++) f(j * n + i, i * cell - h0, j * cell - h0);
+        };
+        const bounds = (poly: [number, number][], g = 0) => { let a = Infinity, b = Infinity, c = -Infinity, e = -Infinity; for (const [x, z] of poly) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); e = Math.max(e, z); } return [a - g, b - g, c + g, e + g] as const; };
+        const inside = (poly: [number, number][], x: number, z: number) => { let hit = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) hit = !hit; } return hit; };
+        const edgeDist = (poly: [number, number][], x: number, z: number) => {
+            let best = Infinity;
+            for (let i = 0; i < poly.length; i++)
+            {
+                const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % poly.length], dx = bx - ax, dz = bz - az;
+                const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+                best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+            }
+            return best;
+        };
+        const rect = (l: { x: number; z: number; yaw: number; w: number; d: number }): [number, number][] => {
+            const r = l.yaw * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+            return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [l.x + c * a * l.w / 2 + s * b * l.d / 2, l.z - s * a * l.w / 2 + c * b * l.d / 2]);
+        };
+        const BUILT = new Set(["church", "hall", "library", "university"]);
+        for (const s of this.settlements)
+        {
+            const R = s.layout.radius * 1.3 + 10, F = R + REACH;
+            box(s.x - F, s.z - F, s.x + F, s.z + F, (k, x, z) => {
+                const r = Math.hypot(x - s.x, z - s.z);
+                if (r > F) return;
+                beyond[k] = Math.min(beyond[k], Math.max(0, r - R));
+                if (r <= R) add[k] += s.ground.height(x, z) - base[k];
+            });
+            // pads: the later city's win inside (as `settlementGround`), then the castle's
+            const flats = [...[...s.layout.cities].reverse().flatMap(c => c.edits), ...(s.layout.castle?.edits ?? [])].filter(e => e.kind === "flatten") as { poly: [number, number][]; y: number }[];
+            for (const e of flats) { const [a, b, c, f] = bounds(e.poly); box(a, b, c, f, (k, x, z) => { if (Number.isNaN(pin[k]) && inside(e.poly, x, z)) pin[k] = e.y; }); }
+            // building pads a cell wider (the lowest floor where two meet)
+            const solid = s.layout.cities.flatMap(c => [...c.lots.map(l => ({ poly: rect(l), y: l.y })), ...c.landmarks.filter(m => BUILT.has(m.kind)).map(m => ({ poly: m.poly as [number, number][], y: m.y }))]);
+            for (const b of solid) { const [a, bb, c, f] = bounds(b.poly, cell); box(a, bb, c, f, (k, x, z) => { if (edgeDist(b.poly, x, z) <= cell || inside(b.poly, x, z)) low[k] = Math.min(low[k], b.y); }); }
+        }
+        for (let k = 0; k < N; k++) if (Number.isNaN(pin[k]) && low[k] < Infinity) pin[k] = low[k];
+        // cones round the pads: the ground stays within BANK per metre of every pad (two chamfer passes each way)
+        const up = new Float32Array(N), dn = new Float32Array(N), a = BANK * cell, b = a * Math.SQRT2;
+        for (let k = 0; k < N; k++) { const p = pin[k]; up[k] = Number.isNaN(p) ? Infinity : p; dn[k] = Number.isNaN(p) ? -Infinity : p; }
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++)
+        {
+            const k = j * n + i;
+            if (i > 0) { up[k] = Math.min(up[k], up[k - 1] + a); dn[k] = Math.max(dn[k], dn[k - 1] - a); }
+            if (j > 0)
+            {
+                up[k] = Math.min(up[k], up[k - n] + a); dn[k] = Math.max(dn[k], dn[k - n] - a);
+                if (i > 0) { up[k] = Math.min(up[k], up[k - n - 1] + b); dn[k] = Math.max(dn[k], dn[k - n - 1] - b); }
+                if (i < n - 1) { up[k] = Math.min(up[k], up[k - n + 1] + b); dn[k] = Math.max(dn[k], dn[k - n + 1] - b); }
+            }
+        }
+        for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--)
+        {
+            const k = j * n + i;
+            if (i < n - 1) { up[k] = Math.min(up[k], up[k + 1] + a); dn[k] = Math.max(dn[k], dn[k + 1] - a); }
+            if (j < n - 1)
+            {
+                up[k] = Math.min(up[k], up[k + n] + a); dn[k] = Math.max(dn[k], dn[k + n] - a);
+                if (i < n - 1) { up[k] = Math.min(up[k], up[k + n + 1] + b); dn[k] = Math.max(dn[k], dn[k + n + 1] - b); }
+                if (i > 0) { up[k] = Math.min(up[k], up[k + n - 1] + b); dn[k] = Math.max(dn[k], dn[k + n - 1] - b); }
+            }
+        }
+        // the near mesh keeps the pads and a cell round them (else its triangles cut across them: houses float / sink)
+        const sharp = (d as { sharp?: Uint8Array }).sharp;
+        if (sharp) for (let k = 0; k < N; k++) if (!Number.isNaN(pin[k])) { const i = k % n, j = (k / n) | 0; for (let b = Math.max(0, j - 1); b <= Math.min(n - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(n - 1, i + 1); a++) sharp[b * n + a] = 1; }
+        for (let k = 0; k < N; k++)
+        {
+            const out = beyond[k];
+            if (out === Infinity) continue;
+            const v0 = d.height[k] + add[k];
+            if (!Number.isNaN(pin[k])) { d.height[k] = pin[k]; continue; }
+            const v = dn[k] > up[k] ? (dn[k] + up[k]) / 2 : Math.min(up[k], Math.max(dn[k], v0)), c = v - v0;
+            d.height[k] = v0 + Math.sign(c) * Math.max(0, Math.abs(c) - FADE * out);
         }
     }
 

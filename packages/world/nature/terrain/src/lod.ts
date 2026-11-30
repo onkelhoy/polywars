@@ -79,13 +79,14 @@ export class Ground {
         const g = (i: number, j: number) => (c.j0 + j) * n + c.i0 + i;
         const h = new Float32Array(s * s), b = new Uint8Array(s * s);
         for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { h[j * s + i] = d.height[g(i, j)]; b[j * s + i] = d.biome[g(i, j)]; }
-        const edges = this.edges, holes = d.holes, o = new Uint8Array(s * s), w = new Uint8Array(s * s);
+        const edges = this.edges, holes = d.holes, o = new Uint8Array(s * s), w = new Uint8Array(s * s), sharp = d.sharp, p = new Uint8Array(s * s);
+        if (sharp) for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) p[j * s + i] = sharp[g(i, j)];
         if (holes) for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) o[j * s + i] = holes[g(i, j)];
         for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) w[j * s + i] = d.water[g(i, j)] === 1 ? 2 : d.water[g(i, j)] ? 1 : 0;
         // biome borders keep some error; hole borders and the river / lake waterline (every cell with water and land corners:
         // the water meshes' edges sit on those nodes) are always split to the finest triangles, at every level, so water never
-        // shows through the ground nor ends in the air; the sea's coast only on the near levels (`COAST`)
-        return c.errors = errors(h, s, (m, a, q) => (holes && (o[m] !== o[a] || o[m] !== o[q] || o[m]) ? 1e6 : 0) + (w[m] !== w[a] || w[m] !== w[q] ? (w[m] | w[a] | w[q]) & 1 ? 1e6 : COAST : 0) + (edges > 0 && (b[m] !== b[a] || b[m] !== b[q]) ? edges : 0), this.adaptive);
+        // shows through the ground nor ends in the air; the sea's coast and `sharp` nodes (pads) only on the near levels (`COAST`)
+        return c.errors = errors(h, s, (m, a, q) => (holes && (o[m] !== o[a] || o[m] !== o[q] || o[m]) ? 1e6 : 0) + (w[m] !== w[a] || w[m] !== w[q] ? (w[m] | w[a] | w[q]) & 1 ? 1e6 : COAST : 0) + (edges > 0 && (b[m] !== b[a] || b[m] !== b[q]) ? edges : 0) + (sharp && (p[m] | p[a] | p[q]) ? COAST : 0), this.adaptive);
     }
 
     /** height of the finest drawn ground (level 0 triangles) at world x / z; grass and props stand on this */
