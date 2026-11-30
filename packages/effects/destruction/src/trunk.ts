@@ -1,10 +1,10 @@
 import { MATERIALS } from "./structure";
 import { blastDamage } from "./math";
-import type { Chunk, Piece, Vec3 } from "./types";
+import type { Chunk, Piece, Point3 } from "./types";
 
 export type TrunkOptions = {
     /** foot of the trunk, world */
-    at: Vec3;
+    at: Point3;
     /** trunk height (to the crown's base or the top), m */
     height: number;
     /** trunk radius at the foot, m (thin at the top: `taper`) */
@@ -52,7 +52,7 @@ export class Trunk {
     }
 
     /** the segment against the trunk (a vertical cylinder of its foot radius, rough), height above the foot or null */
-    cast(from: Vec3, to: Vec3): { t: number; point: Vec3 } | null {
+    cast(from: Point3, to: Point3): { t: number; point: Point3 } | null {
         const o = this.options, [x, y0, z] = o.at, top = this.standing ? o.height : this.cut;
         const dx = to[0] - from[0], dz = to[2] - from[2], fx = from[0] - x, fz = from[2] - z;
         const a = dx * dx + dz * dz, b = 2 * (fx * dx + fz * dz), c = fx * fx + fz * fz - o.radius * o.radius;
@@ -67,7 +67,7 @@ export class Trunk {
     }
 
     /** a round at a point: piles damage on that band; `push` (N s) also says which way it falls */
-    hit(at: Vec3, damage: number, push: Vec3 = [0, 0, 0]) {
+    hit(at: Point3, damage: number, push: Point3 = [0, 0, 0]) {
         if (!this.standing) return;
         const y = at[1] - this.options.at[1], k = Math.max(0, Math.min(this.damage.length - 1, Math.floor(y / .25)));
         this.damage[k] += damage;
@@ -75,7 +75,7 @@ export class Trunk {
     }
 
     /** a blast: every band by distance (kg TNT); snaps at the weakest band past its hp */
-    blast(at: Vec3, power: number) {
+    blast(at: Point3, power: number) {
         if (!this.standing) return;
         const o = this.options;
         let worst = -1, by = 0;
@@ -94,7 +94,7 @@ export class Trunk {
         this.snap(uproot ? 0 : (worst + .5) * .25, [dx / l * power * 60, 0, dz / l * power * 60], uproot);
     }
 
-    private snap(y: number, push: Vec3, uproot = false) {
+    private snap(y: number, push: Point3, uproot = false) {
         const o = this.options;
         this.uprooted = uproot;
         this.cut = uproot ? 0 : Math.max(.05, y);
@@ -102,9 +102,9 @@ export class Trunk {
         const mass = o.mass ?? MATERIALS.wood.density * Math.PI * r * r * o.height * .6 * 1.6;
         const len = top - this.cut, share = mass * Math.max(.2, len / top);
         // the falling top as a box hull: trunk from the cut up, the crown wide at the top
-        const base: Vec3 = [o.at[0], o.at[1] + this.cut, o.at[2]];
-        const at: Vec3 = [base[0], base[1] + len * .55, base[2]];
-        const corners: Vec3[] = [];
+        const base: Point3 = [o.at[0], o.at[1] + this.cut, o.at[2]];
+        const at: Point3 = [base[0], base[1] + len * .55, base[2]];
+        const corners: Point3[] = [];
         for (const [y0, w] of [[-len * .55, r], [len * .45 - Math.min(len * .6, crown * 2), crown], [len * .45, crown * .6]] as [number, number][])
             for (const sx of [-1, 1]) for (const sz of [-1, 1]) corners.push([sx * w, y0, sz * w]);
         // the root plate: wide at the foot (it levers the tree over as it lifts)

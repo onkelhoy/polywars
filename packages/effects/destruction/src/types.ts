@@ -1,4 +1,4 @@
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 /** quaternion x, y, z, w */
 export type Quat = [number, number, number, number];
 
@@ -14,9 +14,9 @@ export type MaterialSpec = {
 /** A box piece of a structure: a plank, a post, a wall slab. World space. */
 export type PieceSpec = {
     /** centre */
-    at: Vec3;
+    at: Point3;
     /** full size along its own x / y / z */
-    size: Vec3;
+    size: Point3;
     rotation?: Quat;
     material?: Material;
     /** held by the ground (default: its lowest corner within `link` of the ground) */
@@ -33,8 +33,8 @@ export type Piece = {
     id: number;
     /** comes off whole when broken (no halves / shards) */
     whole?: boolean;
-    at: Vec3;
-    size: Vec3;
+    at: Point3;
+    size: Point3;
     rotation: Quat;
     material: Material;
     hp: number;
@@ -46,22 +46,22 @@ export type Piece = {
     /** upright and load bearing: the weight it carried when built (kg), 0 for the rest */
     design: number;
     /** a fractured shard: its faces round `at` in its own frame (`rotation`), `size` its bounding box; none = a box */
-    shape?: { points: Vec3[]; cut: boolean }[];
+    shape?: { points: Point3[]; cut: boolean }[];
 };
 
 /** a piece riding a loose chunk: offset and turn from the chunk's origin (the chunk starts unturned) */
-export type Part = { piece: Piece; at: Vec3; rotation: Quat };
+export type Part = { piece: Piece; at: Point3; rotation: Quat };
 
 /** Pieces that came off together: the host makes one rigid body of it (a `Hull` of `corners`, `mass`) at `at`. */
 export type Chunk = {
     parts: Part[];
     /** the body's origin (centre of mass), world */
-    at: Vec3;
+    at: Point3;
     /** every part's corners from `at`: a convex hull for the body */
-    corners: Vec3[];
+    corners: Point3[];
     mass: number;
-    velocity: Vec3;
-    angularVelocity: Vec3;
+    velocity: Point3;
+    angularVelocity: Point3;
     /** splinters / chips (flew off a break) or a whole block that lost its support */
     kind: "splinter" | "fall";
 };
@@ -78,9 +78,9 @@ export type StructureOptions = {
     /** held by something outside (a `Wall` under it): counts like anchored; asked on every check */
     holds?: (piece: Piece) => boolean;
     /** a piece broke (before its halves / splinters are made) */
-    onbreak?: (piece: Piece, at: Vec3) => void;
+    onbreak?: (piece: Piece, at: Point3) => void;
     /** something came off: make a body of it */
     onloose?: (chunk: Chunk) => void;
 };
 
-export type StructureHit = { piece: Piece; t: number; point: Vec3; normal: Vec3 };
+export type StructureHit = { piece: Piece; t: number; point: Point3; normal: Point3 };

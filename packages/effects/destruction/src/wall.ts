@@ -1,12 +1,12 @@
 import { IDENTITY, add, axes, blastDamage, blastReach, castBox, dot, rotate, scale, sub, touching } from "./math";
 import { MATERIALS } from "./structure";
-import type { Chunk, Material, Piece, Quat, Vec3 } from "./types";
+import type { Chunk, Material, Piece, Quat, Point3 } from "./types";
 
 export type WallOptions = {
     /** centre, world */
-    at: Vec3;
+    at: Point3;
     /** width (own x), height (own y), thickness (own z) */
-    size: Vec3;
+    size: Point3;
     rotation?: Quat;
     material?: Material;
     /** cell edge, m (default .25): hole size, cost */
@@ -21,7 +21,7 @@ export type WallOptions = {
 };
 
 /** one face of the wall's mesh: 4 corners (counter clockwise seen from outside), its normal; world */
-export type WallQuad = { corners: [Vec3, Vec3, Vec3, Vec3]; normal: Vec3; inner: boolean };
+export type WallQuad = { corners: [Point3, Point3, Point3, Point3]; normal: Point3; inner: boolean };
 
 const FASTEST = 6;
 /** hole radius per cube root kg by material */
@@ -42,15 +42,15 @@ export class Wall {
     readonly hp: Float32Array;
     readonly cellHp: number;
     version = 0;
-    readonly at: Vec3;
-    readonly size: Vec3;
+    readonly at: Point3;
+    readonly size: Point3;
     readonly rotation: Quat;
     readonly material: Material;
     /** blasts that holed it: each one makes the next bite bigger */
     scars = 0;
     private cw: number;
     private ch: number;
-    private ax: [Vec3, Vec3, Vec3];
+    private ax: [Point3, Point3, Point3];
 
     constructor(readonly options: WallOptions) {
         this.at = options.at; this.size = options.size; this.rotation = options.rotation ?? IDENTITY;
@@ -68,7 +68,7 @@ export class Wall {
     get alive() { let n = 0; for (const h of this.hp) if (h > 0) n++; return n; }
 
     /** the nearest live cell the segment hits (through holes) */
-    cast(from: Vec3, to: Vec3): { t: number; point: Vec3; normal: Vec3; cell: number } | null {
+    cast(from: Point3, to: Point3): { t: number; point: Point3; normal: Point3; cell: number } | null {
         const h = castBox(this.at, this.size, this.rotation, from, to);
         if (!h) return null;
         // walk through the slab from the entry: first live cell
@@ -85,7 +85,7 @@ export class Wall {
     }
 
     /** a round (or a few): wears the cell at `at`, a bit of it spills to the next; `push` (N s) to the rubble */
-    hit(at: Vec3, damage: number, push: Vec3 = [0, 0, 0]) {
+    hit(at: Point3, damage: number, push: Point3 = [0, 0, 0]) {
         const c = this.cellAt(at);
         if (c < 0) return;
         const gone: number[] = [];
@@ -101,7 +101,7 @@ export class Wall {
      * a 2.5 kg shell ~1.2 m across a plank wall's hole radius, less in concrete), not by how weak the wall is: a shell
      * makes a hole, not a missing wall; more shells, more holes.
      */
-    blast(at: Vec3, power: number) {
+    blast(at: Point3, power: number) {
         const bite = this.options.bite ?? BITE[this.material] ?? .8;
         // how much of the wall's thickness the charge punches through (a shell holes a plank wall fully, 80 cm of
         // concrete only partly: a smaller hole; a grenade only chips concrete)
@@ -153,7 +153,7 @@ export class Wall {
     private shape?: Float32Array;
 
     /** the whole wall comes down (its support went): what's left falls as `parts` slabs, broken at random columns */
-    drop(parts = 3, push: Vec3 = [0, 0, 0]) {
+    drop(parts = 3, push: Point3 = [0, 0, 0]) {
         const live: number[] = [];
         for (let c = 0; c < this.hp.length; c++) if (this.hp[c] > 0) live.push(c);
         if (!live.length) return;
@@ -171,7 +171,7 @@ export class Wall {
     quads(): WallQuad[] {
         const out: WallQuad[] = [], [X, Y, Z] = this.ax, t = this.size[2] / 2;
         const live = (i: number, j: number) => i >= 0 && j >= 0 && i < this.cols && j < this.rows && this.hp[this.index(i, j)] > 0;
-        const corner = (i: number, j: number, z: number): Vec3 => {
+        const corner = (i: number, j: number, z: number): Point3 => {
             let x = -this.size[0] / 2 + i * this.cw, y = -this.size[1] / 2 + j * this.ch;
             // a corner touching a hole (not on the wall's rim) is pulled about: ragged edges
             const inside = i > 0 && j > 0 && i < this.cols && j < this.rows;
@@ -188,7 +188,7 @@ export class Wall {
             if (!live(i, j)) continue;
             out.push({ corners: [corner(i, j, t), corner(i + 1, j, t), corner(i + 1, j + 1, t), corner(i, j + 1, t)], normal: Z, inner: false });
             out.push({ corners: [corner(i + 1, j, -t), corner(i, j, -t), corner(i, j + 1, -t), corner(i + 1, j + 1, -t)], normal: scale(Z, -1), inner: false });
-            const rim = (a: Vec3, b: Vec3, n: Vec3, edge: boolean) => out.push({ corners: [a, b, add(b, scale(Z, -2 * t)), add(a, scale(Z, -2 * t))], normal: n, inner: !edge });
+            const rim = (a: Point3, b: Point3, n: Point3, edge: boolean) => out.push({ corners: [a, b, add(b, scale(Z, -2 * t)), add(a, scale(Z, -2 * t))], normal: n, inner: !edge });
             if (!live(i + 1, j)) rim(corner(i + 1, j + 1, t), corner(i + 1, j, t), X, i + 1 === this.cols);
             if (!live(i - 1, j)) rim(corner(i, j, t), corner(i, j + 1, t), scale(X, -1), i === 0);
             if (!live(i, j + 1)) rim(corner(i, j + 1, t), corner(i + 1, j + 1, t), Y, j + 1 === this.rows);
@@ -198,21 +198,21 @@ export class Wall {
     }
 
     /** cells as boxes (mover / bullet solids): a run of live cells per row as one box; centre, size, rotation */
-    boxes(): { at: Vec3; size: Vec3; rotation: Quat }[] {
+    boxes(): { at: Point3; size: Point3; rotation: Quat }[] {
         if (this.boxCache && this.boxVersion === this.version) return this.boxCache;
         this.boxVersion = this.version;
         return this.boxCache = this.runs();
     }
-    private boxCache?: { at: Vec3; size: Vec3; rotation: Quat }[];
+    private boxCache?: { at: Point3; size: Point3; rotation: Quat }[];
     private boxVersion = -1;
 
     /** cells broken since `mark()` (holes, not doors / windows) as boxes: a run per row; centre, size, rotation */
-    holes(): { at: Vec3; size: Vec3; rotation: Quat }[] {
+    holes(): { at: Point3; size: Point3; rotation: Quat }[] {
         return this.runs(c => this.hp[c] <= 0 && (!this.shape || this.shape[c] > 0));
     }
 
-    private runs(want = (c: number) => this.hp[c] > 0): { at: Vec3; size: Vec3; rotation: Quat }[] {
-        const out: { at: Vec3; size: Vec3; rotation: Quat }[] = [];
+    private runs(want = (c: number) => this.hp[c] > 0): { at: Point3; size: Point3; rotation: Quat }[] {
+        const out: { at: Point3; size: Point3; rotation: Quat }[] = [];
         for (let j = 0; j < this.rows; j++)
         {
             let start = -1;
@@ -232,16 +232,16 @@ export class Wall {
     }
 
     /** a piece resting on / against the wall's live cells (within `gap`): roof slabs, beams, floors (`StructureOptions.holds`) */
-    holds(piece: { at: Vec3; size: Vec3; rotation: Quat }, gap = .05) {
+    holds(piece: { at: Point3; size: Point3; rotation: Quat }, gap = .05) {
         for (const b of this.boxes()) if (touching(b, piece, gap)) return true;
         return false;
     }
 
     private index(i: number, j: number) { return i < 0 || j < 0 || i >= this.cols || j >= this.rows ? -1 : j * this.cols + i; }
 
-    private local(p: Vec3): Vec3 { const d = sub(p, this.at); return [dot(d, this.ax[0]), dot(d, this.ax[1]), dot(d, this.ax[2])]; }
+    private local(p: Point3): Point3 { const d = sub(p, this.at); return [dot(d, this.ax[0]), dot(d, this.ax[1]), dot(d, this.ax[2])]; }
 
-    private cellAt(p: Vec3) {
+    private cellAt(p: Point3) {
         const l = this.local(p);
         const i = Math.floor((l[0] + this.size[0] / 2) / this.cw), j = Math.floor((l[1] + this.size[1] / 2) / this.ch);
         return this.index(Math.min(this.cols - 1, Math.max(0, i)), Math.min(this.rows - 1, Math.max(0, j)));
@@ -254,7 +254,7 @@ export class Wall {
     }
 
     /** rubble for the gone cells, then whatever lost the ground comes off */
-    private after(gone: number[], push: Vec3, at: Vec3, strict = true) {
+    private after(gone: number[], push: Point3, at: Point3, strict = true) {
         this.version++;
         // a bit of rubble: a chip per ~2 cells, a bit smaller than a cell
         for (let k = 0; k < gone.length; k += 2) this.emit([gone[k]], push, true, .6);
@@ -314,7 +314,7 @@ export class Wall {
         }
     }
 
-    private center(cells: number[]): Vec3 {
+    private center(cells: number[]): Point3 {
         let x = 0, y = 0;
         for (const c of cells) { x += c % this.cols; y += Math.floor(c / this.cols); }
         x = -this.size[0] / 2 + (x / cells.length + .5) * this.cw; y = -this.size[1] / 2 + (y / cells.length + .5) * this.ch;
@@ -322,8 +322,8 @@ export class Wall {
     }
 
     /** cells as one body: rows of runs as parts (boxes); `push` impulse (rubble) or a tip direction (a fall) */
-    private emit(cells: number[], push: Vec3, rubble: boolean, shrink: number) {
-        const at = this.center(cells), set = new Set(cells), parts: Chunk["parts"] = [], corners: Vec3[] = [];
+    private emit(cells: number[], push: Point3, rubble: boolean, shrink: number) {
+        const at = this.center(cells), set = new Set(cells), parts: Chunk["parts"] = [], corners: Point3[] = [];
         let mass = 0;
         const density = MATERIALS[this.material].density;
         for (let j = 0; j < this.rows; j++)
@@ -336,7 +336,7 @@ export class Wall {
                 if (!on && start >= 0)
                 {
                     const x = -this.size[0] / 2 + (start + i) / 2 * this.cw, y = -this.size[1] / 2 + (j + .5) * this.ch;
-                    const size: Vec3 = [(i - start) * this.cw * shrink, this.ch * shrink, this.size[2] * (rubble ? .7 : 1)];
+                    const size: Point3 = [(i - start) * this.cw * shrink, this.ch * shrink, this.size[2] * (rubble ? .7 : 1)];
                     const centre = add(this.at, add(scale(this.ax[0], x), scale(this.ax[1], y)));
                     const m = density * size[0] * size[1] * size[2];
                     const piece: Piece = { id: -1, at: centre, size, rotation: this.rotation, material: this.material, hp: 1, maxHp: 1, mass: m, anchored: false, links: new Set(), data: this.options.data, design: 0 };
@@ -349,7 +349,7 @@ export class Wall {
             }
         }
         const r = () => Math.random() * 2 - 1;
-        let v: Vec3;
+        let v: Point3;
         if (rubble)
         {
             v = scale(push, 1 / Math.max(mass, .3));
@@ -360,7 +360,7 @@ export class Wall {
         else v = scale(push, .6);
         // a cut off part tips over round its foot, away from the damage
         const h = Math.max(.4, at[1] - Math.min(...corners.map(c => c[1] + at[1])));
-        const w: Vec3 = rubble ? [r() * 3, r() * 3, r() * 3] : [v[2] / h, 0, -v[0] / h];
+        const w: Point3 = rubble ? [r() * 3, r() * 3, r() * 3] : [v[2] / h, 0, -v[0] / h];
         this.options.onloose?.({ parts, at, corners, mass, velocity: v, angularVelocity: w, kind: rubble ? "splinter" : "fall" });
     }
 }

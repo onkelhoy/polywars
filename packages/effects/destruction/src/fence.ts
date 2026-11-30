@@ -1,8 +1,8 @@
-import type { PieceSpec, Quat, Vec3 } from "./types";
+import type { PieceSpec, Quat, Point3 } from "./types";
 
 export type FenceOptions = {
-    from: Vec3;
-    to: Vec3;
+    from: Point3;
+    to: Point3;
     ground: (x: number, z: number) => number;
     /** post height over the ground, m (default 1.1) */
     height?: number;
@@ -23,7 +23,7 @@ export function fence(o: FenceOptions): PieceSpec[] {
     const q: Quat = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
     const ux = dx / len, uz = dz / len, nx = -uz, nz = ux;
     const out: PieceSpec[] = [];
-    const tops: Vec3[] = [];
+    const tops: Point3[] = [];
     for (let i = 0; i <= spans; i++)
     {
         const x = o.from[0] + dx * i / spans, z = o.from[2] + dz * i / spans, g = o.ground(x, z);

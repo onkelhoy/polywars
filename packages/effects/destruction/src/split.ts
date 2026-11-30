@@ -1,4 +1,4 @@
-import type { Material, Quat, Vec3 } from "./types";
+import type { Material, Quat, Point3 } from "./types";
 
 /** one mesh part of a model, positions already in model space */
 export type SplitPart = {
@@ -18,10 +18,10 @@ export type PieceMesh = { positions: Float32Array; normals: Float32Array; colors
 
 /** one loose part: same fields as a pieces.json piece, plus its mesh */
 export type SplitPiece = {
-    at: Vec3; size: Vec3; rotation: Quat; material: Material;
+    at: Point3; size: Point3; rotation: Quat; material: Material;
     role: "post" | "plank" | "rung";
     /** not a box: its points from `at` (unturned: rotation is identity then) */
-    hull?: Vec3[];
+    hull?: Point3[];
     mesh: PieceMesh;
 };
 
@@ -91,15 +91,15 @@ export function split(parts: SplitPart[], options: SplitOptions = {}): SplitPiec
     const out: SplitPiece[] = fitted.map(f => {
         const { g, c, ax, size, box } = f;
         const q = box ? quatOf(ax) : [0, 0, 0, 1] as Quat;
-        const R = box ? ax : [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as Vec3[];
+        const R = box ? ax : [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as Point3[];
         const P = g.part.positions, N = g.part.normals, C = g.part.colors, U = g.part.uvs;
         const m = g.tris.length;
         const pos = new Float32Array(m * 3), nor = new Float32Array(m * 3);
         const col = C ? new Float32Array(m * 4) : undefined, uv = U ? new Float32Array(m * 2) : undefined;
         g.tris.forEach((v, i) => {
-            const d: Vec3 = [P[v * 3] - c[0], P[v * 3 + 1] - c[1], P[v * 3 + 2] - c[2]];
+            const d: Point3 = [P[v * 3] - c[0], P[v * 3 + 1] - c[1], P[v * 3 + 2] - c[2]];
             for (let k = 0; k < 3; k++) pos[i * 3 + k] = dot(d, R[k]);
-            if (N) { const nn: Vec3 = [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]]; for (let k = 0; k < 3; k++) nor[i * 3 + k] = dot(nn, R[k]); }
+            if (N) { const nn: Point3 = [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]]; for (let k = 0; k < 3; k++) nor[i * 3 + k] = dot(nn, R[k]); }
             if (col) for (let k = 0; k < 4; k++) col[i * 4 + k] = C![v * 4 + k];
             if (uv) { uv[i * 2] = U![v * 2]; uv[i * 2 + 1] = U![v * 2 + 1]; }
         });
@@ -107,7 +107,7 @@ export function split(parts: SplitPart[], options: SplitOptions = {}): SplitPiec
             at: c, size, rotation: q, material: g.part.material ?? guess(C, g.tris, options.grey ?? "concrete"), role: "plank",
             mesh: { positions: pos, normals: nor, colors: col, uvs: uv, part: g.part.part },
         };
-        if (!box) piece.hull = unique(g).map(p => [p[0] - c[0], p[1] - c[1], p[2] - c[2]] as Vec3);
+        if (!box) piece.hull = unique(g).map(p => [p[0] - c[0], p[1] - c[1], p[2] - c[2]] as Point3);
         return piece;
     });
     roles(out);
@@ -116,21 +116,21 @@ export function split(parts: SplitPart[], options: SplitOptions = {}): SplitPiec
 
 type Group = { part: SplitPart; tris: number[] };
 
-function unique(g: Group): Vec3[] {
-    const P = g.part.positions, seen = new Map<string, Vec3>();
-    for (const v of g.tris) { const p: Vec3 = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]; seen.set(p.map(x => Math.round(x * 500)).join(), p); }
+function unique(g: Group): Point3[] {
+    const P = g.part.positions, seen = new Map<string, Point3>();
+    for (const v of g.tris) { const p: Point3 = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]; seen.set(p.map(x => Math.round(x * 500)).join(), p); }
     return [...seen.values()];
 }
-function centre(g: Group): Vec3 {
-    const pts = unique(g), c: Vec3 = [0, 0, 0];
+function centre(g: Group): Point3 {
+    const pts = unique(g), c: Point3 = [0, 0, 0];
     for (const p of pts) for (let k = 0; k < 3; k++) c[k] += p[k] / pts.length;
     return c;
 }
 
 /** the part's box: axes long to short (ax[2] = ax[0] x ax[1]), centre, size; `box` when it really is one */
-function fit(g: Group): { c: Vec3; ax: Vec3[]; size: Vec3; box: boolean } {
+function fit(g: Group): { c: Point3; ax: Point3[]; size: Point3; box: boolean } {
     const pts = unique(g);
-    let ax: Vec3[] | null = null;
+    let ax: Point3[] | null = null;
     if (pts.length === 8)
     {
         // from one corner, three of the other seven at right angles to each other (the diagonals aren't)
@@ -153,24 +153,24 @@ function fit(g: Group): { c: Vec3; ax: Vec3[]; size: Vec3; box: boolean } {
     if (!ax) ax = principal(pts);
     ax[2] = cross(ax[0], ax[1]);
     const lo = ax.map(a => Math.min(...pts.map(p => dot(p, a)))), hi = ax.map(a => Math.max(...pts.map(p => dot(p, a))));
-    const size = [0, 1, 2].map(k => hi[k] - lo[k]) as Vec3;
-    const c = [0, 1, 2].map(i => ax!.reduce((s, a, k) => s + a[i] * (lo[k] + hi[k]) / 2, 0)) as Vec3;
+    const size = [0, 1, 2].map(k => hi[k] - lo[k]) as Point3;
+    const c = [0, 1, 2].map(i => ax!.reduce((s, a, k) => s + a[i] * (lo[k] + hi[k]) / 2, 0)) as Point3;
     // many corners (round, a roof): fill against its box decides; a box shaped one is a box, else a hull
     if (!box) box = pts.length <= 24 && fills(pts, c, ax, size);
     if (box) return { c, ax, size, box };
     // a hull: unturned, its bounding box
     const L = [0, 1, 2].map(k => Math.min(...pts.map(p => p[k]))), H = [0, 1, 2].map(k => Math.max(...pts.map(p => p[k])));
-    return { c: [0, 1, 2].map(k => (L[k] + H[k]) / 2) as Vec3, ax: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], size: [0, 1, 2].map(k => H[k] - L[k]) as Vec3, box };
+    return { c: [0, 1, 2].map(k => (L[k] + H[k]) / 2) as Point3, ax: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], size: [0, 1, 2].map(k => H[k] - L[k]) as Point3, box };
 }
 
 /** every point on the box's surface (a prism / bevelled plank still reads as a box) */
-function fills(pts: Vec3[], c: Vec3, ax: Vec3[], size: Vec3) {
+function fills(pts: Point3[], c: Point3, ax: Point3[], size: Point3) {
     return pts.every(p => { const d = sub(p, c); return ax.some((a, k) => Math.abs(Math.abs(dot(d, a)) - size[k] / 2) < Math.max(.005, size[k] * .05)); });
 }
 
 /** principal axes of the points, longest spread first (Jacobi on the covariance) */
-function principal(pts: Vec3[]): Vec3[] {
-    const m: Vec3 = [0, 0, 0];
+function principal(pts: Point3[]): Point3[] {
+    const m: Point3 = [0, 0, 0];
     for (const p of pts) for (let k = 0; k < 3; k++) m[k] += p[k] / pts.length;
     const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
     for (const p of pts) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) A[i][j] += (p[i] - m[i]) * (p[j] - m[j]);
@@ -185,14 +185,14 @@ function principal(pts: Vec3[]): Vec3[] {
             for (let k = 0; k < 3; k++) { const a = A[p][k], b = A[q][k]; A[p][k] = cs * a - sn * b; A[q][k] = sn * a + cs * b; }
             for (let k = 0; k < 3; k++) { const a = V[k][p], b = V[k][q]; V[k][p] = cs * a - sn * b; V[k][q] = sn * a + cs * b; }
         }
-    const axes = [0, 1, 2].map(k => [V[0][k], V[1][k], V[2][k]] as Vec3);
+    const axes = [0, 1, 2].map(k => [V[0][k], V[1][k], V[2][k]] as Point3);
     // snap near world axes (a slightly off fit on a straight post looks crooked)
-    const snapped = axes.map(a => { const i = a.map(Math.abs).indexOf(Math.max(...a.map(Math.abs))); return Math.abs(a[i]) > .995 ? [0, 1, 2].map(k => k === i ? Math.sign(a[i]) : 0) as Vec3 : norm(a); });
+    const snapped = axes.map(a => { const i = a.map(Math.abs).indexOf(Math.max(...a.map(Math.abs))); return Math.abs(a[i]) > .995 ? [0, 1, 2].map(k => k === i ? Math.sign(a[i]) : 0) as Point3 : norm(a); });
     return [0, 1, 2].sort((x, y) => A[y][y] - A[x][x]).map(k => snapped[k]);
 }
 
 /** turn whose x / y / z are the axes */
-function quatOf(ax: Vec3[]): Quat {
+function quatOf(ax: Point3[]): Quat {
     const [m00, m10, m20] = ax[0], [m01, m11, m21] = ax[1], [m02, m12, m22] = ax[2];
     const tr = m00 + m11 + m22;
     let q: Quat;
@@ -229,12 +229,12 @@ function roles(pieces: SplitPiece[]) {
     }
 }
 
-const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const len = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
-const norm = (a: Vec3): Vec3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-const dist = (a: Vec3, b: Vec3) => len(sub(a, b));
+const sub = (a: Point3, b: Point3): Point3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: Point3, b: Point3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Point3, b: Point3): Point3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = (a: Point3) => Math.hypot(a[0], a[1], a[2]);
+const norm = (a: Point3): Point3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const dist = (a: Point3, b: Point3) => len(sub(a, b));
 
 /** a model's static parts (e.g. `@polywar/renderer` Model.parts: CPU `data` + node `matrix`) as split input, model space */
 export function modelParts(parts: { data: { positions: Float32Array; normals: Float32Array; colors?: Float32Array; uvs?: Float32Array; indices?: Uint16Array | Uint32Array }; matrix: ArrayLike<number> }[]): SplitPart[] {

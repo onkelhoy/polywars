@@ -1,6 +1,6 @@
 import { IDENTITY, add, axes, blastDamage, castBox, closest, corners, dot, rotate, scale, sub, touching } from "./math";
 import { fracture } from "./fracture";
-import type { Chunk, Material, MaterialSpec, Piece, PieceSpec, Quat, StructureHit, StructureOptions, Vec3 } from "./types";
+import type { Chunk, Material, MaterialSpec, Piece, PieceSpec, Quat, StructureHit, StructureOptions, Point3 } from "./types";
 
 export const MATERIALS: Record<Material, MaterialSpec> = {
     wood: { density: 550, strength: 4e5 },
@@ -30,14 +30,14 @@ export class Structure {
     readonly pieces = new Set<Piece>();
     /** bumped on any change (redraw the static mesh) */
     version = 0;
-    readonly min: Vec3 = [Infinity, Infinity, Infinity];
-    readonly max: Vec3 = [-Infinity, -Infinity, -Infinity];
+    readonly min: Point3 = [Infinity, Infinity, Infinity];
+    readonly max: Point3 = [-Infinity, -Infinity, -Infinity];
     private materials: Record<Material, MaterialSpec>;
     private gap: number;
     /** halves of a snapped upright: hang on, carry nothing */
     private snapped = new WeakSet<Piece>();
-    private lastBreak?: Vec3;
-    private lastPush?: Vec3;
+    private lastBreak?: Point3;
+    private lastPush?: Point3;
 
     constructor(specs: PieceSpec[], readonly options: StructureOptions = {}) {
         this.gap = options.link ?? .03;
@@ -57,7 +57,7 @@ export class Structure {
     }
 
     /** the nearest piece the segment hits */
-    cast(from: Vec3, to: Vec3): StructureHit | null {
+    cast(from: Point3, to: Point3): StructureHit | null {
         if (!this.overlaps(from, to)) return null;
         let best: StructureHit | null = null;
         for (const piece of this.pieces)
@@ -74,7 +74,7 @@ export class Structure {
     }
 
     /** damage one piece at a point; `push` (impulse, N s: a rifle round ~1-2) goes to what comes off, by its mass */
-    hit(piece: Piece, damage: number, at: Vec3, push: Vec3 = [0, 0, 0]) {
+    hit(piece: Piece, damage: number, at: Point3, push: Point3 = [0, 0, 0]) {
         if (!this.pieces.has(piece)) return;
         piece.hp -= damage;
         if (piece.hp > 0) { if (piece.design) this.settle([0, 0, 0]); return; }
@@ -83,10 +83,10 @@ export class Structure {
     }
 
     /** a blast: every piece near takes damage by distance, broken ones throw their bits away from it */
-    blast(at: Vec3, power: number) {
+    blast(at: Point3, power: number) {
         const reach = Math.cbrt(Math.max(power, 1e-6)) * 25;
         if (!this.near(at, reach)) return;
-        const broke: { piece: Piece; point: Vec3; push: Vec3 }[] = [];
+        const broke: { piece: Piece; point: Point3; push: Point3 }[] = [];
         for (const piece of this.pieces)
         {
             const point = closest(piece.at, piece.size, piece.rotation, at), d = sub(point, at), d2 = dot(d, d);
@@ -103,7 +103,7 @@ export class Structure {
     }
 
     /** column-major 4x4: unit box -> the piece, world */
-    static matrix(at: Vec3, size: Vec3, q: Quat, out: Float32Array | number[] = new Float32Array(16)) {
+    static matrix(at: Point3, size: Point3, q: Quat, out: Float32Array | number[] = new Float32Array(16)) {
         const [X, Y, Z] = axes(q);
         out[0] = X[0] * size[0]; out[1] = X[1] * size[0]; out[2] = X[2] * size[0]; out[3] = 0;
         out[4] = Y[0] * size[1]; out[5] = Y[1] * size[1]; out[6] = Y[2] * size[1]; out[7] = 0;
@@ -112,7 +112,7 @@ export class Structure {
         return out;
     }
 
-    private make(at: Vec3, size: Vec3, rotation: Quat, material: Material, data?: unknown, anchored?: boolean): Piece {
+    private make(at: Point3, size: Point3, rotation: Quat, material: Material, data?: unknown, anchored?: boolean): Piece {
         const m = this.materials[material], s = [...size].sort((a, b) => b - a);
         // tiny bits (barbs, nails, bolts) don't break on their own: they go with what they're on
         const hp = s[0] < .08 ? 1e12 : m.strength * s[1] * s[2];
@@ -133,7 +133,7 @@ export class Structure {
     }
 
     /** wood: split at the hit into two halves (they keep their own side's links) and splinters; else shatter */
-    private break(piece: Piece, at: Vec3, push: Vec3) {
+    private break(piece: Piece, at: Point3, push: Point3) {
         this.options.onbreak?.(piece, at);
         this.lastBreak = at;
         if (Math.hypot(...push) > 1e-6) this.lastPush = push;
@@ -163,7 +163,7 @@ export class Structure {
         // wood along the grain: the stretch round the hit splits into long Voronoi shards (stretched along the grain);
         // the ends stay as they were, some shards still hang on them (a torn end, not a saw cut), the rest fly.
         // A heavy overkill (a blast close by) shards all of it.
-        const stretch: Vec3 = [1, 1, 1];
+        const stretch: Point3 = [1, 1, 1];
         stretch[long] = 7;
         if (material === "wood" && length > Math.max(.35, thick * 3) && piece.hp > -piece.maxHp * 1.5)
         {
@@ -175,7 +175,7 @@ export class Structure {
             {
                 const from = side < 0 ? -length / 2 : u + zone / 2, to = side < 0 ? u - zone / 2 : length / 2;
                 if (to - from < .03) { halves.push(undefined as unknown as Piece); continue; }
-                const s = [...size] as Vec3; s[long] = to - from;
+                const s = [...size] as Point3; s[long] = to - from;
                 // a half holds by the ground only if its own end is down there; it keeps what it still touches
                 const half = this.make(add(piece.at, scale(ax, (from + to) / 2)), s, q, material, piece.data, piece.anchored ? undefined : false);
                 for (const n of neighbours) if (touching(half, n, this.gap)) { half.links.add(n); n.links.add(half); }
@@ -183,7 +183,7 @@ export class Structure {
                 halves.push(half);
                 this.snapped.add(half);
             }
-            const zs = [...size] as Vec3; zs[long] = zone;
+            const zs = [...size] as Point3; zs[long] = zone;
             this.shards(piece, add(piece.at, scale(ax, u)), zs, long, stretch, 3, push, halves);
             return;
         }
@@ -196,10 +196,10 @@ export class Structure {
      * Voronoi shards of a box (`size` round `at`, the piece's turn): `hold` the pieces at either end along the grain
      * (-, +): a shard touching one may stay on it (linked: a torn end), the rest fly loose.
      */
-    private shards(piece: Piece, at: Vec3, size: Vec3, long: number, stretch: Vec3, n: number, push: Vec3, hold: (Piece | undefined)[]) {
+    private shards(piece: Piece, at: Point3, size: Point3, long: number, stretch: Point3, n: number, push: Point3, hold: (Piece | undefined)[]) {
         const q = piece.rotation, density = this.materials[piece.material].density;
-        const seeds: Vec3[] = [];
-        for (let i = 0; i < n; i++) seeds.push(size.map(v => (Math.random() - .5) * v) as Vec3);
+        const seeds: Point3[] = [];
+        for (let i = 0; i < n; i++) seeds.push(size.map(v => (Math.random() - .5) * v) as Point3);
         for (const cell of fracture(size, seeds, stretch))
         {
             const p = this.make(add(at, rotate(q, cell.at)), cell.size, q, piece.material, piece.data, false);
@@ -218,10 +218,10 @@ export class Structure {
     }
 
     /** groups that reach no anchor come off, each as one chunk */
-    private settle(push: Vec3, from?: Vec3, power = 0) {
+    private settle(push: Point3, from?: Point3, power = 0) {
         // uprights that can't hold their share any more buckle (snap mid height), the others take more: repeat
         const share = this.options.buckle ?? .35;
-        let last: Vec3 | undefined = this.lastBreak;
+        let last: Point3 | undefined = this.lastBreak;
         for (let round = 0; round < 8; round++)
         {
             const weak = [...this.loads()].filter(([p, load]) => p.design > 0 && p.hp / p.maxHp < share * load / p.design);
@@ -246,7 +246,7 @@ export class Structure {
                 v = [d[0] / l * s, d[1] / l * s + s * .2, d[2] / l * s];
             }
             // falls over: toward the hit's push, else toward where it lost its last support (m/s, any mass)
-            let tip: Vec3 | undefined;
+            let tip: Point3 | undefined;
             const lp = this.lastPush;
             if (lp && Math.hypot(lp[0], lp[2]) > 1e-6) { const l = Math.hypot(lp[0], lp[2]); tip = [lp[0] / l * 1.2, 0, lp[2] / l * 1.2]; }
             else if (last)
@@ -263,14 +263,14 @@ export class Structure {
     }
 
     /** `push`: impulse (N s, speed by mass); `tip`: m/s on top (a fall over) */
-    private loose(group: Piece[], push: Vec3, splinter: boolean, tip?: Vec3) {
+    private loose(group: Piece[], push: Point3, splinter: boolean, tip?: Point3) {
         let mass = 0;
-        const at: Vec3 = [0, 0, 0];
+        const at: Point3 = [0, 0, 0];
         for (const p of group) { mass += p.mass; at[0] += p.at[0] * p.mass; at[1] += p.at[1] * p.mass; at[2] += p.at[2] * p.mass; }
         at[0] /= mass; at[1] /= mass; at[2] /= mass;
         const parts = group.map(piece => ({ piece, at: sub(piece.at, at), rotation: piece.rotation }));
         // a flat piece (a mesh panel) gets some thickness: a flat hull breaks the contact solver
-        const pts = group.flatMap(p => corners(p.at, p.size.map(v => Math.max(v, .03)) as Vec3, p.rotation).map(c => sub(c, at)));
+        const pts = group.flatMap(p => corners(p.at, p.size.map(v => Math.max(v, .03)) as Point3, p.rotation).map(c => sub(c, at)));
         const r = () => (Math.random() * 2 - 1);
         // impulse -> speed by mass, capped; light chips get a little scatter and spin, heavy ones hardly any
         const v = scale(push, 1 / Math.max(mass, .3)), sp = Math.hypot(...v);
@@ -323,12 +323,12 @@ export class Structure {
         }
     }
 
-    private overlaps(from: Vec3, to: Vec3) {
+    private overlaps(from: Point3, to: Point3) {
         for (let k = 0; k < 3; k++) if (Math.max(from[k], to[k]) < this.min[k] || Math.min(from[k], to[k]) > this.max[k]) return false;
         return true;
     }
 
-    private near(at: Vec3, r: number) {
+    private near(at: Point3, r: number) {
         for (let k = 0; k < 3; k++) if (at[k] < this.min[k] - r || at[k] > this.max[k] + r) return false;
         return true;
     }

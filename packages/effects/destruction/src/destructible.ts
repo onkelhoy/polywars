@@ -1,4 +1,4 @@
-import type { Material, Quat, Vec3 } from "./types";
+import type { Material, Quat, Point3 } from "./types";
 import type { SplitPiece } from "./split";
 
 /** what a part is for (from its node / material name): the game picks how it breaks */
@@ -24,7 +24,7 @@ export type BakedPiece = Omit<SplitPiece, "mesh" | "role"> & {
 export type BreakMode = "snap" | "splinter" | "bend" | "wall" | "crumble" | "tear" | "shatter" | "snapRope";
 
 /** a triangle soup's volume over its box's: 1 a real box */
-export function fillOf(positions: ArrayLike<number>, size: Vec3) {
+export function fillOf(positions: ArrayLike<number>, size: Point3) {
     let v = 0;
     for (let i = 0; i + 8 < positions.length; i += 9)
     {
@@ -35,7 +35,7 @@ export function fillOf(positions: ArrayLike<number>, size: Vec3) {
 }
 
 /** how a piece breaks: by material, then shape (long / thin vs chunky, slab vs block) */
-export function breakOf(material: Material, size: Vec3, fill: number): BreakMode {
+export function breakOf(material: Material, size: Point3, fill: number): BreakMode {
     const s = [...size].sort((a, b) => b - a), long = s[0], thick = s[1];
     switch (material)
     {
@@ -73,7 +73,7 @@ export const wordOf = <T>(words: [RegExp, T][], ...names: (string | undefined)[]
 };
 
 /** a baked piece with its typed arrays (views into the .bin) */
-export type LoadedPiece = Omit<BakedPiece, "mesh"> & { at: Vec3; rotation: Quat; mesh: { positions: Float32Array; normals: Float32Array; colors?: Float32Array; uvs?: Float32Array; part?: number } };
+export type LoadedPiece = Omit<BakedPiece, "mesh"> & { at: Point3; rotation: Quat; mesh: { positions: Float32Array; normals: Float32Array; colors?: Float32Array; uvs?: Float32Array; part?: number } };
 
 /** fetch `<base>.destructible.json` + `.bin`: per node its pieces, or null when the asset has none baked */
 export async function loadDestructible(base: string): Promise<Map<string, LoadedPiece[]> | null> {
@@ -112,7 +112,7 @@ export function surfacePoints(positions: ArrayLike<number>, indices?: ArrayLike<
  * boxes (axis aligned, world) fitted to points on a `cell` grid: runs along x, merged along z with the same span;
  * a sloped canvas becomes steps, an opening stays open
  */
-export function fitBoxes(points: ArrayLike<number>, cell = .3): { min: Vec3; max: Vec3 }[] {
+export function fitBoxes(points: ArrayLike<number>, cell = .3): { min: Point3; max: Point3 }[] {
     const occ = new Set<string>();
     let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let k = 0; k + 2 < points.length; k += 3)
@@ -121,7 +121,7 @@ export function fitBoxes(points: ArrayLike<number>, cell = .3): { min: Vec3; max
         occ.add(g.join(","));
         lo = lo.map((v, i) => Math.min(v, g[i])); hi = hi.map((v, i) => Math.max(v, g[i]));
     }
-    const flat: { min: Vec3; max: Vec3 }[] = [];
+    const flat: { min: Point3; max: Point3 }[] = [];
     for (let y = lo[1]; y <= hi[1]; y++)
     {
         // runs per z row
@@ -144,7 +144,7 @@ export function fitBoxes(points: ArrayLike<number>, cell = .3): { min: Vec3; max
         }
     }
     // the same rectangle on the layer above: one taller box (walls, posts)
-    const top = new Map<string, { min: Vec3; max: Vec3 }>(), out: { min: Vec3; max: Vec3 }[] = [];
+    const top = new Map<string, { min: Point3; max: Point3 }>(), out: { min: Point3; max: Point3 }[] = [];
     for (const b of flat)
     {
         const key = (y: number) => `${b.min[0]},${b.min[2]},${b.max[0]},${b.max[2]},${y.toFixed(3)}`;
