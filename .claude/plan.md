@@ -78,10 +78,10 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - Warfare bot skill setting: done in phase 5 (bots get a `skill` 0..1: reaction, aim spread, how often they take cover).
 
 ## Phase 5: bots look alive
-### 5.0 [ ] Bot skill
+### 5.0 [x] Bot skill
 - **Do**: `skill` 0..1 per bot in `@polywar/bots` (reaction time, aim spread, cover use), warfare reads the menu's skill setting.
 
-### 5.1 [ ] No gliding
+### 5.1 [x] No gliding
 - **Where**: `war.js` (clip time), `soldier.js` (clip pick).
 - **Do**: advance the walk / run clip by distance moved, not by time: `clipTime += speed * dt / strideLength` (stride per clip: measure the foot travel of one loop). Blend idle <-> walk <-> run by speed. Turn: body yaw eases toward the move direction (max ~4 rad/s), turning in place plays a small step.
 - **Done when**: feet don't slide in a slowed down screen recording (headless screenshots every 50 ms).
@@ -126,7 +126,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - [x] 6.7 Ladder climb (mover mode, hands / feet on rungs, broken rungs end it).
 - [x] 6.8 Put-down gun: real rigidbody drop, hand IK to the grip on take back.
 - [x] 6.9 Jeep: star decal (texture), roads in the camp drivable.
-- [ ] 6.10 Phase 6 leftovers (the owner does none of these: do them yourself, `.bak.blend` before saving a blend):
+- [x] 6.10 Phase 6 leftovers (the owner does none of these: do them yourself, `.bak.blend` before saving a blend):
   - Wings come off visibly: split each plane's wings into `Wing.L` / `Wing.R` parts by Blender script (fighter, bomber, store planes), re-export, hook them to the wing-off damage (part flies off as debris). Check the roll direction after a wing loss headless (plane rolls toward the lost side).
   - Tank tracks scroll: a link mesh (one track link model repeated along the track path, moved by track speed) — no textures needed.
   - Cannon sounds: make them with `@polywar/sfx-gen` (75 mm shot: sharp crack + deep boom + tail, 3 variants) into `assets/audio/`, use them for the tank gun instead of the explosion sound.
@@ -234,3 +234,4 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - 9.4 commit 540d075 also took phase 6's unstaged main.js lines (shared file, `commit -- path`).
 - 9.2 waits for 10.3. Owner: weight paint for trees, tree models, berm rename, camp.blend vehicle empties / leftover meshes. 9.5 code items (stray wheel, decor vehicles) overlap phase 6: left.
 - 9.5: empties / berms / leftover meshes done in 9.6. Impacts while driving now drawn after the tufts (`drawSeated(..., late)`). Fence shadow cut-out: already works (shadow pass uses the renderer shader, which discards alpha < .5). Motorbike stray wheel: not found (model and camp look whole); owner: say where. Light decor vehicle versions: unclear what is wanted; owner: describe it.
+- 6.10 done: wings split (`tools/blender/lib/wings.py`, in fighter / bomber / planes.py; roll onto the lost side checked headless; ki-43 keeps small gear bits under the root), track links (`camp/tracks.js`), cannon sounds (sfx-gen `cannon`, explosion-audio `cannon`, muzzle tag `cannon`), tanks were already in the layout, plane imports dropped, ladder IK (`Player` setting `limbs`; not seen headless: owner check in third person), road edge ramp (1 m). Vehicle .json files kept as they were when re-running the plane packs.
