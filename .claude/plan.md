@@ -79,7 +79,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - Warfare bot skill setting: done in phase 5 (bots get a `skill` 0..1: reaction, aim spread, how often they take cover).
 
 ## Phase 5b: wound leftovers
-### 5.7 [ ] Finish phase 5 (the owner checks nothing: verify yourself)
+### 5.7 [x] Finish phase 5 (the owner checks nothing: verify yourself)
 - **Where**: `@polywar/health`, `@polywar/bots`, `@polywar/session` / `warfare` (soldier draw, sync), `@polywar/shock-vision`, `@polywar/reflex`, `@polywar/weapons` `GrenadePouch`, camp `views/camp/grenades.js`.
 - **Do**:
   - Your own body: hit zones affect the player too (arm hit = aim shakes, both arms = can't aim / drops the gun, leg = limp, both legs = down / crawl, every hit flinches the view), from the player's `Health` zones.
@@ -122,7 +122,7 @@ Check every task in `world/views/world` (top down + walk) on 3 world codes; scre
 - [x] 7.9 Stamina / breath (sway, hold breath, out of breath), stances (sit / prone, capsule height).
 - [x] 7.10 Gun tuning: scopes floating on P14 (`mount` per gun), aperture sights notch, pistol-grip guns hold by KIND numbers, per gun hip / aim pose, pistol two hand hold, per gun hand frames.
 - [x] 7.11 Assets: shot shell + 20 mm cases, Ithaca ejects down, `store.mjs` new store layout, downloads to import (~/Downloads Nov 14 list in `facts.md`).
-- [ ] 7.12 Grenades: in-game selector + slots. Eye shield reflex (`@polywar/reflex`): forearm over the eyes on a bright thing (near blast = quick, staring at a lamp / sun ~1.5 s = slow), needs line of sight; do it with 5.6.
+- [x] 7.12 Grenades: in-game selector + slots. Eye shield reflex (`@polywar/reflex`): forearm over the eyes on a bright thing (near blast = quick, staring at a lamp / sun ~1.5 s = slow), needs line of sight; do it with 5.6.
 - [x] 7.13 Weapon editor: see fingers on the gun, grip per hand.
 - [x] 7.14 Gun sounds: real recordings can replace sfx-gen files; OGG / fewer variants for Pages size.
 

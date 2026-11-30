@@ -197,6 +197,11 @@ Clouds = the sky shader layer only (puff clouds removed). weather changes over m
 - 3.6: online create = setup + `host=` on the play page (hosts when its world stands); join from the list = suspend + play page with `game=<code>#<host world>`. The room screen is unused in this flow (players join while the game runs); lobby's own Host form sends you to setup.
 - 3.7: `npm run site` (`bin/site.mjs`) -> `dist/`: menu at the root, camp under `camp/`, root `assets/` copied (no .blend / source, ~285 MB). Not yet: a Pages deploy workflow (owner: push / Actions), frontline play / phase 4 mode pages in the site. Game code fetches root-absolute `/assets/...`, so it only works at base `/` (custom domain or user page), not under `/polywars/`.
 
+## Notes from phase 5
+- Headless camp / warfare runs ~1 fps (swiftshader): foot sliding (50 ms frames) can't be judged; needs a frame-stepped view (pose a bot at fixed gait phases) or a real GPU. Cut arm: the bot walks off before the shot; freeze it (`bot.state = 'idle'`, speed 0) next time.
+- Bleed-out verified by stepping `health.update(.1)`: bleed 5 -> dead in 25 s. `tools/camp-eval.mjs` runs page steps (camp or `export const path` for modes); `window.hurt` in camp + session.
+- Mode pages: `?hour=` turns on @polywar/sky (session). Fires / flares are not point lights yet, so only lamps + sun / moon + blasts reach the reflex.
+
 ## Bots alive (phase 5)
 - Skill: `Bots({ skill })` / `BotSpec.skill` 0..1 -> reaction 1.3..0.35 s, spread x2..x.5, cover use 30..100%; warfare passes the menu's `setup.skill`.
 - Gait (`session/src/soldier.js`): `look.step(gait, speed, yaw, dt)` moves the walk / run phase by distance (stride measured from the clip's foot swing at load, ~1.1 m walk, 1.8 m run); idle / walk / run blended by speed; turning in place takes small steps. `draw(..., { gait, hurt, limp, died, front, aim, lost, disarmed, doll, ground })`.
