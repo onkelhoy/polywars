@@ -84,7 +84,16 @@ export function walls(ctx: Ctx) {
                 const covered = face.bays[i - 1] === 2;
                 // a wide bay that would run into the door gets narrow
                 const bay = s === 0 && isFront && i + 1 === di && face.bays[i] === 2 ? 1 : face.bays[i];
-                const wall = (yy: number) => { if (take(cx, yy, cz)) put("Stucco_Block", x, yy, z); };
+                // a corner cell next to a jetty: one block stretched over the overhang (no gap at the corner)
+                const corner = i === 0 ? prev : i === face.length - 1 ? next : null;
+                const jet = s === 0 ? null : sh && corner ? face : corner?.shift ? corner : null;
+                const wall = (yy: number) => {
+                    if (!take(cx, yy, cz)) return;
+                    if (!jet) { put("Stucco_Block", x, yy, z); return; }
+                    const m = put("Stucco_Block", cx + jet.n[0] * jet.shift / 2, yy, cz + jet.n[1] * jet.shift / 2).matrix;
+                    const c = jet.n[0] ? 0 : 8;
+                    for (let k = c; k < c + 3; k++) m[k] *= 1 + jet.shift;
+                };
                 const window = (yy: number, tall: boolean) => {
                     if (!take(cx, yy, cz)) return;
                     if (tall) filled.add(key(cx, yy + 1, cz));
