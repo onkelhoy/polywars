@@ -735,6 +735,16 @@ export class Player {
         this.deaf = Math.max(this.deaf, Math.min(1, (pressure - 8) / 50));
     }
 
+    /** a hit on the body: the view kicks (0..1), springs back */
+    flinch(amount: number) {
+        const k = Math.min(.25, amount * .25), side = Math.random() < .5 ? -1 : 1;
+        this.stumble[0] += k * (.4 + Math.random() * .4); this.stumble[1] += k * side * .6;
+    }
+    /** 0..1 extra aim shake from wounds (set by health) */
+    woundShake = 0;
+    /** no aiming (both arms hurt, set by health) */
+    noAim = false;
+
     /** shake the view 0..1 (far blasts, a near shell) */
     shake(amount: number) {
         this.shaking = Math.min(1, Math.max(this.shaking, amount));
@@ -760,7 +770,7 @@ export class Player {
         const pose = this.setting.pose?.(), control = pose?.control ?? 1;
         if (pressed.has("alt")) this.toggled = !this.toggled;
         const optic = this.optic;
-        const aiming = !optic && !this.down && !this.stowed && !this.busyHand?.weight && (this.toggled || !!input?.buttons.has(2));
+        const aiming = !this.noAim && !optic && !this.down && !this.stowed && !this.busyHand?.weight && (this.toggled || !!input?.buttons.has(2));
         const scoped = !!carried?.scope && (gun?.aimed ?? 0) > .5;
         // aimed down a scope, the mouse turns slower (by the zoom)
         // through an optic the mouse is not slowed: real hands don't get steadier with zoom
@@ -878,7 +888,7 @@ export class Player {
         if (this.handSample?.dropped && this.held && this.dropped.every(d => d.piece.age > .5)) this.dropMag(this.held, camera);
         this.vm.update(dt, { yaw: turnYaw, pitch: turnPitch, speed: m.speed, strafe, grounded: m.grounded, landed: m.landed, aimed: gun?.aimed ?? 0, reload: gun && gun.reloading > 0 ? gun.progress : -1, sprint,
             // out of breath sways more, a held breath nearly still (lying down steadier)
-            shake: this.holding ? -.17 : Math.max(0, .6 * (1 - this.stamina) - .1) * STANCE[this.stance].steady + (this.winded ? .3 : 0) });
+            shake: this.woundShake + (this.holding ? -.17 : Math.max(0, .6 * (1 - this.stamina) - .1) * STANCE[this.stance].steady + (this.winded ? .3 : 0)) });
         // the barrel against the world (from last frame's camera)
         if (gun) { const f = this.vm.free, o = this.obstruction.update(camera.worldMatrix, f.grip, f.muzzle, this.pitch); this.vm.obstruct(this.room && o.tuck ? { yaw: 0, back: o.back, tuck: 0 } : o); }
         else this.vm.obstruct({ yaw: 0, back: 0, tuck: 0 });

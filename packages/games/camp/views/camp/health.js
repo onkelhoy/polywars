@@ -30,6 +30,10 @@ export function campHealth({ player, range, spawn, dev, armour = () => 1, lights
     let deadFor = 0, upIn = 0;
     const baseSpeed = player.setting.speed ?? 4.2, baseRun = player.setting.run ?? 2;
     health.onlose = () => { player.limp([0, 0, 0]); upIn = 2.5; };
+    // your own body (5.7): every hit flinches the view; arms shake the aim / both arms can't aim + drop the gun;
+    // legs limp (mobility.speed), both legs hurt / gone = down + crawl
+    health.onhurt = (zone, dmg) => player.flinch?.(Math.min(1, dmg / 25));
+    let armsGone = false, legsGone = false;
     health.ondeath = () => { player.limp([0, 0, 0]); deadFor = 0; veil.style.opacity = '.75'; };
 
     return {
@@ -87,9 +91,20 @@ export function campHealth({ player, range, spawn, dev, armour = () => 1, lights
             shock.update(dt);
             const landed = player.mover.landed;
             if (landed && !dev) health.fall(landed);
-            const mob = health.mobility;
-            player.setting.speed = baseSpeed * mob.speed;
-            player.setting.run = mob.run ? baseRun : 1;
+            const mob = health.mobility, z = health.zones;
+            const armHurt = a => z[a].lost ? 1 : 1 - Math.max(0, z[a].hp) / health.spec[a].hp;
+            const legOut = l => z[l].lost || z[l].hp <= 0;
+            const aL = armHurt('armL'), aR = armHurt('armR');
+            player.armWound = Math.max(aL, aR);
+            player.woundShake = health.dead ? 0 : (aL + aR) * .35 + Math.max(0, 60 - health.hp) / 120;
+            const noArms = aL >= 1 && aR >= 1;
+            if (noArms && !armsGone && !health.dead) { const y = player.yaw ?? 0; player.knockGun?.([-Math.sin(y), 0, -Math.cos(y)], .2); }
+            armsGone = noArms; player.noAim = noArms;
+            const noLegs = legOut('legL') && legOut('legR');
+            if (noLegs && !legsGone && !health.dead && player.stance !== 'prone') player.setStance?.('prone');
+            legsGone = noLegs;
+            player.setting.speed = baseSpeed * (noLegs && !mob.down ? .18 : mob.speed);
+            player.setting.run = mob.run && !noLegs ? baseRun : 1;
             if (upIn > 0 && !health.dead) { upIn -= dt; if (upIn <= 0 && !mob.down) player.rise(); }
             if (health.dead)
             {
