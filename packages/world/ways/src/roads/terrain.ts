@@ -111,6 +111,8 @@ export type RoadHooks = {
     follow: { key: string; fix: (data: { n: number; size: number; height: Float32Array }) => void };
     /** the ground right after carving (what `follow` compares with) */
     carved?: Float32Array;
+    /** the ground right before carving (`follow` puts it back under pruned ways) */
+    uncarved?: Float32Array;
     /** set by the caller: is something built on this site after all (a farm / town laid there)? `follow` prunes ways to empty ones */
     built?: (site: Site) => boolean;
 };
@@ -134,11 +136,34 @@ export function prune(network: Network, sites: Site[], built: (site: Site) => bo
         if (keep.length === roads.length) break;
         roads = keep;
     }
-    if (roads.length === network.roads.length) return;
+    if (roads.length === network.roads.length) return [];
+    const gone = network.roads.filter(r => !roads.includes(r));
     const ids = new Map(roads.map((r, i) => [r.id, i]));
     for (const r of roads) r.id = ids.get(r.id)!;
     for (const j of network.junctions) j.roads = j.roads.filter(a => ids.has(a.road)).map(a => ({ ...a, road: ids.get(a.road)! }));
     network.roads = roads;
+    return gone;
+}
+
+/** pruned ways leave no trace: the carve under them (within `reach` m) undone where nothing pressed the ground since; ground near kept ways untouched */
+export function uncarve(gone: Network["roads"], kept: Network["roads"], g: { n: number; size: number; height: Float32Array }, before: Float32Array, carved: Float32Array, reach = 6) {
+    const { n, size, height } = g, cell = size / (n - 1);
+    const near = (r: Network["roads"][number], x: number, z: number, R: number) => { for (let i = 1; i < r.points.length; i++) { const a = r.points[i - 1], b = r.points[i], L2 = (b[0] - a[0]) ** 2 + (b[2] - a[2]) ** 2 || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[2]) * (b[2] - a[2])) / L2)); if (Math.hypot(a[0] + (b[0] - a[0]) * t - x, a[2] + (b[2] - a[2]) * t - z) < R) return true; } return false; };
+    const done = new Set<number>();
+    for (const r of gone) for (const p of r.points)
+    {
+        const R = reach + r.width / 2, i0 = Math.max(0, Math.floor((p[0] - R + size / 2) / cell)), i1 = Math.min(n - 1, Math.ceil((p[0] + R + size / 2) / cell));
+        const j0 = Math.max(0, Math.floor((p[2] - R + size / 2) / cell)), j1 = Math.min(n - 1, Math.ceil((p[2] + R + size / 2) / cell));
+        for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++)
+        {
+            const q = j * n + k;
+            if (done.has(q)) continue;
+            done.add(q);
+            const x = k * cell - size / 2, z = j * cell - size / 2;
+            if (!near(r, x, z, R) || kept.some(o => near(o, x, z, o.width / 2 + reach + 4))) continue;
+            if (Math.abs(height[q] - carved[q]) < .05) height[q] = before[q];
+        }
+    }
 }
 
 /**
@@ -200,12 +225,13 @@ export function roadHooks(sitesOf: (raw: Ground & { cities: any[] }) => Site[], 
     const h: RoadHooks = {
         key: JSON.stringify(options) + extraKey,
         sites: [],
-        follow: { key: "", fix: data => { if (h.roads && h.built) prune(h.roads.network, h.sites, h.built); if (h.roads && h.carved && h.carved.length === data.height.length) { regrade(h.roads.network, data, h.carved); holdRail(h.roads.network, data, h.carved); h.roads.load(h.roads.network); } } },
+        follow: { key: "", fix: data => { const gone = h.roads && h.built ? prune(h.roads.network, h.sites, h.built) : []; if (h.roads && h.carved && h.carved.length === data.height.length) { if (gone.length && h.uncarved) uncarve(gone, h.roads.network.roads, data, h.uncarved, h.carved); regrade(h.roads.network, data, h.carved); holdRail(h.roads.network, data, h.carved); h.roads.load(h.roads.network); } } },
         features: raw => { h.sites = sitesOf(raw); },
         fix: data => {
             const g = { ...data, water: data.water.map(w => w === 2 || w === 3 || w === 1 ? w : 0) };
             h.roads = new Roads(g, options);
             h.roads.build(h.sites);
+            h.uncarved = data.height.slice();
             carve(h.roads, g);
             bridgeWater(h.roads.network, data);
             tunnelHoles(h.roads.network, data);
