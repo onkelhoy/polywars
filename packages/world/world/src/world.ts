@@ -21,7 +21,7 @@ import { cropRows, generateFarm, groundEdits, zoneAt, type FarmLayout } from "@p
 import { hydrologyHooks, type HydrologyHooks } from "@polywar/hydrology";
 import type { TerrainHooks } from "@polywar/terrain";
 
-import { SLEEPER_MODEL } from "@polywar/rail";
+import { SLEEPER_MODEL, stations, stationMesh } from "@polywar/rail";
 import { buildWays, groundPaint, tiles } from "@polywar/ways";
 import { fence } from "@polywar/bridges";
 import { Placements } from "@polywar/placements";
@@ -382,6 +382,10 @@ export class World {
         for (const st of this.structures) P.add("structures", st.kind.startsWith("bridge-") ? `bridge:${st.kind.slice(7)}` : st.kind, st.x, st.y, st.z, Math.atan2(st.to[0] - st.x, st.to[2] - st.z), 1, { road: st.road, to: st.to });
         if (r)
         {
+            // rail stations where a line ends at a town (`@polywar/rail`)
+            const rails = r.network.roads.filter(w => w.class === "rail");
+            const ends = r.network.junctions.filter(j => j.site !== undefined && rails.some(w => w.from === j.id || w.to === j.id));
+            for (const st of stations(rails.map(w => w.points as Vec3[]), ends, (x, z) => this.terrain.groundAt(x, z))) P.add("structures", "station:small", st.x, st.y, st.z, st.yaw, 1, { side: st.side, length: st.length });
             const { items, fences } = furnish({
                 ways: r.network.roads, spots: this.roads.sites, ground: (x, z) => this.terrain.groundAt(x, z), clear: roadEdge(r, 10),
                 mouths: this.structures.filter(s => s.kind === "portal").map(s => ({ x: s.x, y: s.y, z: s.z, dx: s.to[0] - s.x, dz: s.to[2] - s.z })),
@@ -393,6 +397,7 @@ export class World {
         // generated fences (posts on the ground, rails follow the slope)
         const runs = P.all().filter(p => p.kind === "fence:run").map(p => fence(p.params!.points as Vec3[]));
         this.dropTiles(this.fenceTiles);
+        for (const p of P.all()) if (p.kind === "station:small") runs.push(stationMesh({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, side: p.params!.side as number, length: p.params!.length as number }));
         this.fenceTiles = runs.length ? this.tile([merge(runs)]) : [];
         void this.farmFences();
         this.builtBatches.push(...P.batches(k => k.includes(":") || k === "portal" || k === "boardwalk" || k === "steps" ? undefined : k, k => k.startsWith("nature/") ? "rock" : "trail"));
