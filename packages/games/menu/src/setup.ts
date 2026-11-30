@@ -52,7 +52,7 @@ export function toParams(setup: Partial<Setup>, mode: Mode): URLSearchParams {
 }
 
 /** URL params -> Setup (defaults for what's missing): for the game pages */
-export function readSetup(search: string | URLSearchParams = location.search): Setup & { mode: Mode } {
+export function readSetup(search: string | URLSearchParams = location.search): Setup & { mode: Mode; world: ReturnType<typeof worldOptions> } {
     const q = typeof search === "string" ? new URLSearchParams(search) : search;
     const out: any = { ...SETUP, mode: q.get("mode") ?? "warfare" };
     for (const key of Object.keys(SETUP) as (keyof Setup)[])
@@ -62,7 +62,16 @@ export function readSetup(search: string | URLSearchParams = location.search): S
         const base = SETUP[key];
         out[key] = typeof base === "boolean" ? raw !== "0" && raw !== "false" : typeof base === "number" ? Number(raw) : raw;
     }
+    out.world = worldOptions(out);
     return out;
+}
+
+/** the switches the world code doesn't carry: road classes / rail + towns off (for `World` settings) */
+export function worldOptions(setup: Setup) {
+    return {
+        roads: { build: { highway: setup.roads, road: setup.roads, lane: setup.roads, path: setup.roads, rail: setup.rail } },
+        settlements: { off: TOWNS[setup.towns] === 0 },
+    };
 }
 
 /**
@@ -74,8 +83,7 @@ export function worldSettings(setup: Setup, maps: Record<string, object>, defaul
     const towns = TOWNS[setup.towns];
     return {
         terrain: { ...preset, size: SIZES[setup.size], seed: setup.seed, cities: { ...defaults.cities, ...preset.cities, count: towns } },
-        roads: { build: { highway: setup.roads, road: setup.roads, lane: setup.roads, path: setup.roads, rail: setup.roads && setup.rail } },
-        settlements: { off: towns === 0 },
+        ...worldOptions(setup),
     };
 }
 

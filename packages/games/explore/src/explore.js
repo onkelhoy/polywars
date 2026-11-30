@@ -3,7 +3,7 @@ import { session, worldMap } from '@polywar/session';
 
 /** setup: the menu's (readSetup): animals, vehicles */
 export async function explore(setup = {}) {
-    const s = await session({ title: 'explore', mode: 'explore', animals: setup.animals !== false, planes: setup.vehicles !== false, help: '<b>M</b> map' });
+    const s = await session({ title: 'explore', mode: 'explore', animals: setup.animals !== false, planes: setup.vehicles !== false, help: '<b>M</b> map', world: setup.world, hour: setup.hour });
     const map = s.map = worldMap(s, { marks: () => s.cars.map(c => ({ x: c.car.body.position.x, z: c.car.body.position.z, color: '#9cf', r: 3 })) });
     s.key('m', () => map.toggle());
     s.hud.goal.value = 'explore · M map';

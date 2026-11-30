@@ -70,7 +70,8 @@ export async function session(settings = {}) {
     renderer.light.sunDirection = [.45, .64, .62];
     const SKY = [...renderer.light.fogColor.map(c => Math.pow(c, 1 / 2.2)), 1];
     // time of day (?hour=22 / settings.hour): the sky draws and lights the world (night = dark, moon); none: the fixed day look
-    const HOUR = settings.hour ?? (q.has('hour') ? +q.get('hour') : undefined);
+    let HOUR = settings.hour ?? (q.has('hour') ? +q.get('hour') : undefined);
+    if (HOUR !== undefined && HOUR < 0) { const d = new Date(); HOUR = d.getHours() + d.getMinutes() / 60; }
     const sky = HOUR !== undefined ? new Sky(layer) : undefined;
     if (sky) { const clear = { ...renderer.light }; sky.state.cover = .2; sky.setTime(HOUR); sky.light(clear, renderer.light); }
 
@@ -78,7 +79,8 @@ export async function session(settings = {}) {
     const t0 = performance.now();
     const nature = await loadNature();
     const hash = decodeURIComponent(location.hash.slice(1));
-    const world = new World(layer, renderer, nature, hash || {}, { quality: QUALITY, swingDoors: true });
+    // settings.world: the menu's switches the code doesn't carry (roads / rail / towns off), over the code's settings
+    const world = new World(layer, renderer, nature, { ...(hash ? World.parse(hash) : {}), ...(settings.world ?? {}) }, { quality: QUALITY, swingDoors: true });
     window.world = world;
     const { terrain } = world;
     terrain.onprogress = p => { $('#info').value = `generating · ${p.stage} ${(p.done * 100).toFixed(0)}%`; };

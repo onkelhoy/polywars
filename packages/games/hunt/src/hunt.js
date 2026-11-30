@@ -19,7 +19,7 @@ export const GOALS = [
 export async function hunt(setup = {}, goals = GOALS) {
     const k = AMOUNT[setup.amount] ?? 1, wild = {};
     for (const [id, n] of Object.entries(WILD)) if (setup.predators !== false || id !== 'wolf') wild[id] = Math.round(n * k);
-    const s = await session({ title: 'hunt', mode: 'hunt', wild, guns: ['kar98k', 'm1911'], help: '<b>B</b> binoculars · <b>Tab</b> trophies · <b>M</b> map' });
+    const s = await session({ title: 'hunt', mode: 'hunt', wild, guns: ['kar98k', 'm1911'], help: '<b>B</b> binoculars · <b>Tab</b> trophies · <b>M</b> map', world: setup.world });
     const { player, fauna, hud } = s;
     // binoculars: B raises / lowers
     let glass = false;

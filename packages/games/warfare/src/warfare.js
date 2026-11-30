@@ -6,7 +6,7 @@ import { war } from './war.js';
 
 /** setup: the menu's (readSetup): bots, skill, vehicles, planes, animals */
 export async function warfare(setup = {}) {
-    const s = await session({ title: 'warfare', mode: 'warfare', animals: setup.animals !== false, planes: setup.planes !== false, help: '<b>M</b> map' });
+    const s = await session({ title: 'warfare', mode: 'warfare', animals: setup.animals !== false, planes: setup.planes !== false, help: '<b>M</b> map', world: setup.world });
     const { player, hud } = s;
     const fight = s.fight = window.fight = await war({ gl: s.gl, renderer: s.renderer, ground: s.ground, world: s.world, player, hurt: s.hurt, shots: s.groundShots, colliders: s.colliders, fleet: s.fleet, spawn: s.spawn, characters: [CHARACTERS['ww2-soldier-german'].url, CHARACTERS['ww2-soldier-allied'].url], link: s.link, setup });
     s.add({
