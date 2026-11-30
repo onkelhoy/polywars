@@ -141,13 +141,13 @@ def ground(c):
     return P.obj_from(bm, "Ground", [M["field"]], c)
 
 
-def strip(name, x0, x1, y0, y1, z, material, c, step=20, sink=.25):
-    """a flat strip raised `z` over the ground, its edges dipping `sink` into it (no flicker, no floating edge)"""
+def strip(name, x0, x1, y0, y1, z, material, c, step=20, sink=1.0):
+    """a flat strip raised `z` over the ground, its edges ramping down over `sink` m to just under it (no kerb, no flicker)"""
     bm = bmesh.new()
     prev = None
     y = y0
     while True:
-        row = [bm.verts.new((x0 - sink, y, -.06)), bm.verts.new((x0, y, z)), bm.verts.new((x1, y, z)), bm.verts.new((x1 + sink, y, -.06))]
+        row = [bm.verts.new((x0 - sink, y, -.02)), bm.verts.new((x0, y, z)), bm.verts.new((x1, y, z)), bm.verts.new((x1 + sink, y, -.02))]
         if prev:
             for k in range(3):
                 bm.faces.new((prev[k], prev[k + 1], row[k + 1], row[k]))
