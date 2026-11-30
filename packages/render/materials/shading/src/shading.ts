@@ -1,4 +1,4 @@
-import type { Vec3 } from "@polywar/renderer";
+import type { Point3 } from "@polywar/renderer";
 
 /**
  * How a surface takes the renderer's light. All optional: `{}` is plain lit.
@@ -12,7 +12,7 @@ export type Shading = {
     /** normal map repeats over the uvs, u and v */
     repeat?: [number, number];
     /** base colour, linear rgb */
-    color?: Vec3;
+    color?: Point3;
 };
 
 /** the shading styles, by name */
