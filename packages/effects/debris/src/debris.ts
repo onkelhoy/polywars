@@ -1,5 +1,5 @@
 import { Capsule, Hull, RigidBody } from "@papit/rigidbody";
-import type { DebrisOptions, Piece, SpawnOptions, Vec3 } from "./types";
+import type { DebrisOptions, Piece, SpawnOptions, Point3 } from "./types";
 
 /**
  * Small bits (spent cases, chips) as `@papit/rigidbody` bodies in the host's world. A piece flies, lands
@@ -157,4 +157,4 @@ function multiply(a: ArrayLike<number>, b: ArrayLike<number>, out: Float32Array 
     return out;
 }
 
-export type { Vec3 };
+export type { Point3 };

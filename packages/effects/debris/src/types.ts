@@ -1,6 +1,6 @@
 import type { RigidBody, Shape, World } from "@papit/rigidbody";
 
-export type Vec3 = [number, number, number];
+export type Point3 = [number, number, number];
 
 export type DebrisOptions = {
     /** the shared `@papit/rigidbody` world; the host steps it (`world.update(dt)`) before `debris.update(dt)` */
@@ -18,15 +18,15 @@ export type DebrisOptions = {
     /** angular damping per second after the first touch (rolling stops). Default 5 */
     roll?: number;
     /** first touch of a piece: speed it hit with, where */
-    onland?: (piece: Piece, speed: number, at: Vec3) => void;
+    onland?: (piece: Piece, speed: number, at: Point3) => void;
 };
 
 export type SpawnOptions = {
     shape: Shape;
     mass: number;
-    position: Vec3;
-    velocity?: Vec3;
-    angularVelocity?: Vec3;
+    position: Point3;
+    velocity?: Point3;
+    angularVelocity?: Point3;
     /** quaternion x, y, z, w */
     rotation?: [number, number, number, number];
     /** model space -> body space (column-major 4x4), for a model not centred on its shape */
