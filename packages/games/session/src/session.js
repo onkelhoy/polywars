@@ -149,10 +149,10 @@ export async function session(settings = {}) {
         others: () => parts.flatMap(p => p.others?.() ?? []),
         ...(settings.wild ? { wild: settings.wild } : {}) }).catch(e => { console.warn('animals', e); return undefined; });
     window.fauna = fauna;
-
     // world sound (soundscape.js): steps, birds, crows, crickets, frogs, fireflies
     const sound = await soundscape({ layer, mixer: player.feel.mixer, world, player, air, others: () => parts.flatMap(p => p.others?.() ?? []) }).catch(e => { console.warn('soundscape', e); return undefined; });
     window.soundscape = sound;
+
     // ---- getting in / out ----
     const chase = [0, 0, 0];
     const nearPlane = () => { const f = player.mover.feet; return cars.find(c => { const p = c.car.body.position; return Math.hypot(p.x - f[0], p.z - f[2]) < 7; }); };
@@ -263,14 +263,14 @@ export async function session(settings = {}) {
     demo.draw = camera => {
         const now = performance.now(), frame = Math.min(.1, (now - lastDraw) / 1000); lastDraw = now;
         air.weather.step(camera, frame, driving ? { vehicle: 1 } : {}, driving ? .8 : 0);
-        for (const fn of drawTicks) fn(camera, frame);
         if (document.body.classList.contains('playing')) { const e = camera.worldPosition ?? { x: 0, y: 0, z: 0 }; sound?.update(frame, [e.x, e.y, e.z], driving); }
+        for (const fn of drawTicks) fn(camera, frame);
         renderer.begin(camera, SKY);
         air.weather.drawSky(camera);
         drawAll(camera);
         air.weather.drawAfter(camera);
-        for (const fn of afterDraws) fn(camera);
         sound?.draw(camera);
+        for (const fn of afterDraws) fn(camera);
         if (!document.body.classList.contains('playing')) { renderer.reset(); return; }
         if (driving) { player.impacts.draw(camera); renderer.reset(); }
         else player.draw(camera);
